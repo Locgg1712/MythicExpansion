@@ -150,6 +150,9 @@ public final class MxWorldEditMechanics {
         private final Logger logger;
 
         private final String radiusExpr;
+        private final String dxExpr;
+        private final String dyExpr;
+        private final String dzExpr;
         private final String fromMask;
         private final String toPattern;
 
@@ -167,6 +170,9 @@ public final class MxWorldEditMechanics {
             this.pluginConfig = pluginConfig;
             this.logger = logger;
             this.radiusExpr = config.getString(new String[]{"radius", "r"}, "5");
+            this.dxExpr = config.getString(new String[]{"dx", "xRadius", "rx"}, "");
+            this.dyExpr = config.getString(new String[]{"dy", "yRadius", "ry"}, "");
+            this.dzExpr = config.getString(new String[]{"dz", "zRadius", "rz"}, "");
             this.fromMask = config.getString(new String[]{"from", "mask", "m"}, "*");
             this.toPattern = config.getString(new String[]{"to", "block", "pattern", "b"}, "STONE");
         }
@@ -195,22 +201,27 @@ public final class MxWorldEditMechanics {
             }
             VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(data, null);
             int radius = Math.max(0, variableResolver.resolveInt(radiusExpr, ctx, 5));
-            long side = (radius * 2L) + 1L;
-            long volume = side * side * side;
+            int dx = dxExpr.isBlank() ? radius : Math.max(0, variableResolver.resolveInt(dxExpr, ctx, radius));
+            int dy = dyExpr.isBlank() ? radius : Math.max(0, variableResolver.resolveInt(dyExpr, ctx, radius));
+            int dz = dzExpr.isBlank() ? radius : Math.max(0, variableResolver.resolveInt(dzExpr, ctx, radius));
+            int maxDim = Math.max(dx, Math.max(dy, dz));
+            long volume = ((dx * 2L) + 1L) * ((dy * 2L) + 1L) * ((dz * 2L) + 1L);
 
             UUID casterId = data != null && data.getCaster() != null && data.getCaster().getEntity() != null
                     ? data.getCaster().getEntity().getUniqueId()
                     : null;
-            var check = limiter.validateAndAcquire(casterId, radius, volume);
+            var check = limiter.validateAndAcquire(casterId, maxDim, volume);
             if (!check.allowed()) {
                 logger.warning("[mxWeReplace] Blocked: " + check.reason());
                 return SkillResult.CONDITION_FAILED;
             }
 
-            Location center = BukkitAdapter.adapt(target);
-            int affected = bridge.replaceBlocks(
+            Location center = MythicMobsContextBuilder.adaptLocation(target);
+            int affected = bridge.replaceBlocksCuboid(
                     center,
-                    radius,
+                    dx,
+                    dy,
+                    dz,
                     fromMask,
                     toPattern,
                     pluginConfig.getMaxBlocksPerOperation(),

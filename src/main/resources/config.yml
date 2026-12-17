@@ -47,7 +47,7 @@ damage:
 scaling:
   enabled: true
   # Global default scaling equations (used when a mob has no override and level > 1)
-  # Available variables: base, level, power, health, damage, armor
+  # Available variables: base (alias: v), level (alias: l), power, health, damage, armor
   default-health-equation: "base * (1 + (level - 1) * 0.15)"
   default-damage-equation: "base * (1 + (level - 1) * 0.10)"
   min-health: 1.0

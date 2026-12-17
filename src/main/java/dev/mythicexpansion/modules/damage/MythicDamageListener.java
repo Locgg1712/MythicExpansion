@@ -1,24 +1,36 @@
 package dev.mythicexpansion.modules.damage;
 
+import dev.mythicexpansion.modules.skill.MetaSkillParameterService;
 import io.lumine.mythic.api.adapters.AbstractEntity;
 import io.lumine.mythic.api.skills.damage.DamageMetadata;
 import io.lumine.mythic.bukkit.MythicBukkit;
 import io.lumine.mythic.bukkit.events.MythicDamageEvent;
 import io.lumine.mythic.core.mobs.ActiveMob;
+import io.lumine.mythic.core.skills.SkillMetadataImpl;
+import io.lumine.mythic.core.skills.SkillTriggers;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 
+import java.util.List;
+import java.util.Map;
+
 /**
- * Integrates MythicExpansion elemental profiles with official {@link MythicDamageEvent}
- * while guarding against recursive damage loops.
+ * Integrates MythicExpansion elemental profiles and dynamic {@code mxOnDamaged} auras
+ * with official {@link MythicDamageEvent} while guarding against recursive damage loops.
  */
 public final class MythicDamageListener implements Listener {
 
     private final DamageEngine damageEngine;
+    private final MetaSkillParameterService skillService;
 
     public MythicDamageListener(DamageEngine damageEngine) {
+        this(damageEngine, null);
+    }
+
+    public MythicDamageListener(DamageEngine damageEngine, MetaSkillParameterService skillService) {
         this.damageEngine = damageEngine;
+        this.skillService = skillService;
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -32,8 +44,10 @@ public final class MythicDamageListener implements Listener {
         DamageMetadata meta = event.getDamageMetadata();
         if (meta == null) return;
 
+        List<DamageEngine.TimedDamageAura> activeAuras = damageEngine.getActiveAuras(target.getUniqueId());
         String elementName = meta.getElement();
-        if (elementName == null || elementName.isBlank()) {
+        boolean hasElement = elementName != null && !elementName.isBlank();
+        if (!hasElement && activeAuras.isEmpty()) {
             return;
         }
 
@@ -42,9 +56,19 @@ public final class MythicDamageListener implements Listener {
                 .orElse(null);
 
         DamageModifierProfile profile = damageEngine.resolveProfile(target.getUniqueId(), victimMobType);
+        DamageEngine.AuraHitEffect auraEffect = damageEngine.consumeHitAuras(target.getUniqueId());
+
+        if (auraEffect.cancelDamage()) {
+            event.setCancelled(true);
+            event.setDamage(0.0);
+            triggerAuraSkills(event, target, auraEffect.triggeredSkills(), 0.0, hasElement ? elementName : "PHYSICAL");
+            return;
+        }
+
+        DamageElement element = hasElement ? DamageElement.of(elementName) : DamageElement.PHYSICAL;
         DamageCalculationRequest req = new DamageCalculationRequest(
                 event.getDamage(),
-                DamageElement.of(elementName),
+                element,
                 meta.getMultiplier() > 0 ? meta.getMultiplier() : 1.0,
                 0.0,
                 1.0,
@@ -65,5 +89,37 @@ public final class MythicDamageListener implements Listener {
         } else {
             event.setDamage(result.finalDamage());
         }
+        triggerAuraSkills(event, target, auraEffect.triggeredSkills(), result.finalDamage(), element.id());
+    }
+
+    private void triggerAuraSkills(
+            MythicDamageEvent event,
+            AbstractEntity victim,
+            List<String> skills,
+            double finalDamage,
+            String elementId
+    ) {
+        if (skillService == null || skills.isEmpty() || event.getCaster() == null) {
+            return;
+        }
+        damageEngine.getGuard().runGuarded(victim.getUniqueId(), () -> {
+            AbstractEntity attacker = event.getCaster().getEntity();
+            SkillMetadataImpl reactMeta = new SkillMetadataImpl(
+                    SkillTriggers.DAMAGED,
+                    event.getCaster(),
+                    attacker,
+                    victim.getLocation(),
+                    List.of(victim),
+                    List.of(victim.getLocation()),
+                    1.0f
+            );
+            Map<String, String> params = Map.of(
+                    "damage_amount", String.valueOf(finalDamage),
+                    "damage_element", elementId
+            );
+            for (String skill : skills) {
+                skillService.invokeSkill(skill, reactMeta, attacker != null ? attacker : victim, victim.getLocation(), params, false, null);
+            }
+        });
     }
 }

@@ -2,6 +2,7 @@ package dev.mythicexpansion.modules.gui;
 
 import dev.mythicexpansion.core.config.PluginConfig;
 import io.lumine.mythic.api.mobs.MythicMob;
+import io.lumine.mythic.bukkit.BukkitAdapter;
 import io.lumine.mythic.bukkit.MythicBukkit;
 import io.lumine.mythic.core.items.MythicItem;
 import io.papermc.paper.event.player.AsyncChatEvent;
@@ -36,11 +37,14 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Inventory-based GUI editor for browsing and safely editing MythicMobs and MythicItems.
- * Supports search, pagination, mob/item editing (display, health, damage, lore, enchantments,
- * attributes), confirmation prompts before destructive actions, and backed-up YAML persistence.
+ * Supports search, pagination, mob/item editing (display, health, damage, armor, faction,
+ * movement speed, options, test spawning, per-line lore editing/removal, per-enchantment
+ * editing/removal, multi-slot attributes), confirmation prompts before destructive actions,
+ * and asynchronous backed-up YAML persistence.
  */
 public final class GuiManager implements Listener {
 
@@ -50,16 +54,27 @@ public final class GuiManager implements Listener {
         MOB_EDITOR,
         ITEM_BROWSER,
         ITEM_EDITOR,
+        LORE_EDITOR,
+        ENCHANT_EDITOR,
+        ATTRIBUTE_EDITOR,
         CONFIRM
     }
 
     private static final class MxInventoryHolder implements InventoryHolder {
         final ViewType viewType;
-        final Map<Integer, Runnable> clickActions = new LinkedHashMap<>();
+        final Map<Integer, Consumer<InventoryClickEvent>> clickActions = new LinkedHashMap<>();
         Inventory inventory;
 
         MxInventoryHolder(ViewType viewType) {
             this.viewType = viewType;
+        }
+
+        void onClick(int slot, Runnable action) {
+            clickActions.put(slot, e -> action.run());
+        }
+
+        void onClickEvent(int slot, Consumer<InventoryClickEvent> action) {
+            clickActions.put(slot, action);
         }
 
         @Override
@@ -107,15 +122,15 @@ public final class GuiManager implements Listener {
         holder.inventory = inv;
 
         inv.setItem(11, icon(Material.ZOMBIE_HEAD, "Browse MythicMobs", NamedTextColor.GREEN,
-                List.of("Search, paginate, and edit mob YAML safely.", "Permission: mythicexpansion.gui.mobs.browse")));
-        holder.clickActions.put(11, () -> openMobBrowser(player, "", 0));
+                List.of("Search, paginate, edit mob YAML, and test-spawn.", "Permission: mythicexpansion.gui.mobs.browse")));
+        holder.onClick(11, () -> openMobBrowser(player, "", 0));
 
         inv.setItem(13, icon(Material.DIAMOND_SWORD, "Browse MythicItems", NamedTextColor.GOLD,
-                List.of("Inspect & edit item lore, enchantments, attributes.", "Permission: mythicexpansion.gui.items.browse")));
-        holder.clickActions.put(13, () -> openItemBrowser(player, "", 0));
+                List.of("Inspect & edit lore lines, enchantments, and attributes.", "Permission: mythicexpansion.gui.items.browse")));
+        holder.onClick(13, () -> openItemBrowser(player, "", 0));
 
         inv.setItem(15, icon(Material.BOOK, "Safe YAML Guarantee", NamedTextColor.YELLOW,
-                List.of("Automatic backups before every write.", "Unknown YAML fields are preserved.", "Unsupported properties are clearly marked.")));
+                List.of("Async writes with automatic backups before every save.", "Unknown YAML fields are preserved.", "Unsupported properties are clearly marked.")));
 
         player.openInventory(inv);
     }
@@ -147,9 +162,16 @@ public final class GuiManager implements Listener {
             inv.setItem(i, icon(Material.SPAWNER, mob.getInternalName(), NamedTextColor.AQUA, List.of(
                     "Entity: " + mob.getEntityTypeString(),
                     "File: " + fileName,
-                    "Click to edit supported properties"
+                    "Left-click: Edit properties",
+                    "Right-click: Spawn test mob here"
             )));
-            holder.clickActions.put(i, () -> openMobEditor(player, mob.getInternalName()));
+            holder.onClickEvent(i, click -> {
+                if (click.getClick().isRightClick()) {
+                    spawnMobAtPlayer(player, mob);
+                } else {
+                    openMobEditor(player, mob.getInternalName());
+                }
+            });
         }
 
         addBrowserFooter(inv, holder, player, clampedPage, totalPages,
@@ -185,36 +207,60 @@ public final class GuiManager implements Listener {
         double health = yaml.getDouble(prefix + "Health", 20.0);
         double damage = yaml.getDouble(prefix + "Damage", 5.0);
         double armor = yaml.getDouble(prefix + "Armor", 0.0);
+        String faction = yaml.getString(prefix + "Faction", "(none)");
+        double moveSpeed = yaml.getDouble(prefix + "Options.MovementSpeed", 0.3);
+        boolean alwaysShowName = yaml.getBoolean(prefix + "Options.AlwaysShowName", false);
+        boolean preventOtherDrops = yaml.getBoolean(prefix + "Options.PreventOtherDrops", false);
 
         MxInventoryHolder holder = new MxInventoryHolder(ViewType.MOB_EDITOR);
-        Inventory inv = Bukkit.createInventory(holder, 36, Component.text("Edit Mob: " + mob.getInternalName(), NamedTextColor.GREEN));
+        Inventory inv = Bukkit.createInventory(holder, 45, Component.text("Edit Mob: " + mob.getInternalName(), NamedTextColor.GREEN));
         holder.inventory = inv;
 
         inv.setItem(10, icon(Material.NAME_TAG, "Display Name", NamedTextColor.YELLOW, List.of("Current: " + display, "Click to edit")));
-        holder.clickActions.put(10, () -> requestChatInput(player, "Enter new Display name (or 'cancel'):",
+        holder.onClick(10, () -> requestChatInput(player, "Enter new Display name (or 'cancel'):",
                 val -> saveMobField(player, file, mob.getInternalName(), "Display", val)));
 
         inv.setItem(11, icon(Material.ZOMBIE_SPAWN_EGG, "Entity Type", NamedTextColor.GOLD, List.of("Current: " + type, "Click to edit (e.g. ZOMBIE, SKELETON)")));
-        holder.clickActions.put(11, () -> requestChatInput(player, "Enter valid Bukkit EntityType (or 'cancel'):",
+        holder.onClick(11, () -> requestChatInput(player, "Enter valid Bukkit EntityType (or 'cancel'):",
                 val -> saveMobField(player, file, mob.getInternalName(), "Type", val.toUpperCase(Locale.ROOT))));
 
         inv.setItem(12, icon(Material.RED_DYE, "Health", NamedTextColor.RED, List.of("Current: " + health, "Click to edit (must be > 0)")));
-        holder.clickActions.put(12, () -> requestChatInput(player, "Enter new Health number (or 'cancel'):",
+        holder.onClick(12, () -> requestChatInput(player, "Enter new Health number (or 'cancel'):",
                 val -> parseDoubleAndRun(player, val, d -> saveMobField(player, file, mob.getInternalName(), "Health", d))));
 
         inv.setItem(13, icon(Material.IRON_SWORD, "Damage", NamedTextColor.RED, List.of("Current: " + damage, "Click to edit (must be >= 0)")));
-        holder.clickActions.put(13, () -> requestChatInput(player, "Enter new Damage number (or 'cancel'):",
+        holder.onClick(13, () -> requestChatInput(player, "Enter new Damage number (or 'cancel'):",
                 val -> parseDoubleAndRun(player, val, d -> saveMobField(player, file, mob.getInternalName(), "Damage", d))));
 
         inv.setItem(14, icon(Material.IRON_CHESTPLATE, "Armor", NamedTextColor.AQUA, List.of("Current: " + armor, "Click to edit (must be >= 0)")));
-        holder.clickActions.put(14, () -> requestChatInput(player, "Enter new Armor number (or 'cancel'):",
+        holder.onClick(14, () -> requestChatInput(player, "Enter new Armor number (or 'cancel'):",
                 val -> parseDoubleAndRun(player, val, d -> saveMobField(player, file, mob.getInternalName(), "Armor", d))));
 
-        inv.setItem(16, icon(Material.BARRIER, "Unsupported Properties (Preserved)", NamedTextColor.GRAY,
+        inv.setItem(15, icon(Material.WHITE_BANNER, "Faction", NamedTextColor.LIGHT_PURPLE, List.of("Current: " + faction, "Click to edit (or 'clear')")));
+        holder.onClick(15, () -> requestChatInput(player, "Enter Faction name (or 'clear' / 'cancel'):",
+                val -> saveMobField(player, file, mob.getInternalName(), "Faction", val.equalsIgnoreCase("clear") ? null : val)));
+
+        inv.setItem(16, icon(Material.FEATHER, "Movement Speed", NamedTextColor.AQUA, List.of("Current: " + moveSpeed, "Click to edit (0 < speed <= 5.0)")));
+        holder.onClick(16, () -> requestChatInput(player, "Enter MovementSpeed (e.g. 0.35):",
+                val -> parseDoubleAndRun(player, val, d -> saveMobField(player, file, mob.getInternalName(), "Options.MovementSpeed", d))));
+
+        inv.setItem(20, icon(alwaysShowName ? Material.LIME_DYE : Material.GRAY_DYE, "Always Show Name", NamedTextColor.YELLOW,
+                List.of("Current: " + alwaysShowName, "Click to toggle")));
+        holder.onClick(20, () -> saveMobField(player, file, mob.getInternalName(), "Options.AlwaysShowName", !alwaysShowName));
+
+        inv.setItem(21, icon(preventOtherDrops ? Material.LIME_DYE : Material.GRAY_DYE, "Prevent Other Drops", NamedTextColor.YELLOW,
+                List.of("Current: " + preventOtherDrops, "Click to toggle")));
+        holder.onClick(21, () -> saveMobField(player, file, mob.getInternalName(), "Options.PreventOtherDrops", !preventOtherDrops));
+
+        inv.setItem(23, icon(Material.EGG, "Test Spawn Mob", NamedTextColor.GREEN,
+                List.of("Spawns " + mob.getInternalName() + " at your location.")));
+        holder.onClick(23, () -> spawnMobAtPlayer(player, mob));
+
+        inv.setItem(25, icon(Material.BARRIER, "Unsupported Properties (Preserved)", NamedTextColor.GRAY,
                 List.of("Complex sections (Skills, AIGoalSelectors, BossBar, Drops)", "are NOT editable here and are preserved untouched.")));
 
-        inv.setItem(31, icon(Material.ARROW, "Back to Mob Browser", NamedTextColor.WHITE, List.of()));
-        holder.clickActions.put(31, () -> openMobBrowser(player, "", 0));
+        inv.setItem(40, icon(Material.ARROW, "Back to Mob Browser", NamedTextColor.WHITE, List.of()));
+        holder.onClick(40, () -> openMobBrowser(player, "", 0));
 
         player.openInventory(inv);
     }
@@ -249,7 +295,7 @@ public final class GuiManager implements Listener {
                     "File: " + fileName,
                     "Click to edit lore, enchantments, attributes"
             )));
-            holder.clickActions.put(i, () -> openItemEditor(player, item.getInternalName()));
+            holder.onClick(i, () -> openItemEditor(player, item.getInternalName()));
         }
 
         addBrowserFooter(inv, holder, player, clampedPage, totalPages,
@@ -284,55 +330,167 @@ public final class GuiManager implements Listener {
         String matId = yaml.getString(prefix + "Id", item.getMaterial() != null ? item.getMaterial().name() : "STONE");
         List<String> lore = new ArrayList<>(yaml.getStringList(prefix + "Lore"));
         List<String> enchants = new ArrayList<>(yaml.getStringList(prefix + "Enchantments"));
-        double mainHandDamage = yaml.getDouble(prefix + "Attributes.MainHand.Damage", 0.0);
 
         MxInventoryHolder holder = new MxInventoryHolder(ViewType.ITEM_EDITOR);
         Inventory inv = Bukkit.createInventory(holder, 36, Component.text("Edit Item: " + item.getInternalName(), NamedTextColor.GOLD));
         holder.inventory = inv;
 
         inv.setItem(10, icon(Material.NAME_TAG, "Display Name", NamedTextColor.YELLOW, List.of("Current: " + display, "Click to edit")));
-        holder.clickActions.put(10, () -> requestChatInput(player, "Enter new Item Display name (or 'cancel'):",
+        holder.onClick(10, () -> requestChatInput(player, "Enter new Item Display name (or 'cancel'):",
                 val -> saveItemField(player, file, item.getInternalName(), "Display", val)));
 
         inv.setItem(11, icon(Material.ANVIL, "Material Id", NamedTextColor.AQUA, List.of("Current: " + matId, "Click to edit (e.g. DIAMOND_SWORD)")));
-        holder.clickActions.put(11, () -> requestChatInput(player, "Enter valid Bukkit Material name (or 'cancel'):",
+        holder.onClick(11, () -> requestChatInput(player, "Enter valid Bukkit Material name (or 'cancel'):",
                 val -> saveItemField(player, file, item.getInternalName(), "Id", val.toUpperCase(Locale.ROOT))));
 
-        List<String> lorePreview = new ArrayList<>();
-        lorePreview.add("Lines: " + lore.size());
-        lorePreview.add("Click to append a lore line");
-        inv.setItem(12, icon(Material.WRITABLE_BOOK, "Add Lore Line", NamedTextColor.GREEN, lorePreview));
-        holder.clickActions.put(12, () -> requestChatInput(player, "Enter new Lore line to append (or 'cancel'):", val -> {
-            lore.add(val);
-            saveItemField(player, file, item.getInternalName(), "Lore", lore);
-        }));
+        inv.setItem(12, icon(Material.WRITABLE_BOOK, "Lore Editor (" + lore.size() + " lines)", NamedTextColor.GREEN,
+                List.of("Add, edit, or delete individual lore lines.")));
+        holder.onClick(12, () -> openLoreEditor(player, file, item.getInternalName()));
 
-        inv.setItem(13, icon(Material.ENCHANTED_BOOK, "Add Enchantment", NamedTextColor.LIGHT_PURPLE,
-                List.of("Current count: " + enchants.size(), "Format: SHARPNESS:5")));
-        holder.clickActions.put(13, () -> requestChatInput(player, "Enter Enchantment as NAME:LEVEL (e.g. SHARPNESS:5):", val -> {
-            enchants.add(val.toUpperCase(Locale.ROOT));
-            saveItemField(player, file, item.getInternalName(), "Enchantments", enchants);
-        }));
+        inv.setItem(13, icon(Material.ENCHANTED_BOOK, "Enchantment Editor (" + enchants.size() + ")", NamedTextColor.LIGHT_PURPLE,
+                List.of("Add, update level, or remove individual enchantments.")));
+        holder.onClick(13, () -> openEnchantEditor(player, file, item.getInternalName()));
 
-        inv.setItem(14, icon(Material.DIAMOND_SWORD, "MainHand Damage Attribute", NamedTextColor.RED,
-                List.of("Current: " + mainHandDamage, "Click to edit")));
-        holder.clickActions.put(14, () -> requestChatInput(player, "Enter MainHand Damage attribute value:",
-                val -> parseDoubleAndRun(player, val, d -> saveItemField(player, file, item.getInternalName(), "Attributes.MainHand.Damage", d))));
+        inv.setItem(14, icon(Material.DIAMOND_SWORD, "Attributes Editor", NamedTextColor.RED,
+                List.of("Edit MainHand, OffHand, and Armor slot attributes.")));
+        holder.onClick(14, () -> openAttributeEditor(player, file, item.getInternalName()));
 
-        inv.setItem(15, icon(Material.TNT, "Clear Lore (Confirm)", NamedTextColor.RED,
-                List.of("Destructive action — requires confirmation.")));
-        holder.clickActions.put(15, () -> openConfirm(player, "Clear all lore on " + item.getInternalName() + "?",
-                () -> saveItemField(player, file, item.getInternalName(), "Lore", List.of()),
-                () -> openItemEditor(player, item.getInternalName())));
-
-        inv.setItem(16, icon(Material.BARRIER, "Clear Enchantments (Confirm)", NamedTextColor.RED,
-                List.of("Destructive action — requires confirmation.")));
-        holder.clickActions.put(16, () -> openConfirm(player, "Clear all enchantments on " + item.getInternalName() + "?",
-                () -> saveItemField(player, file, item.getInternalName(), "Enchantments", List.of()),
-                () -> openItemEditor(player, item.getInternalName())));
+        inv.setItem(16, icon(Material.BARRIER, "Unsupported Properties (Preserved)", NamedTextColor.GRAY,
+                List.of("Custom NBT, Skills, and unknown keys are preserved untouched.")));
 
         inv.setItem(31, icon(Material.ARROW, "Back to Item Browser", NamedTextColor.WHITE, List.of()));
-        holder.clickActions.put(31, () -> openItemBrowser(player, "", 0));
+        holder.onClick(31, () -> openItemBrowser(player, "", 0));
+
+        player.openInventory(inv);
+    }
+
+    public void openLoreEditor(Player player, File file, String itemName) {
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+        List<String> lore = new ArrayList<>(yaml.getStringList(itemName + ".Lore"));
+
+        MxInventoryHolder holder = new MxInventoryHolder(ViewType.LORE_EDITOR);
+        Inventory inv = Bukkit.createInventory(holder, 54, Component.text("Lore: " + itemName, NamedTextColor.GREEN));
+        holder.inventory = inv;
+
+        for (int i = 0; i < Math.min(45, lore.size()); i++) {
+            final int lineIdx = i;
+            String line = lore.get(i);
+            inv.setItem(i, icon(Material.PAPER, "Line #" + (i + 1), NamedTextColor.YELLOW, List.of(
+                    line,
+                    "Left-click: Edit this line",
+                    "Right-click: Remove this line (Confirm)"
+            )));
+            holder.onClickEvent(i, click -> {
+                if (click.getClick().isRightClick()) {
+                    openConfirm(player, "Remove lore line #" + (lineIdx + 1) + "?",
+                            () -> runAsyncSave(player, () -> persistence.removeLoreLine(file, itemName, lineIdx),
+                                    () -> openLoreEditor(player, file, itemName)),
+                            () -> openLoreEditor(player, file, itemName));
+                } else {
+                    requestChatInput(player, "Enter new text for Lore line #" + (lineIdx + 1) + " (or 'cancel'):",
+                            val -> runAsyncSave(player, () -> persistence.updateLoreLine(file, itemName, lineIdx, val),
+                                    () -> openLoreEditor(player, file, itemName)));
+                }
+            });
+        }
+
+        inv.setItem(47, icon(Material.EMERALD, "Add Lore Line", NamedTextColor.GREEN, List.of("Append a new line to Lore.")));
+        holder.onClick(47, () -> requestChatInput(player, "Enter new Lore line to append (or 'cancel'):", val -> {
+            List<String> next = new ArrayList<>(lore);
+            next.add(val);
+            runAsyncSave(player, () -> persistence.updateItemProperties(file, itemName, Map.of("Lore", next)),
+                    () -> openLoreEditor(player, file, itemName));
+        }));
+
+        inv.setItem(49, icon(Material.ARROW, "Back to Item Editor", NamedTextColor.WHITE, List.of()));
+        holder.onClick(49, () -> openItemEditor(player, itemName));
+
+        inv.setItem(51, icon(Material.TNT, "Clear All Lore (Confirm)", NamedTextColor.RED, List.of("Destructive — requires confirmation.")));
+        holder.onClick(51, () -> openConfirm(player, "Clear all lore on " + itemName + "?",
+                () -> runAsyncSave(player, () -> persistence.updateItemProperties(file, itemName, Map.of("Lore", List.of())),
+                        () -> openLoreEditor(player, file, itemName)),
+                () -> openLoreEditor(player, file, itemName)));
+
+        player.openInventory(inv);
+    }
+
+    public void openEnchantEditor(Player player, File file, String itemName) {
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+        List<String> enchants = new ArrayList<>(yaml.getStringList(itemName + ".Enchantments"));
+
+        MxInventoryHolder holder = new MxInventoryHolder(ViewType.ENCHANT_EDITOR);
+        Inventory inv = Bukkit.createInventory(holder, 54, Component.text("Enchants: " + itemName, NamedTextColor.LIGHT_PURPLE));
+        holder.inventory = inv;
+
+        for (int i = 0; i < Math.min(45, enchants.size()); i++) {
+            String spec = enchants.get(i);
+            String enchantKey = spec.contains(":") ? spec.substring(0, spec.indexOf(':')).trim() : spec.trim();
+            inv.setItem(i, icon(Material.ENCHANTED_BOOK, spec, NamedTextColor.LIGHT_PURPLE, List.of(
+                    "Left-click: Change level",
+                    "Right-click: Remove enchantment (Confirm)"
+            )));
+            holder.onClickEvent(i, click -> {
+                if (click.getClick().isRightClick()) {
+                    openConfirm(player, "Remove enchantment " + enchantKey + "?",
+                            () -> runAsyncSave(player, () -> persistence.removeEnchantment(file, itemName, enchantKey),
+                                    () -> openEnchantEditor(player, file, itemName)),
+                            () -> openEnchantEditor(player, file, itemName));
+                } else {
+                    requestChatInput(player, "Enter new level for " + enchantKey + " (e.g. 5):",
+                            val -> runAsyncSave(player, () -> persistence.upsertEnchantment(file, itemName, enchantKey + ":" + val.trim()),
+                                    () -> openEnchantEditor(player, file, itemName)));
+                }
+            });
+        }
+
+        inv.setItem(47, icon(Material.EMERALD, "Add / Update Enchantment", NamedTextColor.GREEN, List.of("Format: NAME:LEVEL (e.g. SHARPNESS:5)")));
+        holder.onClick(47, () -> requestChatInput(player, "Enter Enchantment as NAME:LEVEL (e.g. SHARPNESS:5):",
+                val -> runAsyncSave(player, () -> persistence.upsertEnchantment(file, itemName, val),
+                        () -> openEnchantEditor(player, file, itemName))));
+
+        inv.setItem(49, icon(Material.ARROW, "Back to Item Editor", NamedTextColor.WHITE, List.of()));
+        holder.onClick(49, () -> openItemEditor(player, itemName));
+
+        inv.setItem(51, icon(Material.BARRIER, "Clear All Enchantments (Confirm)", NamedTextColor.RED, List.of("Destructive — requires confirmation.")));
+        holder.onClick(51, () -> openConfirm(player, "Clear all enchantments on " + itemName + "?",
+                () -> runAsyncSave(player, () -> persistence.updateItemProperties(file, itemName, Map.of("Enchantments", List.of())),
+                        () -> openEnchantEditor(player, file, itemName)),
+                () -> openEnchantEditor(player, file, itemName)));
+
+        player.openInventory(inv);
+    }
+
+    public void openAttributeEditor(Player player, File file, String itemName) {
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+        String prefix = itemName + ".";
+
+        MxInventoryHolder holder = new MxInventoryHolder(ViewType.ATTRIBUTE_EDITOR);
+        Inventory inv = Bukkit.createInventory(holder, 36, Component.text("Attributes: " + itemName, NamedTextColor.RED));
+        holder.inventory = inv;
+
+        record AttrSlot(int slot, Material mat, String label, String yamlKey) {}
+        List<AttrSlot> slots = List.of(
+                new AttrSlot(10, Material.DIAMOND_SWORD, "MainHand Damage", "Attributes.MainHand.Damage"),
+                new AttrSlot(11, Material.GOLDEN_SWORD, "MainHand AttackSpeed", "Attributes.MainHand.AttackSpeed"),
+                new AttrSlot(12, Material.SHIELD, "OffHand Armor", "Attributes.OffHand.Armor"),
+                new AttrSlot(13, Material.DIAMOND_CHESTPLATE, "Chest Armor", "Attributes.Chest.Armor"),
+                new AttrSlot(14, Material.GOLDEN_APPLE, "Head Health", "Attributes.Head.Health"),
+                new AttrSlot(15, Material.DIAMOND_BOOTS, "Feet MovementSpeed", "Attributes.Feet.MovementSpeed")
+        );
+
+        for (AttrSlot a : slots) {
+            double cur = yaml.getDouble(prefix + a.yamlKey(), 0.0);
+            inv.setItem(a.slot(), icon(a.mat(), a.label(), NamedTextColor.GOLD, List.of("Current: " + cur, "Click to edit")));
+            holder.onClick(a.slot(), () -> requestChatInput(player, "Enter value for " + a.label() + " (or 'cancel'):",
+                    val -> parseDoubleAndRun(player, val, d -> runAsyncSave(
+                            player,
+                            () -> persistence.updateItemProperties(file, itemName, Map.of(a.yamlKey(), d)),
+                            () -> openAttributeEditor(player, file, itemName)
+                    ))));
+        }
+
+        inv.setItem(31, icon(Material.ARROW, "Back to Item Editor", NamedTextColor.WHITE, List.of()));
+        holder.onClick(31, () -> openItemEditor(player, itemName));
 
         player.openInventory(inv);
     }
@@ -343,30 +501,52 @@ public final class GuiManager implements Listener {
         holder.inventory = inv;
 
         inv.setItem(11, icon(Material.LIME_WOOL, "CONFIRM", NamedTextColor.GREEN, List.of(title, "A YAML backup will be created first.")));
-        holder.clickActions.put(11, onConfirm);
+        holder.onClick(11, onConfirm);
 
         inv.setItem(15, icon(Material.RED_WOOL, "CANCEL", NamedTextColor.RED, List.of("Abort and go back.")));
-        holder.clickActions.put(15, onCancel);
+        holder.onClick(15, onCancel);
 
         player.openInventory(inv);
     }
 
-    private void saveMobField(Player player, File file, String mobName, String key, Object value) {
-        var result = persistence.updateMobProperties(file, mobName, Map.of(key, value));
-        player.sendMessage(Component.text(result.message(), result.success() ? NamedTextColor.GREEN : NamedTextColor.RED));
-        if (result.success()) {
-            player.sendMessage(Component.text("Run /mm reload to apply YAML edits live in MythicMobs.", NamedTextColor.GRAY));
+    private void spawnMobAtPlayer(Player player, MythicMob mob) {
+        try {
+            mob.spawn(BukkitAdapter.adapt(player.getLocation()), 1.0);
+            player.sendMessage(Component.text("Spawned MythicMob '" + mob.getInternalName() + "' at your location.", NamedTextColor.GREEN));
+        } catch (Throwable ex) {
+            player.sendMessage(Component.text("Failed to spawn '" + mob.getInternalName() + "': " + ex.getMessage(), NamedTextColor.RED));
         }
-        openMobEditor(player, mobName);
+    }
+
+    private void saveMobField(Player player, File file, String mobName, String key, Object value) {
+        Map<String, Object> updates = new LinkedHashMap<>();
+        updates.put(key, value);
+        runAsyncSave(player, () -> persistence.updateMobProperties(file, mobName, updates), () -> openMobEditor(player, mobName));
     }
 
     private void saveItemField(Player player, File file, String itemName, String key, Object value) {
-        var result = persistence.updateItemProperties(file, itemName, Map.of(key, value));
-        player.sendMessage(Component.text(result.message(), result.success() ? NamedTextColor.GREEN : NamedTextColor.RED));
-        if (result.success()) {
-            player.sendMessage(Component.text("Run /mm reload to apply YAML edits live in MythicMobs.", NamedTextColor.GRAY));
-        }
-        openItemEditor(player, itemName);
+        Map<String, Object> updates = new LinkedHashMap<>();
+        updates.put(key, value);
+        runAsyncSave(player, () -> persistence.updateItemProperties(file, itemName, updates), () -> openItemEditor(player, itemName));
+    }
+
+    /**
+     * Executes YAML backup and atomic write off the main server thread, then notifies and refreshes GUI on main thread.
+     */
+    private void runAsyncSave(Player player, Supplier<SafeYamlPersistence.SaveResult> saveTask, Runnable reopenGui) {
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            SafeYamlPersistence.SaveResult result = saveTask.get();
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (!player.isOnline()) return;
+                player.sendMessage(Component.text(result.message(), result.success() ? NamedTextColor.GREEN : NamedTextColor.RED));
+                if (result.success()) {
+                    player.sendMessage(Component.text("Run /mm reload to apply YAML edits live in MythicMobs.", NamedTextColor.GRAY));
+                }
+                if (reopenGui != null) {
+                    reopenGui.run();
+                }
+            });
+        });
     }
 
     private void requestChatInput(Player player, String prompt, Consumer<String> callback) {
@@ -390,17 +570,17 @@ public final class GuiManager implements Listener {
     ) {
         if (page > 0) {
             inv.setItem(45, icon(Material.ARROW, "Previous Page", NamedTextColor.YELLOW, List.of()));
-            holder.clickActions.put(45, prevPage);
+            holder.onClick(45, prevPage);
         }
         inv.setItem(48, icon(Material.COMPASS, "Search / Filter", NamedTextColor.AQUA, List.of("Click to filter by name")));
-        holder.clickActions.put(48, search);
+        holder.onClick(48, search);
 
         inv.setItem(49, icon(Material.OAK_DOOR, "Main Menu", NamedTextColor.WHITE, List.of()));
-        holder.clickActions.put(49, () -> openMainMenu(player));
+        holder.onClick(49, () -> openMainMenu(player));
 
         if (page + 1 < totalPages) {
             inv.setItem(53, icon(Material.ARROW, "Next Page", NamedTextColor.YELLOW, List.of()));
-            holder.clickActions.put(53, nextPage);
+            holder.onClick(53, nextPage);
         }
     }
 
@@ -428,9 +608,9 @@ public final class GuiManager implements Listener {
         if (event.getClickedInventory() != event.getInventory()) {
             return;
         }
-        Runnable action = holder.clickActions.get(event.getSlot());
+        Consumer<InventoryClickEvent> action = holder.clickActions.get(event.getSlot());
         if (action != null) {
-            action.run();
+            action.accept(event);
         }
     }
 

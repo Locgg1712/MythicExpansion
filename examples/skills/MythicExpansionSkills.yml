@@ -40,4 +40,12 @@ ArenaSchematicReset:
 
 ArenaFloorReplace:
   Skills:
-    - mxWeReplace{radius=8;from=STONE;to=CRACKED_STONE_BRICKS} @selfLocation
+    - mxWeReplace{dx=8;dy=1;dz=8;from="!AIR,BEDROCK";to=CRACKED_STONE_BRICKS} @selfLocation
+
+StormAegisShield:
+  Skills:
+    - mxOnDamaged{auraName=storm_aegis;modifiers="LIGHTNING 0.25, FIRE 0.5, ICE 1.5";absorption="PHYSICAL 15";duration=160;charges=6;onHitSkill=StormShock} @self
+
+BossTauntCheck:
+  Skills:
+    - mxBossThreat{action=add;amount="<caster.level>*15";focusTop=true} @target

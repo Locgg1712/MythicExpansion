@@ -54,10 +54,32 @@ public final class ChainMissileEngine {
             Particle particle,
             ConditionExpressionParser.ConditionNode hitConditions,
             String onHitSkill,
+            String onStartSkill,
+            String onEndSkill,
             boolean excludeCaster,
             boolean allowRehit,
-            boolean returnToCaster
-    ) {}
+            boolean returnToCaster,
+            boolean fromOrigin
+    ) {
+        public ChainConfig(
+                int maxChains,
+                double chainRadius,
+                int delayTicks,
+                double initialDamage,
+                double damageFalloff,
+                double maxTravelDistance,
+                DamageElement element,
+                Particle particle,
+                ConditionExpressionParser.ConditionNode hitConditions,
+                String onHitSkill,
+                boolean excludeCaster,
+                boolean allowRehit,
+                boolean returnToCaster
+        ) {
+            this(maxChains, chainRadius, delayTicks, initialDamage, damageFalloff, maxTravelDistance,
+                    element, particle, hitConditions, onHitSkill, "", "", excludeCaster, allowRehit, returnToCaster, false);
+        }
+    }
 
     private final Plugin plugin;
     private volatile PluginConfig pluginConfig;
@@ -107,18 +129,29 @@ public final class ChainMissileEngine {
                 rawConfig.particle(),
                 rawConfig.hitConditions(),
                 rawConfig.onHitSkill(),
+                rawConfig.onStartSkill(),
+                rawConfig.onEndSkill(),
                 rawConfig.excludeCaster(),
                 rawConfig.allowRehit(),
-                rawConfig.returnToCaster()
+                rawConfig.returnToCaster(),
+                rawConfig.fromOrigin()
         );
 
         SkillMetadata cloned = data.deepClone();
         Entity casterEntity = cloned.getCaster() != null && cloned.getCaster().getEntity() != null
                 ? cloned.getCaster().getEntity().getBukkitEntity()
                 : null;
-        Location startLoc = casterEntity instanceof LivingEntity le
-                ? le.getEyeLocation()
-                : (cloned.getOrigin() != null ? BukkitAdapter.adapt(cloned.getOrigin()) : initialTarget.getLocation());
+        Location startLoc = MythicMobsContextBuilder.resolveExecutionStartLocation(cloned, cfg.fromOrigin());
+        if (startLoc == null) {
+            startLoc = initialTarget.getLocation();
+        }
+
+        if (cfg.onStartSkill() != null && !cfg.onStartSkill().isBlank()) {
+            skillService.invokeSkill(
+                    cfg.onStartSkill(), cloned, BukkitAdapter.adapt(initialTarget), BukkitAdapter.adapt(startLoc),
+                    Map.of("chain_max", String.valueOf(cfg.maxChains())), true, null
+            );
+        }
 
         Set<UUID> visited = new HashSet<>();
         if (cfg.excludeCaster() && casterEntity != null) {
@@ -187,10 +220,7 @@ public final class ChainMissileEngine {
 
         int nextHop = hopIndex + 1;
         if (nextHop >= cfg.maxChains()) {
-            if (cfg.returnToCaster() && casterEntity != null && casterEntity.isValid() && !casterEntity.isDead()) {
-                Location casterLoc = casterEntity instanceof LivingEntity le ? le.getEyeLocation() : casterEntity.getLocation();
-                spawnBeamParticles(targetLoc, casterLoc, cfg.particle());
-            }
+            finishChain(meta, casterEntity, currentTarget, targetLoc, cfg, nextHop);
             return;
         }
         double nextDamage = currentDamage * cfg.damageFalloff();
@@ -218,9 +248,8 @@ public final class ChainMissileEngine {
             );
             if (nextTarget != null) {
                 executeHop(meta, casterEntity, targetLoc, nextTarget, cfg, nextHop, nextDamage, nextTotalDist, visited);
-            } else if (cfg.returnToCaster() && casterEntity != null && casterEntity.isValid() && !casterEntity.isDead()) {
-                Location casterLoc = casterEntity instanceof LivingEntity le ? le.getEyeLocation() : casterEntity.getLocation();
-                spawnBeamParticles(targetLoc, casterLoc, cfg.particle());
+            } else {
+                finishChain(meta, casterEntity, currentTarget, targetLoc, cfg, nextHop);
             }
         };
 
@@ -233,6 +262,31 @@ public final class ChainMissileEngine {
                 scheduleNext.run();
             }, cfg.delayTicks());
             activeTasks.add(holder[0]);
+        }
+    }
+
+    private void finishChain(
+            SkillMetadata meta,
+            Entity casterEntity,
+            Entity lastTarget,
+            Location lastLoc,
+            ChainConfig cfg,
+            int totalHops
+    ) {
+        if (cfg.returnToCaster() && casterEntity != null && casterEntity.isValid() && !casterEntity.isDead()) {
+            Location casterLoc = casterEntity instanceof LivingEntity le ? le.getEyeLocation() : casterEntity.getLocation();
+            spawnBeamParticles(lastLoc, casterLoc, cfg.particle());
+        }
+        if (cfg.onEndSkill() != null && !cfg.onEndSkill().isBlank()) {
+            skillService.invokeSkill(
+                    cfg.onEndSkill(),
+                    meta,
+                    lastTarget != null ? BukkitAdapter.adapt(lastTarget) : null,
+                    BukkitAdapter.adapt(lastLoc),
+                    Map.of("chain_hops", String.valueOf(totalHops)),
+                    true,
+                    null
+            );
         }
     }
 
@@ -296,9 +350,12 @@ public final class ChainMissileEngine {
         private final Particle particle;
         private final ConditionExpressionParser.ConditionNode hitConditions;
         private final String onHitSkill;
+        private final String onStartSkill;
+        private final String onEndSkill;
         private final boolean excludeCaster;
         private final boolean allowRehit;
         private final boolean returnToCaster;
+        private final boolean fromOrigin;
 
         public MxChainMissileMechanic(
                 ChainMissileEngine engine,
@@ -319,9 +376,12 @@ public final class ChainMissileEngine {
                     config.getString(new String[]{"bounceConditions", "hitConditions", "conditions", "cond"}, "isLiving")
             );
             this.onHitSkill = config.getString(new String[]{"onHitSkill", "onHit", "onhit", "oH", "oh"}, "");
+            this.onStartSkill = config.getString(new String[]{"onStartSkill", "onStart", "onstart", "oS", "os"}, "");
+            this.onEndSkill = config.getString(new String[]{"onEndSkill", "onEnd", "onend", "oE", "oe"}, "");
             this.excludeCaster = config.getBoolean(new String[]{"excludeCaster"}, true);
             this.allowRehit = config.getBoolean(new String[]{"allowRehit"}, false);
             this.returnToCaster = config.getBoolean(new String[]{"returnToCaster", "return", "rtc"}, false);
+            this.fromOrigin = config.getBoolean(new String[]{"fromOrigin", "fo", "sourceIsOrigin"}, false);
         }
 
         @Override
@@ -341,9 +401,12 @@ public final class ChainMissileEngine {
                     particle,
                     hitConditions,
                     onHitSkill,
+                    onStartSkill,
+                    onEndSkill,
                     excludeCaster,
                     allowRehit,
-                    returnToCaster
+                    returnToCaster,
+                    fromOrigin
             );
             engine.startChain(data, target.getBukkitEntity(), cfg);
             return SkillResult.SUCCESS;

@@ -69,4 +69,43 @@ public final class DamageModifierProfile {
     public double flatAbsorption(DamageElement element) {
         return absorption.getOrDefault(element.id(), 0.0);
     }
+
+    public Map<String, Double> resistances() {
+        return resistances;
+    }
+
+    public Set<String> immunities() {
+        return immunities;
+    }
+
+    public Map<String, Double> absorption() {
+        return absorption;
+    }
+
+    public boolean isEmpty() {
+        return resistances.isEmpty() && immunities.isEmpty() && absorption.isEmpty();
+    }
+
+    /**
+     * Composes two modifier profiles: multiplies resistance multipliers, unions immunities,
+     * and sums flat absorption values per element.
+     */
+    public static DamageModifierProfile merge(DamageModifierProfile base, DamageModifierProfile overlay) {
+        if (base == null || base.isEmpty()) {
+            return overlay != null ? overlay : NEUTRAL;
+        }
+        if (overlay == null || overlay.isEmpty()) {
+            return base;
+        }
+        Map<String, Double> mergedRes = new HashMap<>(base.resistances);
+        overlay.resistances.forEach((elem, mult) -> mergedRes.merge(elem, mult, (a, b) -> a * b));
+
+        Set<String> mergedImm = new HashSet<>(base.immunities);
+        mergedImm.addAll(overlay.immunities);
+
+        Map<String, Double> mergedAbs = new HashMap<>(base.absorption);
+        overlay.absorption.forEach((elem, val) -> mergedAbs.merge(elem, val, Double::sum));
+
+        return new DamageModifierProfile(mergedRes, mergedImm, mergedAbs);
+    }
 }

@@ -90,6 +90,86 @@ public final class SafeYamlPersistence {
         return applySectionUpdates(sourceFile, itemInternalName, updates);
     }
 
+    public SaveResult updateLoreLine(File sourceFile, String itemInternalName, int index, String newLine) {
+        if (sourceFile == null || !sourceFile.isFile()) {
+            return new SaveResult(false, null, "Source YAML file does not exist");
+        }
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(sourceFile);
+        List<String> lore = new ArrayList<>(yaml.getStringList(itemInternalName + ".Lore"));
+        if (index < 0 || index >= lore.size()) {
+            return new SaveResult(false, null, "Lore line index out of bounds: " + index);
+        }
+        lore.set(index, newLine == null ? "" : newLine);
+        return updateItemProperties(sourceFile, itemInternalName, Map.of("Lore", lore));
+    }
+
+    public SaveResult removeLoreLine(File sourceFile, String itemInternalName, int index) {
+        if (sourceFile == null || !sourceFile.isFile()) {
+            return new SaveResult(false, null, "Source YAML file does not exist");
+        }
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(sourceFile);
+        List<String> lore = new ArrayList<>(yaml.getStringList(itemInternalName + ".Lore"));
+        if (index < 0 || index >= lore.size()) {
+            return new SaveResult(false, null, "Lore line index out of bounds: " + index);
+        }
+        lore.remove(index);
+        return updateItemProperties(sourceFile, itemInternalName, Map.of("Lore", lore));
+    }
+
+    public SaveResult upsertEnchantment(File sourceFile, String itemInternalName, String enchantSpec) {
+        if (sourceFile == null || !sourceFile.isFile()) {
+            return new SaveResult(false, null, "Source YAML file does not exist");
+        }
+        String err = validateEnchantmentSpec(enchantSpec);
+        if (err != null) {
+            return new SaveResult(false, null, err);
+        }
+        String normalized = enchantSpec.trim().toUpperCase(Locale.ROOT);
+        String key = normalized.substring(0, normalized.indexOf(':'));
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(sourceFile);
+        List<String> enchants = new ArrayList<>(yaml.getStringList(itemInternalName + ".Enchantments"));
+        boolean replaced = false;
+        for (int i = 0; i < enchants.size(); i++) {
+            String existing = enchants.get(i).trim().toUpperCase(Locale.ROOT);
+            int colon = existing.indexOf(':');
+            String existingKey = colon > 0 ? existing.substring(0, colon) : existing;
+            if (existingKey.equals(key)) {
+                enchants.set(i, normalized);
+                replaced = true;
+                break;
+            }
+        }
+        if (!replaced) {
+            enchants.add(normalized);
+        }
+        return updateItemProperties(sourceFile, itemInternalName, Map.of("Enchantments", enchants));
+    }
+
+    public SaveResult removeEnchantment(File sourceFile, String itemInternalName, String enchantName) {
+        if (sourceFile == null || !sourceFile.isFile()) {
+            return new SaveResult(false, null, "Source YAML file does not exist");
+        }
+        if (enchantName == null || enchantName.isBlank()) {
+            return new SaveResult(false, null, "Enchantment name cannot be blank");
+        }
+        String targetKey = enchantName.trim().toUpperCase(Locale.ROOT);
+        int colon = targetKey.indexOf(':');
+        if (colon > 0) targetKey = targetKey.substring(0, colon);
+        final String keyToRemove = targetKey;
+
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(sourceFile);
+        List<String> enchants = new ArrayList<>(yaml.getStringList(itemInternalName + ".Enchantments"));
+        boolean removed = enchants.removeIf(entry -> {
+            String upper = entry.trim().toUpperCase(Locale.ROOT);
+            int c = upper.indexOf(':');
+            return (c > 0 ? upper.substring(0, c) : upper).equals(keyToRemove);
+        });
+        if (!removed) {
+            return new SaveResult(false, null, "Enchantment not found: " + keyToRemove);
+        }
+        return updateItemProperties(sourceFile, itemInternalName, Map.of("Enchantments", enchants));
+    }
+
     private SaveResult applySectionUpdates(File sourceFile, String rootKey, Map<String, Object> updates) {
         try {
             YamlConfiguration yaml = YamlConfiguration.loadConfiguration(sourceFile);
@@ -163,6 +243,11 @@ public final class SafeYamlPersistence {
                     return "Mob Armor must be a non-negative finite number";
                 }
             }
+            if (key.equalsIgnoreCase("Options.MovementSpeed") && val != null) {
+                if (!(val instanceof Number n) || !Double.isFinite(n.doubleValue()) || n.doubleValue() <= 0.0 || n.doubleValue() > 5.0) {
+                    return "Mob MovementSpeed must be a finite number in (0, 5]";
+                }
+            }
             if (key.equalsIgnoreCase("Type") && val != null) {
                 try {
                     EntityType.valueOf(val.toString().trim().toUpperCase(Locale.ROOT));
@@ -170,6 +255,30 @@ public final class SafeYamlPersistence {
                     return "Invalid EntityType: " + val;
                 }
             }
+        }
+        return null;
+    }
+
+    public static String validateEnchantmentSpec(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "Enchantment cannot be blank (expected NAME:LEVEL)";
+        }
+        String trimmed = raw.trim().toUpperCase(Locale.ROOT);
+        int colon = trimmed.indexOf(':');
+        if (colon <= 0 || colon == trimmed.length() - 1) {
+            return "Invalid enchantment format '" + raw + "' (expected NAME:LEVEL, e.g. SHARPNESS:5)";
+        }
+        String name = trimmed.substring(0, colon).trim();
+        if (!name.matches("[A-Z0-9_]+")) {
+            return "Invalid enchantment name: " + name;
+        }
+        try {
+            int level = Integer.parseInt(trimmed.substring(colon + 1).trim());
+            if (level <= 0 || level > 255) {
+                return "Enchantment level must be between 1 and 255";
+            }
+        } catch (NumberFormatException ex) {
+            return "Invalid enchantment level in '" + raw + "'";
         }
         return null;
     }
@@ -184,6 +293,17 @@ public final class SafeYamlPersistence {
             if (key.equalsIgnoreCase("Id") && val != null) {
                 if (!validator.test(val.toString().trim())) {
                     return "Invalid item Material Id: " + val;
+                }
+            }
+            if (key.equalsIgnoreCase("Enchantments") && val instanceof List<?> list) {
+                for (Object item : list) {
+                    String err = validateEnchantmentSpec(item == null ? null : item.toString());
+                    if (err != null) return err;
+                }
+            }
+            if (key.startsWith("Attributes.") && val != null) {
+                if (!(val instanceof Number n) || !Double.isFinite(n.doubleValue())) {
+                    return "Attribute '" + key + "' must be a finite number";
                 }
             }
         }

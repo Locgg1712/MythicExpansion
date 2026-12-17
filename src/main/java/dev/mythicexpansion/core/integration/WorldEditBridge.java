@@ -35,6 +35,20 @@ public interface WorldEditBridge {
             boolean allowAsync
     );
 
+    default int replaceBlocksCuboid(
+            Location center,
+            int dx,
+            int dy,
+            int dz,
+            String fromMask,
+            String toPattern,
+            int maxBlocks,
+            boolean allowAsync
+    ) {
+        int maxR = Math.max(dx, Math.max(dy, dz));
+        return replaceBlocks(center, maxR, fromMask, toPattern, maxBlocks, allowAsync);
+    }
+
     static WorldEditBridge detect(Plugin ownerPlugin, Logger logger) {
         try {
             Plugin fawe = Bukkit.getPluginManager().getPlugin("FastAsyncWorldEdit");

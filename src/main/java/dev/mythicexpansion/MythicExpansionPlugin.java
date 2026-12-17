@@ -88,7 +88,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
 
         var pm = getServer().getPluginManager();
         pm.registerEvents(registrar, this);
-        pm.registerEvents(new MythicDamageListener(damageEngine), this);
+        pm.registerEvents(new MythicDamageListener(damageEngine, parameterService), this);
         pm.registerEvents(new MobScalingListener(scalingEngine), this);
         pm.registerEvents(guiManager, this);
         pm.registerEvents(this, this);
@@ -96,7 +96,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         // Register placeholders immediately if MythicMobs is already initialized
         try {
             if (MythicBukkit.inst() != null && MythicBukkit.inst().getPlaceholderManager() != null) {
-                new MxPlaceholderRegistrar(variableResolver, aiAndBossEngine::getCurrentPhase)
+                new MxPlaceholderRegistrar(variableResolver, aiAndBossEngine, damageEngine)
                         .registerAll(MythicBukkit.inst().getPlaceholderManager());
             }
         } catch (Throwable ex) {
@@ -122,6 +122,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         if (chainMissileEngine != null) chainMissileEngine.shutdown();
         if (guiManager != null) guiManager.shutdown();
         if (aiAndBossEngine != null) aiAndBossEngine.clearAll();
+        if (damageEngine != null) damageEngine.clearAllRuntimeState();
         if (variableStore != null) variableStore.clearAll();
         if (expressionEngine != null) expressionEngine.clearCache();
         getLogger().info("MythicExpansion disabled cleanly.");

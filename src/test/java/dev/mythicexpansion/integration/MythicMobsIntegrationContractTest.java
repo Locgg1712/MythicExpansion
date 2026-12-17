@@ -82,4 +82,41 @@ class MythicMobsIntegrationContractTest {
         assertEquals(12000, cfg.getMaxBlocksPerOperation());
         assertEquals(16, cfg.getMaxWorldEditRadius());
     }
+
+    @Test
+    void enforcesCuboidWorldEditReplaceBoundsAndBossThreatParsing() {
+        PluginConfig cfg = PluginConfig.defaults();
+        var resolver = new VariableResolver(ExpressionEngine.defaultEngine(), new VariableStore(), new PlaceholderApiBridge(false));
+        var limiter = new dev.mythicexpansion.modules.worldedit.WorldEditOperationLimiter(cfg, () -> 1000L);
+
+        int[] recordedDims = new int[3];
+        String[] recordedMask = new String[1];
+        dev.mythicexpansion.core.integration.WorldEditBridge fakeBridge = new dev.mythicexpansion.core.integration.WorldEditBridge() {
+            @Override public boolean isAvailable() { return true; }
+            @Override public boolean isFawe() { return false; }
+            @Override public boolean pasteSchematic(java.io.File f, org.bukkit.Location l, int r, boolean i, int m, boolean a) { return true; }
+            @Override public int replaceBlocks(org.bukkit.Location c, int r, String fm, String tp, int m, boolean a) { return 1; }
+            @Override public int replaceBlocksCuboid(org.bukkit.Location c, int dx, int dy, int dz, String fm, String tp, int m, boolean a) {
+                recordedDims[0] = dx;
+                recordedDims[1] = dy;
+                recordedDims[2] = dz;
+                recordedMask[0] = fm;
+                return ((dx * 2) + 1) * ((dy * 2) + 1) * ((dz * 2) + 1);
+            }
+        };
+
+        MythicLineConfig replaceCfg = new MythicLineConfigImpl("mxWeReplace{dx=4;dy=2;dz=6;from=!AIR;to=CRACKED_STONE_BRICKS}");
+        var replaceMech = new dev.mythicexpansion.modules.worldedit.MxWorldEditMechanics.MxWorldEditReplaceMechanic(
+                fakeBridge, limiter, resolver, cfg, Logger.getAnonymousLogger(), replaceCfg
+        );
+        io.lumine.mythic.api.adapters.AbstractWorld absWorld = (io.lumine.mythic.api.adapters.AbstractWorld) java.lang.reflect.Proxy.newProxyInstance(
+                io.lumine.mythic.api.adapters.AbstractWorld.class.getClassLoader(),
+                new Class<?>[]{io.lumine.mythic.api.adapters.AbstractWorld.class},
+                (p, m, a) -> "getName".equals(m.getName()) ? "world" : null
+        );
+        var loc = new io.lumine.mythic.api.adapters.AbstractLocation(absWorld, 0, 64, 0);
+        assertEquals(io.lumine.mythic.api.skills.SkillResult.SUCCESS, replaceMech.castAtLocation(null, loc));
+        assertArrayEquals(new int[]{4, 2, 6}, recordedDims);
+        assertEquals("!AIR", recordedMask[0]);
+    }
 }

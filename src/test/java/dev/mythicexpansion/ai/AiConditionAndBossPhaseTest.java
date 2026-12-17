@@ -98,6 +98,47 @@ class AiConditionAndBossPhaseTest {
         assertEquals("BossEnrageSkill", t3.get().transitionSkill());
     }
 
+    @Test
+    void transitionsBossPhasesByTimeAndTracksThreatTable() {
+        long[] clock = {1_000L};
+        AiAndBossEngine engine = new AiAndBossEngine(null, PluginConfig.defaults(), null, null, () -> clock[0]);
+        UUID bossId = UUID.randomUUID();
+        UUID tankId = UUID.randomUUID();
+        UUID dpsId = UUID.randomUUID();
+
+        var defs = AiAndBossEngine.parsePhasesSpec("phase1:100,phase2:t=30:TimedSkill,phase3:25@60:EnrageSkill");
+        assertEquals(3, defs.size());
+        engine.configureBossPhases(bossId, defs);
+        assertEquals("phase1", engine.getCurrentPhase(bossId));
+
+        // Still 100% HP at t=20s -> remains in phase1
+        clock[0] = 21_000L;
+        assertTrue(engine.evaluateBossPhase(bossId, 100.0).isEmpty());
+
+        // Still 100% HP at t=31s -> transitions to phase2 by time
+        clock[0] = 32_000L;
+        var t2 = engine.evaluateBossPhase(bossId, 100.0);
+        assertTrue(t2.isPresent());
+        assertEquals("phase2", t2.get().newPhase());
+        assertEquals("TimedSkill", t2.get().transitionSkill());
+
+        // Threat table operations
+        engine.addThreat(bossId, tankId, 50.0);
+        engine.addThreat(bossId, dpsId, 80.0);
+        assertEquals(dpsId, engine.getTopThreat(bossId).orElseThrow());
+
+        // Tank taunts with +25 bonus -> 80 + 25 = 105
+        double taunted = engine.taunt(bossId, tankId, 25.0);
+        assertEquals(105.0, taunted, 1e-9);
+        assertEquals(tankId, engine.getTopThreat(bossId).orElseThrow());
+
+        engine.clearEntity(tankId);
+        assertEquals(dpsId, engine.getTopThreat(bossId).orElseThrow());
+
+        engine.clearThreat(bossId);
+        assertTrue(engine.getTopThreat(bossId).isEmpty());
+    }
+
     private static LivingEntity fakeLiving(UUID id, EntityType type, Location loc, double health, boolean isPlayer) {
         Class<?> iface = isPlayer ? Player.class : LivingEntity.class;
         return (LivingEntity) Proxy.newProxyInstance(

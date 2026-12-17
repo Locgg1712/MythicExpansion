@@ -64,14 +64,19 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "Elemental damage mechanic with math expressions, crits, resistances, and loop guard", ""
         ));
         registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.MECHANIC, "mxOnDamaged", List.of("mxDamageModifier", "mxElementShield"),
+                "damage-engine", CompatibilityLevel.HIGH,
+                "Dynamic timed/charge-based damage modifier aura (resistances, immunities, absorption, cancel, onHitSkill)", ""
+        ));
+        registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.MECHANIC, "mxProjectile", List.of("mxBounceProjectile"),
                 "projectile-engine", CompatibilityLevel.HIGH,
-                "Bouncing, homing, piercing projectile with onBounceSkill and hitConditions", ""
+                "Bouncing, homing, piercing projectile with onBounceSkill, onHitBlockSkill, and hitConditions", ""
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.MECHANIC, "mxChainMissile", List.of("mxChain"),
                 "projectile-engine", CompatibilityLevel.HIGH,
-                "Multi-hop chain missile with radius, delay, falloff, and target filtering", ""
+                "Multi-hop chain missile with radius, delay, falloff, start/end callbacks, and target filtering", ""
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.MECHANIC, "mxRaytrace", List.of(),
@@ -92,7 +97,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.MECHANIC, "mxWeReplace", List.of("mxWorldEditReplace"),
                 "worldedit-integration", CompatibilityLevel.PARTIAL,
-                "Optional WorldEdit/FAWE region block replacement with mask and volume limits",
+                "Optional WorldEdit/FAWE cuboid block replacement with negated masks and volume limits",
                 "Requires WorldEdit or FAWE at runtime; degrades gracefully when absent"
         ));
         registry.register(new ComponentDescriptor(
@@ -104,7 +109,12 @@ public final class MythicMobsComponentRegistrar implements Listener {
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.MECHANIC, "mxBossPhase", List.of("mxPhase"),
                 "ai-engine", CompatibilityLevel.HIGH,
-                "Boss phase state machine with health thresholds and transition skills", ""
+                "Boss phase state machine with health & time thresholds and transition skills", ""
+        ));
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.MECHANIC, "mxBossThreat", List.of("mxThreat"),
+                "ai-engine", CompatibilityLevel.HIGH,
+                "Boss threat table manipulation (add, set, remove, taunt, clear) with top-threat targeting", ""
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.CONDITION, "mxCapable", List.of("mxPremium"),
@@ -129,7 +139,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.GUI_COMMAND, "/mx", List.of("/mythicexpansion"),
                 "gui-editor", CompatibilityLevel.HIGH,
-                "Inventory GUI editor for MythicMobs & MythicItems with safe backed-up YAML persistence", ""
+                "Inventory GUI editor for MythicMobs & MythicItems with async backed-up YAML persistence", ""
         ));
     }
 
@@ -145,7 +155,10 @@ public final class MythicMobsComponentRegistrar implements Listener {
             case "mxorigin", "mxsetorigin" ->
                     event.register(new MxMathMechanic.MxOriginMechanic(plugin.getVariableResolver(), cfg));
             case "mxdamage", "mxelementdamage" ->
-                    event.register(new MxDamageMechanic(plugin.getDamageEngine(), plugin.getVariableResolver(), cfg));
+                    event.register(new MxDamageMechanic(plugin.getDamageEngine(), plugin.getVariableResolver(), plugin.getParameterService(), cfg));
+            case "mxondamaged", "mxdamagemodifier", "mxelementshield" ->
+                    event.register(new dev.mythicexpansion.modules.damage.MxOnDamagedMechanic(
+                            plugin.getDamageEngine(), plugin.getVariableResolver(), cfg));
             case "mxprojectile", "mxbounceprojectile" ->
                     event.register(new MxProjectileMechanic(plugin.getProjectileEngine(), plugin.getVariableResolver(), cfg));
             case "mxchainmissile", "mxchain" ->
@@ -172,6 +185,8 @@ public final class MythicMobsComponentRegistrar implements Listener {
                     event.register(new AiAndBossEngine.MxAiGoalMechanic(plugin.getAiAndBossEngine(), "nearestConditionalTarget", cfg));
             case "mxbossphase", "mxphase" ->
                     event.register(new AiAndBossEngine.MxBossPhaseMechanic(plugin.getAiAndBossEngine(), cfg));
+            case "mxbossthreat", "mxthreat" ->
+                    event.register(new AiAndBossEngine.MxBossThreatMechanic(plugin.getAiAndBossEngine(), plugin.getVariableResolver(), cfg));
             default -> {}
         }
     }
@@ -204,7 +219,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
 
     @EventHandler
     public void onPlaceholdersLoad(MythicPlaceholdersLoadEvent event) {
-        new MxPlaceholderRegistrar(plugin.getVariableResolver(), plugin.getAiAndBossEngine()::getCurrentPhase)
+        new MxPlaceholderRegistrar(plugin.getVariableResolver(), plugin.getAiAndBossEngine(), plugin.getDamageEngine())
                 .registerAll(event.getManager());
     }
 

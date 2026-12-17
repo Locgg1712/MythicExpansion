@@ -98,5 +98,51 @@ class SafeYamlPersistenceTest {
         assertEquals(List.of("&7Line 1", "&9Line 2"), yaml.getStringList("TempestBlade.Lore"));
         assertEquals(List.of("SHARPNESS:5", "UNBREAKING:3"), yaml.getStringList("TempestBlade.Enchantments"));
         assertEquals("preserved", yaml.getString("TempestBlade.CustomTag"));
+
+        // Per-line lore update & removal
+        assertTrue(persistence.updateLoreLine(itemsFile, "TempestBlade", 1, "&bUpdated Line 2").success());
+        assertFalse(persistence.updateLoreLine(itemsFile, "TempestBlade", 99, "bad").success());
+        assertTrue(persistence.removeLoreLine(itemsFile, "TempestBlade", 0).success());
+
+        // Enchantment upsert replaces existing level instead of duplicating, and rejects bad syntax
+        assertFalse(persistence.upsertEnchantment(itemsFile, "TempestBlade", "BADFORMAT").success());
+        assertFalse(persistence.upsertEnchantment(itemsFile, "TempestBlade", "SHARPNESS:0").success());
+        assertTrue(persistence.upsertEnchantment(itemsFile, "TempestBlade", "sharpness:7").success());
+        assertTrue(persistence.upsertEnchantment(itemsFile, "TempestBlade", "looting:3").success());
+        assertTrue(persistence.removeEnchantment(itemsFile, "TempestBlade", "UNBREAKING").success());
+
+        // Multi-slot attributes validation
+        assertFalse(persistence.updateItemProperties(itemsFile, "TempestBlade", Map.of("Attributes.Chest.Armor", Double.NaN)).success());
+        assertTrue(persistence.updateItemProperties(itemsFile, "TempestBlade", Map.of("Attributes.Chest.Armor", 8.0)).success());
+
+        YamlConfiguration after = YamlConfiguration.loadConfiguration(itemsFile);
+        assertEquals(List.of("&bUpdated Line 2"), after.getStringList("TempestBlade.Lore"));
+        assertEquals(List.of("SHARPNESS:7", "LOOTING:3"), after.getStringList("TempestBlade.Enchantments"));
+        assertEquals(8.0, after.getDouble("TempestBlade.Attributes.Chest.Armor"), 1e-9);
+        assertEquals("preserved", after.getString("TempestBlade.CustomTag"));
+    }
+
+    @Test
+    void validatesExpandedMobOptions(@TempDir Path tempDir) throws Exception {
+        File mobsFile = tempDir.resolve("OptionsMob.yml").toFile();
+        Files.writeString(mobsFile.toPath(), """
+                GuardMob:
+                  Type: ZOMBIE
+                  Health: 100
+                """);
+        SafeYamlPersistence persistence = new SafeYamlPersistence(tempDir.resolve("backups"), 5);
+
+        assertFalse(persistence.updateMobProperties(mobsFile, "GuardMob", Map.of("Options.MovementSpeed", 0.0)).success());
+        assertFalse(persistence.updateMobProperties(mobsFile, "GuardMob", Map.of("Options.MovementSpeed", 9.0)).success());
+        assertTrue(persistence.updateMobProperties(mobsFile, "GuardMob", Map.of(
+                "Faction", "Defenders",
+                "Options.MovementSpeed", 0.35,
+                "Options.AlwaysShowName", true
+        )).success());
+
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(mobsFile);
+        assertEquals("Defenders", yaml.getString("GuardMob.Faction"));
+        assertEquals(0.35, yaml.getDouble("GuardMob.Options.MovementSpeed"), 1e-9);
+        assertTrue(yaml.getBoolean("GuardMob.Options.AlwaysShowName"));
     }
 }

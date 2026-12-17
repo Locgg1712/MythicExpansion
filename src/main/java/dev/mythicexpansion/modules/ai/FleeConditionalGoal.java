@@ -130,9 +130,10 @@ public final class FleeConditionalGoal implements Goal<Mob> {
 
     private boolean passesSelfCondition() {
         if (selfConditions == null) return true;
+        VariableContext varCtx = dev.mythicexpansion.core.integration.MythicMobsContextBuilder.fromEntities(mob, null, mob.getLocation());
         var ctx = new TargeterConditionEvaluator.EntityEvalContext(
-                mob, mob.getLocation(), VariableContext.builder().build(),
-                e -> MythicBukkit.inst().getMobManager().isMythicMob(e)
+                mob, mob.getLocation(), varCtx,
+                e -> MythicBukkit.inst() != null && MythicBukkit.inst().getMobManager().isMythicMob(e)
         );
         return evaluator.testEntity(selfConditions, ctx);
     }
@@ -146,9 +147,10 @@ public final class FleeConditionalGoal implements Goal<Mob> {
             if (!candidate.isValid() || candidate.isDead()) continue;
             double dSq = candidate.getLocation().distanceSquared(origin);
             if (dSq >= bestSq) continue;
+            VariableContext varCtx = dev.mythicexpansion.core.integration.MythicMobsContextBuilder.fromEntities(mob, candidate, origin);
             var ctx = new TargeterConditionEvaluator.EntityEvalContext(
-                    candidate, origin, VariableContext.builder().build(),
-                    e -> MythicBukkit.inst().getMobManager().isMythicMob(e)
+                    candidate, origin, varCtx,
+                    e -> MythicBukkit.inst() != null && MythicBukkit.inst().getMobManager().isMythicMob(e)
             );
             if (evaluator.testEntity(threatConditions, ctx)) {
                 bestSq = dSq;

@@ -96,6 +96,7 @@ public final class MetaSkillParameterService {
             Location resolvedOrigin = OriginResolver.resolve(originSpec, currentOrigin, casterBukkit, targetBukkit);
             if (resolvedOrigin != null) {
                 childMeta.setOrigin(BukkitAdapter.adapt(resolvedOrigin));
+                childMeta.setMetadata(MythicMobsContextBuilder.CUSTOM_ORIGIN_SET_KEY, Boolean.TRUE);
             }
         }
 

@@ -5,28 +5,91 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.util.Vector;
 
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.DoubleSupplier;
+import java.util.function.LongSupplier;
 
 /**
  * Core elemental damage calculator and safe Bukkit/Paper damage applier.
  * Supports custom elements, resistances, immunities, absorption, critical hits,
- * damage source tracking, and recursive event loop protection.
+ * timed/charge-based dynamic {@code mxOnDamaged} auras, damage source tracking,
+ * and recursive event loop protection.
  */
 public final class DamageEngine {
 
+    /**
+     * Dynamic temporary or charge-limited damage modifier aura applied by {@code mxOnDamaged}.
+     */
+    public static final class TimedDamageAura {
+        private final String auraId;
+        private final DamageModifierProfile profile;
+        private final long expiresAtMillis; // <= 0 means no time limit
+        private int remainingCharges;       // <= 0 means unlimited
+        private final boolean cancelDamage;
+        private final String onDamagedSkill;
+
+        public TimedDamageAura(
+                String auraId,
+                DamageModifierProfile profile,
+                long expiresAtMillis,
+                int maxCharges,
+                boolean cancelDamage,
+                String onDamagedSkill
+        ) {
+            this.auraId = (auraId == null || auraId.isBlank()) ? "default" : auraId.trim().toLowerCase(Locale.ROOT);
+            this.profile = profile != null ? profile : DamageModifierProfile.neutral();
+            this.expiresAtMillis = expiresAtMillis;
+            this.remainingCharges = maxCharges;
+            this.cancelDamage = cancelDamage;
+            this.onDamagedSkill = onDamagedSkill == null ? "" : onDamagedSkill.trim();
+        }
+
+        public String auraId() { return auraId; }
+        public DamageModifierProfile profile() { return profile; }
+        public long expiresAtMillis() { return expiresAtMillis; }
+        public int remainingCharges() { return remainingCharges; }
+        public boolean cancelDamage() { return cancelDamage; }
+        public String onDamagedSkill() { return onDamagedSkill; }
+
+        public boolean isExpired(long nowMillis) {
+            return expiresAtMillis > 0L && nowMillis >= expiresAtMillis;
+        }
+
+        synchronized boolean consumeCharge() {
+            if (remainingCharges <= 0) {
+                return false; // unlimited
+            }
+            remainingCharges--;
+            return remainingCharges <= 0; // depleted
+        }
+    }
+
+    public record AuraHitEffect(boolean cancelDamage, List<String> triggeredSkills) {}
+
     private final DamageEventGuard guard = new DamageEventGuard();
+    private final LongSupplier clockMillis;
     private final Map<String, DamageModifierProfile> mobProfiles = new ConcurrentHashMap<>();
     private final Map<UUID, DamageModifierProfile> entityProfiles = new ConcurrentHashMap<>();
+    private final Map<UUID, Map<String, TimedDamageAura>> entityAuras = new ConcurrentHashMap<>();
     private final Map<UUID, DamageCalculationResult> lastDamageByVictim = new ConcurrentHashMap<>();
     private volatile DamageModifierProfile defaultProfile = DamageModifierProfile.neutral();
     private volatile boolean preventRecursiveEvents = true;
     private volatile double defaultCritMultiplier = 1.5;
 
     public DamageEngine(PluginConfig config) {
+        this(config, System::currentTimeMillis);
+    }
+
+    public DamageEngine(PluginConfig config, LongSupplier clockMillis) {
+        this.clockMillis = clockMillis != null ? clockMillis : System::currentTimeMillis;
         reload(config);
     }
 
@@ -48,23 +111,137 @@ public final class DamageEngine {
         else entityProfiles.put(entityId, profile);
     }
 
+    /**
+     * Applies or replaces a named timed/charge-based damage modifier aura on an entity.
+     */
+    public void applyTimedAura(UUID entityId, TimedDamageAura aura) {
+        if (entityId == null || aura == null) return;
+        entityAuras.computeIfAbsent(entityId, k -> new ConcurrentHashMap<>()).put(aura.auraId(), aura);
+    }
+
+    public void removeAura(UUID entityId, String auraId) {
+        if (entityId == null || auraId == null || auraId.isBlank()) return;
+        Map<String, TimedDamageAura> map = entityAuras.get(entityId);
+        if (map != null) {
+            map.remove(auraId.trim().toLowerCase(Locale.ROOT));
+            if (map.isEmpty()) {
+                entityAuras.remove(entityId);
+            }
+        }
+    }
+
+    public void clearAuras(UUID entityId) {
+        if (entityId != null) {
+            entityAuras.remove(entityId);
+        }
+    }
+
+    public List<TimedDamageAura> getActiveAuras(UUID entityId) {
+        if (entityId == null) return List.of();
+        Map<String, TimedDamageAura> map = entityAuras.get(entityId);
+        if (map == null || map.isEmpty()) return List.of();
+        long now = clockMillis.getAsLong();
+        List<TimedDamageAura> active = new ArrayList<>();
+        Iterator<Map.Entry<String, TimedDamageAura>> it = map.entrySet().iterator();
+        while (it.hasNext()) {
+            TimedDamageAura aura = it.next().getValue();
+            if (aura.isExpired(now)) {
+                it.remove();
+            } else {
+                active.add(aura);
+            }
+        }
+        if (map.isEmpty()) {
+            entityAuras.remove(entityId);
+        }
+        return active;
+    }
+
+    public int totalActiveAuraCount() {
+        long now = clockMillis.getAsLong();
+        int count = 0;
+        for (Map<String, TimedDamageAura> map : entityAuras.values()) {
+            for (TimedDamageAura aura : map.values()) {
+                if (!aura.isExpired(now)) count++;
+            }
+        }
+        return count;
+    }
+
     public void clearEntity(UUID entityId) {
         if (entityId != null) {
             entityProfiles.remove(entityId);
+            entityAuras.remove(entityId);
             lastDamageByVictim.remove(entityId);
         }
     }
 
+    public void clearAllRuntimeState() {
+        entityProfiles.clear();
+        entityAuras.clear();
+        lastDamageByVictim.clear();
+    }
+
+    public long currentTimeMillis() {
+        return clockMillis.getAsLong();
+    }
+
     public DamageModifierProfile resolveProfile(UUID victimId, String mythicMobType) {
-        if (victimId != null) {
-            DamageModifierProfile entityProf = entityProfiles.get(victimId);
-            if (entityProf != null) return entityProf;
-        }
+        DamageModifierProfile base = defaultProfile;
         if (mythicMobType != null) {
             DamageModifierProfile mobProf = mobProfiles.get(mythicMobType);
-            if (mobProf != null) return mobProf;
+            if (mobProf != null) {
+                base = mobProf;
+            }
         }
-        return defaultProfile;
+        if (victimId != null) {
+            DamageModifierProfile entityProf = entityProfiles.get(victimId);
+            if (entityProf != null) {
+                base = DamageModifierProfile.merge(base, entityProf);
+            }
+            for (TimedDamageAura aura : getActiveAuras(victimId)) {
+                base = DamageModifierProfile.merge(base, aura.profile());
+            }
+        }
+        return base;
+    }
+
+    /**
+     * Evaluates active auras on a victim when hit, consuming charges and returning
+     * whether damage should be cancelled and any reactive {@code onDamagedSkill} callbacks.
+     */
+    public AuraHitEffect consumeHitAuras(UUID victimId) {
+        if (victimId == null) {
+            return new AuraHitEffect(false, List.of());
+        }
+        Map<String, TimedDamageAura> map = entityAuras.get(victimId);
+        if (map == null || map.isEmpty()) {
+            return new AuraHitEffect(false, List.of());
+        }
+        long now = clockMillis.getAsLong();
+        boolean cancel = false;
+        List<String> skills = new ArrayList<>();
+        Iterator<Map.Entry<String, TimedDamageAura>> it = map.entrySet().iterator();
+        while (it.hasNext()) {
+            TimedDamageAura aura = it.next().getValue();
+            if (aura.isExpired(now)) {
+                it.remove();
+                continue;
+            }
+            if (aura.cancelDamage()) {
+                cancel = true;
+            }
+            if (!aura.onDamagedSkill().isBlank()) {
+                skills.add(aura.onDamagedSkill());
+            }
+            if (aura.consumeCharge()) {
+                it.remove();
+            }
+        }
+        if (map.isEmpty()) {
+            entityAuras.remove(victimId);
+        }
+        return new AuraHitEffect(cancel, List.copyOf(skills));
     }
 
     public DamageCalculationResult calculate(
@@ -112,6 +289,20 @@ public final class DamageEngine {
             DamageCalculationRequest request,
             String victimMythicType
     ) {
+        return applyDamage(attacker, victim, request, victimMythicType, null);
+    }
+
+    /**
+     * Safely applies calculated damage to a Bukkit {@link LivingEntity} with recursive loop protection
+     * and optional callback for reactive {@code mxOnDamaged} skills.
+     */
+    public DamageCalculationResult applyDamage(
+            Entity attacker,
+            LivingEntity victim,
+            DamageCalculationRequest request,
+            String victimMythicType,
+            java.util.function.Consumer<List<String>> onAuraSkills
+    ) {
         if (victim == null || !victim.isValid() || victim.isDead()) {
             return new DamageCalculationResult(
                     request.baseAmount(), 0.0, 0.0, false, false,
@@ -127,10 +318,26 @@ public final class DamageEngine {
         }
 
         DamageModifierProfile profile = resolveProfile(victim.getUniqueId(), victimMythicType);
+        AuraHitEffect auraEffect = consumeHitAuras(victim.getUniqueId());
+        if (auraEffect.cancelDamage()) {
+            DamageCalculationResult cancelled = new DamageCalculationResult(
+                    request.baseAmount(), 0.0, 0.0, false, true,
+                    request.element(), request.attackerId(), request.victimId(), request.sourceTag()
+            );
+            lastDamageByVictim.put(victim.getUniqueId(), cancelled);
+            if (onAuraSkills != null && !auraEffect.triggeredSkills().isEmpty()) {
+                guard.runGuarded(victim.getUniqueId(), () -> onAuraSkills.accept(auraEffect.triggeredSkills()));
+            }
+            return cancelled;
+        }
+
         DamageCalculationResult result = calculate(request, profile, Math::random);
         lastDamageByVictim.put(victim.getUniqueId(), result);
 
         if (result.immune() || result.finalDamage() <= 0.0) {
+            if (onAuraSkills != null && !auraEffect.triggeredSkills().isEmpty()) {
+                guard.runGuarded(victim.getUniqueId(), () -> onAuraSkills.accept(auraEffect.triggeredSkills()));
+            }
             return result;
         }
 
@@ -152,6 +359,9 @@ public final class DamageEngine {
             }
             if (savedVelocity != null && victim.isValid()) {
                 victim.setVelocity(savedVelocity);
+            }
+            if (onAuraSkills != null && !auraEffect.triggeredSkills().isEmpty()) {
+                onAuraSkills.accept(auraEffect.triggeredSkills());
             }
         });
 

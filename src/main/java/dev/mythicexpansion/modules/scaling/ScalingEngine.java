@@ -34,7 +34,9 @@ public final class ScalingEngine {
         String equation = resolveHealthEquation(mobType);
         Map<String, Double> vars = Map.of(
                 "base", baseHealth,
+                "v", baseHealth,
                 "level", level,
+                "l", level,
                 "power", power,
                 "health", baseHealth,
                 "damage", baseDamage,
@@ -55,7 +57,9 @@ public final class ScalingEngine {
         String equation = resolveDamageEquation(mobType);
         Map<String, Double> vars = Map.of(
                 "base", baseDamage,
+                "v", baseDamage,
                 "level", level,
+                "l", level,
                 "power", power,
                 "health", baseHealth,
                 "damage", baseDamage,

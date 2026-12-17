@@ -138,6 +138,20 @@ final class WorldEditApiBridge implements WorldEditBridge {
             int maxBlocks,
             boolean allowAsync
     ) {
+        return replaceBlocksCuboid(center, radius, radius, radius, fromMask, toPattern, maxBlocks, allowAsync);
+    }
+
+    @Override
+    public int replaceBlocksCuboid(
+            Location center,
+            int dx,
+            int dy,
+            int dz,
+            String fromMask,
+            String toPattern,
+            int maxBlocks,
+            boolean allowAsync
+    ) {
         if (center == null || center.getWorld() == null || toPattern == null || toPattern.isBlank()) {
             return 0;
         }
@@ -149,14 +163,14 @@ final class WorldEditApiBridge implements WorldEditBridge {
         BlockState targetState = targetType.getDefaultState();
 
         BlockVector3 min = BlockVector3.at(
-                center.getBlockX() - radius,
-                Math.max(center.getWorld().getMinHeight(), center.getBlockY() - radius),
-                center.getBlockZ() - radius
+                center.getBlockX() - dx,
+                Math.max(center.getWorld().getMinHeight(), center.getBlockY() - dy),
+                center.getBlockZ() - dz
         );
         BlockVector3 max = BlockVector3.at(
-                center.getBlockX() + radius,
-                Math.min(center.getWorld().getMaxHeight() - 1, center.getBlockY() + radius),
-                center.getBlockZ() + radius
+                center.getBlockX() + dx,
+                Math.min(center.getWorld().getMaxHeight() - 1, center.getBlockY() + dy),
+                center.getBlockZ() + dz
         );
         World weWorld = BukkitAdapter.adapt(center.getWorld());
         CuboidRegion region = new CuboidRegion(weWorld, min, max);
@@ -189,14 +203,23 @@ final class WorldEditApiBridge implements WorldEditBridge {
         if (fromMask == null || fromMask.isBlank() || fromMask.equals("*")) {
             return null;
         }
+        String trimmed = fromMask.trim();
+        boolean negate = trimmed.startsWith("!");
+        if (negate) {
+            trimmed = trimmed.substring(1).trim();
+        }
         List<BlockType> types = new ArrayList<>();
-        for (String token : fromMask.split(",")) {
+        for (String token : trimmed.split(",")) {
             BlockType bt = parseBlockType(token);
             if (bt != null) {
                 types.add(bt);
             }
         }
-        return types.isEmpty() ? null : new BlockTypeMask(session, types);
+        if (types.isEmpty()) {
+            return null;
+        }
+        Mask baseMask = new BlockTypeMask(session, types);
+        return negate ? com.sk89q.worldedit.function.mask.Masks.negate(baseMask) : baseMask;
     }
 
     private static BlockType parseBlockType(String raw) {

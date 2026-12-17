@@ -49,9 +49,12 @@ public final class MxProjectileMechanic implements ITargetedEntitySkill, ITarget
     private final String damageExpr;
     private final String elementExpr;
     private final Particle trailParticle;
+    private final boolean stopAtBlock;
+    private final boolean fromOrigin;
     private final ConditionExpressionParser.ConditionNode hitConditions;
     private final String onBounceSkill;
     private final String onHitSkill;
+    private final String onHitBlockSkill;
     private final String onTickSkill;
     private final String onEndSkill;
 
@@ -86,11 +89,14 @@ public final class MxProjectileMechanic implements ITargetedEntitySkill, ITarget
         this.damageExpr = config.getString(new String[]{"damage", "amount"}, "0");
         this.elementExpr = config.getString(new String[]{"element", "type"}, "PHYSICAL");
         this.trailParticle = parseParticle(config.getString(new String[]{"particle", "trail"}, "CRIT"));
+        this.stopAtBlock = config.getBoolean(new String[]{"stopAtBlock", "sB"}, true);
+        this.fromOrigin = config.getBoolean(new String[]{"fromOrigin", "fo", "sourceIsOrigin"}, false);
         this.hitConditions = ConditionExpressionParser.parse(
                 config.getString(new String[]{"hitConditions", "conditions", "cond", "c"}, "isLiving")
         );
         this.onBounceSkill = config.getString(new String[]{"onBounceSkill", "onBounce", "onbounce", "ob"}, "");
         this.onHitSkill = config.getString(new String[]{"onHitSkill", "onHit", "onhit", "oH", "oh"}, "");
+        this.onHitBlockSkill = config.getString(new String[]{"onHitBlockSkill", "onBlockHit", "onBlock", "obh"}, "");
         this.onTickSkill = config.getString(new String[]{"onTickSkill", "onTick", "ontick", "oT", "ot"}, "");
         this.onEndSkill = config.getString(new String[]{"onEndSkill", "onEnd", "onend", "oE", "oe"}, "");
     }
@@ -135,7 +141,7 @@ public final class MxProjectileMechanic implements ITargetedEntitySkill, ITarget
     }
 
     private SkillResult launchInternal(SkillMetadata data, Location targetLoc, Entity targetEntity) {
-        Location start = resolveStartLocation(data);
+        Location start = MythicMobsContextBuilder.resolveExecutionStartLocation(data, fromOrigin);
         if (start == null || start.getWorld() == null) {
             return SkillResult.INVALID_TARGET;
         }
@@ -169,26 +175,14 @@ public final class MxProjectileMechanic implements ITargetedEntitySkill, ITarget
                 hitConditions,
                 onBounceSkill,
                 onHitSkill,
+                onHitBlockSkill,
                 onTickSkill,
-                onEndSkill
+                onEndSkill,
+                stopAtBlock
         );
 
         boolean launched = projectileEngine.launch(data, start, direction, targetEntity, projCfg);
         return launched ? SkillResult.SUCCESS : SkillResult.ERROR;
-    }
-
-    private static Location resolveStartLocation(SkillMetadata data) {
-        if (data == null) return null;
-        if (data.getCaster() != null && data.getCaster().getEntity() != null) {
-            Entity bukkit = data.getCaster().getEntity().getBukkitEntity();
-            if (bukkit instanceof LivingEntity living) {
-                return living.getEyeLocation();
-            }
-            if (bukkit != null) {
-                return bukkit.getLocation();
-            }
-        }
-        return data.getOrigin() != null ? BukkitAdapter.adapt(data.getOrigin()) : null;
     }
 
     public static Particle parseParticle(String name) {

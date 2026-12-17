@@ -143,6 +143,7 @@ public final class MxMathMechanic implements ITargetedEntitySkill, INoTargetSkil
                 return SkillResult.INVALID_TARGET;
             }
             data.setOrigin(BukkitAdapter.adapt(resolved));
+            data.setMetadata(MythicMobsContextBuilder.CUSTOM_ORIGIN_SET_KEY, Boolean.TRUE);
             return SkillResult.SUCCESS;
         }
     }

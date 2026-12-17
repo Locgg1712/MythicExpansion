@@ -39,8 +39,13 @@ public final class AiAndBossEngine {
     public record BossPhaseDefinition(
             String id,
             double maxHealthPercent,
+            double minElapsedSeconds,
             String transitionSkill
-    ) {}
+    ) {
+        public BossPhaseDefinition(String id, double maxHealthPercent, String transitionSkill) {
+            this(id, maxHealthPercent, 0.0, transitionSkill);
+        }
+    }
 
     public record PhaseTransition(
             String previousPhase,
@@ -49,14 +54,16 @@ public final class AiAndBossEngine {
     ) {}
 
     private static final class BossState {
-        final List<BossPhaseDefinition> phases; // sorted descending by maxHealthPercent
+        final List<BossPhaseDefinition> phases; // sorted descending by maxHealthPercent, ascending by minElapsedSeconds
         String currentPhaseId;
+        final long configuredAtMillis;
         long enteredAtMillis;
 
-        BossState(List<BossPhaseDefinition> phases) {
+        BossState(List<BossPhaseDefinition> phases, long nowMillis) {
             this.phases = phases;
             this.currentPhaseId = phases.isEmpty() ? "none" : phases.get(0).id();
-            this.enteredAtMillis = System.currentTimeMillis();
+            this.configuredAtMillis = nowMillis;
+            this.enteredAtMillis = nowMillis;
         }
     }
 
@@ -64,7 +71,9 @@ public final class AiAndBossEngine {
     private volatile PluginConfig config;
     private final TargeterConditionEvaluator evaluator;
     private final MetaSkillParameterService skillService;
+    private final java.util.function.LongSupplier clockMillis;
     private final Map<UUID, BossState> bossStates = new ConcurrentHashMap<>();
+    private final Map<UUID, Map<UUID, Double>> threatTables = new ConcurrentHashMap<>();
 
     public AiAndBossEngine(
             Plugin plugin,
@@ -72,10 +81,21 @@ public final class AiAndBossEngine {
             TargeterConditionEvaluator evaluator,
             MetaSkillParameterService skillService
     ) {
+        this(plugin, config, evaluator, skillService, System::currentTimeMillis);
+    }
+
+    public AiAndBossEngine(
+            Plugin plugin,
+            PluginConfig config,
+            TargeterConditionEvaluator evaluator,
+            MetaSkillParameterService skillService,
+            java.util.function.LongSupplier clockMillis
+    ) {
         this.plugin = plugin;
         this.config = config;
         this.evaluator = evaluator;
         this.skillService = skillService;
+        this.clockMillis = clockMillis != null ? clockMillis : System::currentTimeMillis;
     }
 
     public void reload(PluginConfig newConfig) {
@@ -85,18 +105,24 @@ public final class AiAndBossEngine {
     public void clearEntity(UUID entityId) {
         if (entityId != null) {
             bossStates.remove(entityId);
+            threatTables.remove(entityId);
+            for (Map<UUID, Double> table : threatTables.values()) {
+                table.remove(entityId);
+            }
         }
     }
 
     public void clearAll() {
         bossStates.clear();
+        threatTables.clear();
     }
 
     public void configureBossPhases(UUID entityId, List<BossPhaseDefinition> definitions) {
         if (entityId == null || definitions == null || definitions.isEmpty()) return;
         List<BossPhaseDefinition> sorted = new ArrayList<>(definitions);
-        sorted.sort(Comparator.comparingDouble(BossPhaseDefinition::maxHealthPercent).reversed());
-        bossStates.put(entityId, new BossState(List.copyOf(sorted)));
+        sorted.sort(Comparator.comparingDouble(BossPhaseDefinition::maxHealthPercent).reversed()
+                .thenComparingDouble(BossPhaseDefinition::minElapsedSeconds));
+        bossStates.put(entityId, new BossState(List.copyOf(sorted), clockMillis.getAsLong()));
     }
 
     public Optional<PhaseTransition> evaluateBossPhase(UUID entityId, double healthPercent) {
@@ -104,16 +130,21 @@ public final class AiAndBossEngine {
         if (state == null || state.phases.isEmpty()) {
             return Optional.empty();
         }
+        long now = clockMillis.getAsLong();
+        double elapsedSeconds = Math.max(0.0, (now - state.configuredAtMillis) / 1000.0);
+
         BossPhaseDefinition matched = state.phases.get(0);
         for (BossPhaseDefinition def : state.phases) {
-            if (healthPercent <= def.maxHealthPercent()) {
+            boolean hpTrigger = def.maxHealthPercent() >= 0.0 && healthPercent <= def.maxHealthPercent();
+            boolean timeTrigger = def.minElapsedSeconds() > 0.0 && elapsedSeconds >= def.minElapsedSeconds();
+            if (hpTrigger || timeTrigger) {
                 matched = def;
             }
         }
         if (!matched.id().equals(state.currentPhaseId)) {
             String prev = state.currentPhaseId;
             state.currentPhaseId = matched.id();
-            state.enteredAtMillis = System.currentTimeMillis();
+            state.enteredAtMillis = now;
             return Optional.of(new PhaseTransition(prev, matched.id(), matched.transitionSkill()));
         }
         return Optional.empty();
@@ -131,7 +162,7 @@ public final class AiAndBossEngine {
                 }
                 String prev = state.currentPhaseId;
                 state.currentPhaseId = def.id();
-                state.enteredAtMillis = System.currentTimeMillis();
+                state.enteredAtMillis = clockMillis.getAsLong();
                 return Optional.of(new PhaseTransition(prev, def.id(), def.transitionSkill()));
             }
         }
@@ -144,6 +175,70 @@ public final class AiAndBossEngine {
         return state != null ? state.currentPhaseId : "none";
     }
 
+    public double getPhaseElapsedSeconds(UUID entityId) {
+        if (entityId == null) return 0.0;
+        BossState state = bossStates.get(entityId);
+        return state == null ? 0.0 : Math.max(0.0, (clockMillis.getAsLong() - state.enteredAtMillis) / 1000.0);
+    }
+
+    // --- Boss Threat Table ---
+
+    public double addThreat(UUID bossId, UUID sourceId, double delta) {
+        if (bossId == null || sourceId == null || !Double.isFinite(delta)) return 0.0;
+        Map<UUID, Double> table = threatTables.computeIfAbsent(bossId, k -> new ConcurrentHashMap<>());
+        double next = Math.max(0.0, table.getOrDefault(sourceId, 0.0) + delta);
+        if (next <= 0.0) {
+            table.remove(sourceId);
+        } else {
+            table.put(sourceId, next);
+        }
+        return next;
+    }
+
+    public void setThreat(UUID bossId, UUID sourceId, double value) {
+        if (bossId == null || sourceId == null || !Double.isFinite(value)) return;
+        Map<UUID, Double> table = threatTables.computeIfAbsent(bossId, k -> new ConcurrentHashMap<>());
+        if (value <= 0.0) {
+            table.remove(sourceId);
+        } else {
+            table.put(sourceId, value);
+        }
+    }
+
+    public double getThreat(UUID bossId, UUID sourceId) {
+        if (bossId == null || sourceId == null) return 0.0;
+        Map<UUID, Double> table = threatTables.get(bossId);
+        return table != null ? table.getOrDefault(sourceId, 0.0) : 0.0;
+    }
+
+    public Optional<UUID> getTopThreat(UUID bossId) {
+        if (bossId == null) return Optional.empty();
+        Map<UUID, Double> table = threatTables.get(bossId);
+        if (table == null || table.isEmpty()) return Optional.empty();
+        return table.entrySet().stream()
+                .max(Map.Entry.comparingByValue())
+                .map(Map.Entry::getKey);
+    }
+
+    public double taunt(UUID bossId, UUID taunterId, double bonus) {
+        if (bossId == null || taunterId == null) return 0.0;
+        Map<UUID, Double> table = threatTables.computeIfAbsent(bossId, k -> new ConcurrentHashMap<>());
+        double highest = table.values().stream().mapToDouble(Double::doubleValue).max().orElse(0.0);
+        double targetVal = highest + Math.max(1.0, bonus);
+        table.put(taunterId, targetVal);
+        return targetVal;
+    }
+
+    public void clearThreat(UUID bossId) {
+        if (bossId != null) {
+            threatTables.remove(bossId);
+        }
+    }
+
+    /**
+     * Parses phase specifications supporting health thresholds ({@code phase2:60:Skill}),
+     * time thresholds ({@code phase2:t=30:Skill}), or combined ({@code phase2:60@30:Skill}).
+     */
     public static List<BossPhaseDefinition> parsePhasesSpec(String spec) {
         List<BossPhaseDefinition> list = new ArrayList<>();
         if (spec == null || spec.isBlank()) return list;
@@ -151,14 +246,24 @@ public final class AiAndBossEngine {
             String[] parts = entry.trim().split(":");
             if (parts.length < 2) continue;
             String id = parts[0].trim();
-            double threshold;
+            String triggerToken = parts[1].trim().toLowerCase(Locale.ROOT);
+            String skill = parts.length >= 3 ? parts[2].trim() : "";
+            double hpThreshold = -1.0;
+            double timeThreshold = 0.0;
             try {
-                threshold = Double.parseDouble(parts[1].trim());
+                if (triggerToken.startsWith("t=") || triggerToken.startsWith("time=")) {
+                    timeThreshold = Math.max(0.0, Double.parseDouble(triggerToken.substring(triggerToken.indexOf('=') + 1).trim()));
+                } else if (triggerToken.contains("@")) {
+                    String[] both = triggerToken.split("@", 2);
+                    hpThreshold = Double.parseDouble(both[0].trim());
+                    timeThreshold = Math.max(0.0, Double.parseDouble(both[1].replace("t=", "").trim()));
+                } else {
+                    hpThreshold = Double.parseDouble(triggerToken);
+                }
             } catch (NumberFormatException ex) {
                 continue;
             }
-            String skill = parts.length >= 3 ? parts[2].trim() : "";
-            list.add(new BossPhaseDefinition(id, threshold, skill));
+            list.add(new BossPhaseDefinition(id, hpThreshold, timeThreshold, skill));
         }
         return list;
     }
@@ -358,6 +463,76 @@ public final class AiAndBossEngine {
                         null
                 );
             }
+        }
+    }
+
+    /**
+     * Mechanic ({@code mxBossThreat} / {@code mxThreat}) for adding, setting, clearing, or taunting threat
+     * on a boss entity's threat table and optionally refocusing the mob on the top-threat entity.
+     */
+    public static final class MxBossThreatMechanic implements ITargetedEntitySkill, INoTargetSkill {
+
+        private final AiAndBossEngine engine;
+        private final dev.mythicexpansion.modules.variable.VariableResolver variableResolver;
+        private final String action;
+        private final String amountExpr;
+        private final boolean focusTop;
+
+        public MxBossThreatMechanic(
+                AiAndBossEngine engine,
+                dev.mythicexpansion.modules.variable.VariableResolver variableResolver,
+                MythicLineConfig config
+        ) {
+            this.engine = engine;
+            this.variableResolver = variableResolver;
+            this.action = config.getString(new String[]{"action", "mode", "a"}, "add").trim().toLowerCase(Locale.ROOT);
+            this.amountExpr = config.getString(new String[]{"amount", "value", "v"}, "10");
+            this.focusTop = config.getBoolean(new String[]{"focusTop", "focus", "retarget"}, true);
+        }
+
+        @Override
+        public SkillResult cast(SkillMetadata data) {
+            return execute(data, null);
+        }
+
+        @Override
+        public SkillResult castAtEntity(SkillMetadata data, AbstractEntity target) {
+            return execute(data, target);
+        }
+
+        private SkillResult execute(SkillMetadata data, AbstractEntity target) {
+            AbstractEntity caster = data != null && data.getCaster() != null ? data.getCaster().getEntity() : null;
+            if (caster == null) {
+                return SkillResult.INVALID_TARGET;
+            }
+            UUID bossId = caster.getUniqueId();
+            if (action.equals("clear") || action.equals("reset")) {
+                engine.clearThreat(bossId);
+                return SkillResult.SUCCESS;
+            }
+            if (target == null) {
+                return SkillResult.INVALID_TARGET;
+            }
+            var ctx = dev.mythicexpansion.core.integration.MythicMobsContextBuilder.fromSkillMetadata(data, target);
+            double amount = variableResolver != null
+                    ? variableResolver.resolveDouble(amountExpr, ctx, 10.0)
+                    : 10.0;
+            UUID sourceId = target.getUniqueId();
+            switch (action) {
+                case "set" -> engine.setThreat(bossId, sourceId, amount);
+                case "remove", "sub", "subtract" -> engine.addThreat(bossId, sourceId, -Math.abs(amount));
+                case "taunt" -> engine.taunt(bossId, sourceId, Math.max(1.0, amount));
+                default -> engine.addThreat(bossId, sourceId, amount);
+            }
+            if (focusTop && caster.getBukkitEntity() instanceof Mob mob) {
+                engine.getTopThreat(bossId).ifPresent(topId -> {
+                    Entity topEntity = Bukkit.getEntity(topId);
+                    if (topEntity instanceof LivingEntity living && living.isValid() && !living.isDead()) {
+                        mob.setTarget(living);
+                    }
+                });
+            }
+            return SkillResult.SUCCESS;
         }
     }
 }

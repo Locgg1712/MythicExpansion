@@ -26,4 +26,21 @@ class ScalingEngineTest {
         // Extreme level clamps to maxHealth (1,000,000)
         assertEquals(1_000_000.0, engine.computeScaledHealth("Boss", 500_000.0, 1000.0, 1.0, 10.0, 0.0), 1e-9);
     }
+
+    @Test
+    void supportsNativeMythicMobsVAndLVariableAliases() {
+        var raw = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(new java.io.StringReader("""
+                scaling:
+                  enabled: true
+                  default-health-equation: "v * (1 + (l - 1) * 0.25)"
+                  default-damage-equation: "v + (l - 1) * 3"
+                """));
+        PluginConfig cfg = PluginConfig.load(raw, java.util.logging.Logger.getAnonymousLogger());
+        ScalingEngine engine = new ScalingEngine(ExpressionEngine.defaultEngine(), cfg);
+
+        // v=100, l=5 -> 100 * (1 + 4 * 0.25) = 200
+        assertEquals(200.0, engine.computeScaledHealth("Knight", 100.0, 5.0, 1.0, 10.0, 0.0), 1e-9);
+        // v=10, l=5 -> 10 + 12 = 22
+        assertEquals(22.0, engine.computeScaledDamage("Knight", 10.0, 5.0, 1.0, 100.0, 0.0), 1e-9);
+    }
 }

@@ -280,6 +280,7 @@ public final class RaytraceEngine {
         private final int maxTargets;
         private final boolean stopOnBlock;
         private final boolean ignoreEntities;
+        private final boolean fromOrigin;
         private final String damageExpr;
         private final double headshotMultiplier;
         private final String elementExpr;
@@ -305,6 +306,7 @@ public final class RaytraceEngine {
             this.maxTargets = config.getInteger(new String[]{"maxTargets", "max", "mt"}, 1);
             this.stopOnBlock = config.getBoolean(new String[]{"stopOnBlock", "blockCollision"}, true);
             this.ignoreEntities = config.getBoolean(new String[]{"ignoreEntities", "ignoreEntity", "ie"}, false);
+            this.fromOrigin = config.getBoolean(new String[]{"fromOrigin", "fo", "sourceIsOrigin"}, false);
             this.damageExpr = config.getString(new String[]{"damage", "amount", "d"}, "0");
             this.headshotMultiplier = config.getDouble(new String[]{"headshotMultiplier", "hsmultipler", "hsm"}, 1.0);
             this.elementExpr = config.getString(new String[]{"element", "type"}, "PHYSICAL");
@@ -337,7 +339,7 @@ public final class RaytraceEngine {
         }
 
         private SkillResult run(SkillMetadata data, AbstractEntity targetEntity, Location targetLoc) {
-            Location start = resolveEyeOrOrigin(data);
+            Location start = MythicMobsContextBuilder.resolveExecutionStartLocation(data, fromOrigin);
             if (start == null || start.getWorld() == null) {
                 return SkillResult.INVALID_TARGET;
             }
@@ -376,16 +378,6 @@ public final class RaytraceEngine {
             );
             engine.castRay(data, start, direction, cfg);
             return SkillResult.SUCCESS;
-        }
-
-        private static Location resolveEyeOrOrigin(SkillMetadata data) {
-            if (data == null) return null;
-            if (data.getCaster() != null && data.getCaster().getEntity() != null) {
-                Entity e = data.getCaster().getEntity().getBukkitEntity();
-                if (e instanceof LivingEntity le) return le.getEyeLocation();
-                if (e != null) return e.getLocation();
-            }
-            return data.getOrigin() != null ? BukkitAdapter.adapt(data.getOrigin()) : null;
         }
     }
 }

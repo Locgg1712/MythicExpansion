@@ -21,6 +21,7 @@ public final class MxDamageMechanic implements ITargetedEntitySkill {
 
     private final DamageEngine damageEngine;
     private final VariableResolver variableResolver;
+    private final dev.mythicexpansion.modules.skill.MetaSkillParameterService skillService;
     private final String amountExpr;
     private final String elementExpr;
     private final String multiplierExpr;
@@ -32,8 +33,18 @@ public final class MxDamageMechanic implements ITargetedEntitySkill {
     private final String sourceTag;
 
     public MxDamageMechanic(DamageEngine damageEngine, VariableResolver variableResolver, MythicLineConfig config) {
+        this(damageEngine, variableResolver, null, config);
+    }
+
+    public MxDamageMechanic(
+            DamageEngine damageEngine,
+            VariableResolver variableResolver,
+            dev.mythicexpansion.modules.skill.MetaSkillParameterService skillService,
+            MythicLineConfig config
+    ) {
         this.damageEngine = damageEngine;
         this.variableResolver = variableResolver;
+        this.skillService = skillService;
         this.amountExpr = config.getString(new String[]{"amount", "a", "damage", "d"}, "1");
         this.elementExpr = config.getString(new String[]{"element", "type", "e"}, "PHYSICAL");
         this.multiplierExpr = config.getString(new String[]{"multiplier", "mult", "m"}, "1");
@@ -85,7 +96,16 @@ public final class MxDamageMechanic implements ITargetedEntitySkill {
                 sourceTag
         );
 
-        damageEngine.applyDamage(attacker, victim, req, victimMobType);
+        damageEngine.applyDamage(attacker, victim, req, victimMobType, skills -> {
+            if (skillService == null || data == null) return;
+            for (String skill : skills) {
+                skillService.invokeSkill(
+                        skill, data, target, target.getLocation(),
+                        java.util.Map.of("damage_element", element.id(), "damage_amount", String.valueOf(amount)),
+                        true, null
+                );
+            }
+        });
         return SkillResult.SUCCESS;
     }
 }

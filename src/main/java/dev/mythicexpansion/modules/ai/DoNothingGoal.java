@@ -102,9 +102,10 @@ public final class DoNothingGoal implements Goal<Mob> {
 
     private boolean checkCondition() {
         if (condition == null) return true;
+        VariableContext varCtx = dev.mythicexpansion.core.integration.MythicMobsContextBuilder.fromEntities(mob, null, mob.getLocation());
         var ctx = new TargeterConditionEvaluator.EntityEvalContext(
-                mob, mob.getLocation(), VariableContext.builder().build(),
-                e -> MythicBukkit.inst().getMobManager().isMythicMob(e)
+                mob, mob.getLocation(), varCtx,
+                e -> MythicBukkit.inst() != null && MythicBukkit.inst().getMobManager().isMythicMob(e)
         );
         return evaluator.testEntity(condition, ctx);
     }

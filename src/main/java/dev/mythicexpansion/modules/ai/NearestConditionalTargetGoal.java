@@ -157,9 +157,10 @@ public final class NearestConditionalTargetGoal implements Goal<Mob> {
                 ignoreSameFaction ? selfFaction : null,
                 NearestConditionalTargetGoal::getFaction,
                 candidate -> {
+                    VariableContext varCtx = dev.mythicexpansion.core.integration.MythicMobsContextBuilder.fromEntities(mob, candidate, origin);
                     var ctx = new TargeterConditionEvaluator.EntityEvalContext(
-                            candidate, origin, VariableContext.builder().build(),
-                            e -> MythicBukkit.inst().getMobManager().isMythicMob(e)
+                            candidate, origin, varCtx,
+                            e -> MythicBukkit.inst() != null && MythicBukkit.inst().getMobManager().isMythicMob(e)
                     );
                     return evaluator.testEntity(conditions, ctx);
                 }

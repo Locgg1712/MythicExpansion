@@ -68,4 +68,99 @@ class DamageEngineTest {
         assertEquals(1, executions.get());
         assertFalse(guard.isGuarded(victim));
     }
+
+    @Test
+    void mergesBaseMobProfilesWithTimedAndChargeLimitedAuras() {
+        long[] clock = {1_000L};
+        DamageEngine engine = new DamageEngine(PluginConfig.defaults(), () -> clock[0]);
+        UUID victim = UUID.randomUUID();
+
+        // Permanent entity base profile: 0.5x FIRE, 10 flat PHYSICAL absorb
+        engine.setEntityProfile(victim, new DamageModifierProfile(
+                Map.of("FIRE", 0.5),
+                Set.of(),
+                Map.of("PHYSICAL", 10.0)
+        ));
+
+        // Timed aura (expires at 6000ms, 2 charges): 0.5x FIRE (stacks to 0.25x), +15 PHYSICAL absorb (sums to 25), VOID immunity
+        engine.applyTimedAura(victim, new DamageEngine.TimedDamageAura(
+                "frost_shield",
+                new DamageModifierProfile(Map.of("FIRE", 0.5), Set.of("VOID"), Map.of("PHYSICAL", 15.0)),
+                6_000L,
+                2,
+                false,
+                "ReflectPulse"
+        ));
+
+        DamageModifierProfile merged = engine.resolveProfile(victim, null);
+        assertEquals(0.25, merged.resistanceMultiplier(DamageElement.FIRE), 1e-9);
+        assertEquals(25.0, merged.flatAbsorption(DamageElement.PHYSICAL), 1e-9);
+        assertTrue(merged.isImmune(DamageElement.VOID));
+        assertEquals(1, engine.totalActiveAuraCount());
+
+        // Hit 1 consumes 1 charge and returns onDamagedSkill
+        var hit1 = engine.consumeHitAuras(victim);
+        assertFalse(hit1.cancelDamage());
+        assertEquals(java.util.List.of("ReflectPulse"), hit1.triggeredSkills());
+        assertEquals(1, engine.getActiveAuras(victim).size());
+
+        // Hit 2 consumes final charge -> aura depleted and removed automatically
+        var hit2 = engine.consumeHitAuras(victim);
+        assertEquals(java.util.List.of("ReflectPulse"), hit2.triggeredSkills());
+        assertTrue(engine.getActiveAuras(victim).isEmpty());
+
+        // Re-apply timed aura and verify clock expiration
+        engine.applyTimedAura(victim, new DamageEngine.TimedDamageAura(
+                "temp_ward",
+                new DamageModifierProfile(Map.of("ICE", 0.1), Set.of(), Map.of()),
+                5_000L,
+                0,
+                true,
+                ""
+        ));
+        assertEquals(1, engine.getActiveAuras(victim).size());
+        clock[0] = 5_000L;
+        assertTrue(engine.getActiveAuras(victim).isEmpty());
+    }
+
+    @Test
+    void parsesAndAppliesMxOnDamagedMechanicFromMythicLineConfig() {
+        long[] clock = {10_000L};
+        DamageEngine engine = new DamageEngine(PluginConfig.defaults(), () -> clock[0]);
+        var resolver = new dev.mythicexpansion.modules.variable.VariableResolver(
+                dev.mythicexpansion.modules.math.ExpressionEngine.defaultEngine(),
+                new dev.mythicexpansion.modules.variable.VariableStore(),
+                new dev.mythicexpansion.core.integration.PlaceholderApiBridge(false)
+        );
+
+        UUID victimId = UUID.randomUUID();
+        io.lumine.mythic.api.adapters.AbstractEntity mockTarget = (io.lumine.mythic.api.adapters.AbstractEntity) java.lang.reflect.Proxy.newProxyInstance(
+                io.lumine.mythic.api.adapters.AbstractEntity.class.getClassLoader(),
+                new Class<?>[]{io.lumine.mythic.api.adapters.AbstractEntity.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "getUniqueId" -> victimId;
+                    case "isLiving" -> false;
+                    default -> null;
+                }
+        );
+
+        var applyCfg = new io.lumine.mythic.core.config.MythicLineConfigImpl(
+                "mxOnDamaged{auraName=aegis;modifiers=\"FIRE 0.4, ICE:1.5\";immunities=\"VOID\";absorption=\"PHYSICAL 20\";duration=100;charges=3;onHitSkill=CounterShock}"
+        );
+        MxOnDamagedMechanic applyMech = new MxOnDamagedMechanic(engine, resolver, applyCfg);
+        assertEquals(io.lumine.mythic.api.skills.SkillResult.SUCCESS, applyMech.castAtEntity(null, mockTarget));
+
+        var resolved = engine.resolveProfile(victimId, null);
+        assertEquals(0.4, resolved.resistanceMultiplier(DamageElement.FIRE), 1e-9);
+        assertEquals(1.5, resolved.resistanceMultiplier(DamageElement.ICE), 1e-9);
+        assertEquals(20.0, resolved.flatAbsorption(DamageElement.PHYSICAL), 1e-9);
+        assertTrue(resolved.isImmune(DamageElement.VOID));
+        assertEquals(1, engine.getActiveAuras(victimId).size());
+        assertEquals(15_000L, engine.getActiveAuras(victimId).get(0).expiresAtMillis());
+
+        var clearCfg = new io.lumine.mythic.core.config.MythicLineConfigImpl("mxOnDamaged{action=clear;auraName=aegis}");
+        MxOnDamagedMechanic clearMech = new MxOnDamagedMechanic(engine, resolver, clearCfg);
+        assertEquals(io.lumine.mythic.api.skills.SkillResult.SUCCESS, clearMech.castAtEntity(null, mockTarget));
+        assertTrue(engine.getActiveAuras(victimId).isEmpty());
+    }
 }

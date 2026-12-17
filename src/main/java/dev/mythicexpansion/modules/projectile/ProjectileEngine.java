@@ -118,8 +118,10 @@ public final class ProjectileEngine {
                 rawConfig.hitConditions(),
                 rawConfig.onBounceSkill(),
                 rawConfig.onHitSkill(),
+                rawConfig.onHitBlockSkill(),
                 rawConfig.onTickSkill(),
-                rawConfig.onEndSkill()
+                rawConfig.onEndSkill(),
+                rawConfig.stopAtBlock()
         );
         Vector vel = direction.lengthSquared() < 1e-8
                 ? new Vector(0, 0, clamped.velocity())
@@ -213,7 +215,7 @@ public final class ProjectileEngine {
 
             // Block collision check
             Block block = proj.position.getBlock();
-            if (block.getType().isSolid()) {
+            if (proj.config.stopAtBlock() && block.getType().isSolid()) {
                 if (proj.remainingBounces > 0) {
                     Vector center = new Vector(block.getX() + 0.5, block.getY() + 0.5, block.getZ() + 0.5);
                     Vector normal = BouncePhysics.inferBlockNormal(prev.toVector(), center);
@@ -230,6 +232,7 @@ public final class ProjectileEngine {
                     }
                     break;
                 } else {
+                    fireLocationCallback(proj, proj.config.onHitBlockSkill(), proj.position, null);
                     return false;
                 }
             }

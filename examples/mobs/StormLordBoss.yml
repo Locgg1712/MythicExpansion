@@ -1,0 +1,25 @@
+# Example MythicMob showcasing MythicExpansion mechanics, elemental damage,
+# bouncing projectiles, chain missiles, raytracing, custom AI goals, and boss phases.
+StormLordBoss:
+  Type: WITHER_SKELETON
+  Display: '&b&lStorm Lord &7[Lv.<caster.level>]'
+  Health: 400
+  Damage: 14
+  Options:
+    PreventOtherDrops: true
+    AlwaysShowName: true
+  Skills:
+    # Configure boss phases on spawn
+    - mxBossPhase{action=configure;phases=phase1:100,phase2:60:StormLordPhase2,phase3:25:StormLordEnrage} @self ~onSpawn
+    # Evaluate dynamic rage variable with expression engine
+    - mxMath{var=storm_power;scope=caster;expr="10 + <caster.level> * 4";type=double} @self ~onSpawn
+    # Periodic boss phase check
+    - mxBossPhase{action=evaluate} @self ~onTimer:20
+    # Chain lightning missile using dynamic formula damage
+    - mxChainMissile{maxChains=5;radius=10;delay=4;damage="<caster.var.storm_power>*1.25";falloff=0.85;element=LIGHTNING;particle=ELECTRIC_SPARK;onHitSkill=StormShock} @mxEntitiesInRadius{r=16;cond="isLiving AND !isMob AND distance<=16"} ~onTimer:100
+    # Bouncing frost orb with onBounceSkill and hitConditions
+    - mxProjectile{bounces=5;onBounceSkill=FrostOrbBounce;hitConditions="isLiving AND distance<=32";velocity=1.4;gravity=0.04;restitution=0.85;damage="20+<caster.level>*3";element=ICE;particle=SNOWFLAKE} @target ~onTimer:140
+    # Piercing void raytrace beam
+    - mxRaytraceTo{range=24;width=0.75;penetrate=true;maxTargets=4;damage="sqrt(<caster.health>)*2";element=VOID;particle=DRAGON_BREATH;onHitSkill=VoidBurn} @target ~onTimer:180
+    # Conditional targeting AI goal (Paper MobGoals API, zero NMS)
+    - mxAiGoal{goal=nearestIf;range=24;conditions="isPlayer AND health>0"} @self ~onSpawn

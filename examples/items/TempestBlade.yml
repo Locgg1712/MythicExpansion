@@ -1,0 +1,16 @@
+# Example MythicItem editable via /mx items browse and /mx items edit
+TempestBlade:
+  Id: DIAMOND_SWORD
+  Display: '&b&lTempest Blade'
+  Lore:
+    - '&7Forged from stormlight.'
+    - '&9+12 Elemental Lightning Damage'
+  Enchantments:
+    - SHARPNESS:5
+    - UNBREAKING:3
+  Attributes:
+    MainHand:
+      Damage: 12
+      AttackSpeed: -2.2
+  Options:
+    Unbreakable: true

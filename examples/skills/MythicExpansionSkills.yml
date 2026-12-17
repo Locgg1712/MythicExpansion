@@ -1,0 +1,43 @@
+# Example MythicMobs skills demonstrating MythicExpansion mechanics, conditions, and targeters.
+
+StormShock:
+  Conditions:
+    - mxCapable{feature=damage-engine} true
+  Skills:
+    - mxDamage{amount="15 + <caster.level> * 2.5";element=LIGHTNING;multiplier=1.2;critChance=0.25;critMultiplier=1.75} @target
+
+FrostOrbBounce:
+  Skills:
+    - mxSkill{skill=FrostSplash;params="dmg=<caster.level>*4,elem=ICE";inherit=true;origin=CURRENT;up=0.5} @mxEntitiesInRadius{r=4;cond="isLiving AND health>0"}
+
+FrostSplash:
+  Skills:
+    - mxDamage{amount="<mx.param.dmg>";element="<mx.param.elem>";multiplier=1.0} @target
+
+VoidBurn:
+  Conditions:
+    - mxExpr{expr="<caster.level>*10 >= 20"} true
+  Skills:
+    - mxDamage{amount="(20+<caster.level>*5)";element=VOID;ignoreArmor=true} @target
+
+StormLordPhase2:
+  Skills:
+    - mxAiGoal{goal=fleeIf;range=12;distance=8;speed=1.35;conditions="isPlayer AND healthPercent>=80"} @self
+    - mxSkill{skill=StormNova;params="radius=10,dmg=35";origin=CASTER_EYE;forward=1.5} @self
+
+StormLordEnrage:
+  Skills:
+    - mxAiGoal{goal=doNothing;duration=40;conditions="healthPercent<=25"} @self
+    - mxDamage{amount="<caster.level>*12";element=LIGHTNING;critChance=0.5} @mxEntitiesInRadius{r=12;cond="isPlayer AND distance<=12"}
+
+StormNova:
+  Skills:
+    - mxDamage{amount="<mx.param.dmg>";element=LIGHTNING} @mxEntitiesInRadius{r=10;cond="isLiving AND !isMob"}
+
+ArenaSchematicReset:
+  Skills:
+    - mxPasteSchematic{schematic=storm_arena;ignoreAir=true;rotation=0} @selfLocation
+
+ArenaFloorReplace:
+  Skills:
+    - mxWeReplace{radius=8;from=STONE;to=CRACKED_STONE_BRICKS} @selfLocation

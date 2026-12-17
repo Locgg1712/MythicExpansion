@@ -1,0 +1,18 @@
+# Example MythicMobs skills demonstrating MythicExpansion targeters and conditions.
+
+FilteredAreaStrike:
+  Conditions:
+    - mxCapable true
+    - mxExpr{expr="<caster.level> >= 3"} true
+  Skills:
+    # Only hits living players within 12 blocks who do not have arena.immune permission and have health > 4
+    - mxDamage{amount="12 + <caster.level> * 2";element=FIRE} @mxEntitiesInRadius{r=12;cond="isLiving AND isPlayer AND !hasPermission:arena.immune AND health>4";sort=nearest;limit=5}
+
+RingFlameBurst:
+  Skills:
+    # Places fire ring locations only where the block is passable and Y >= 60
+    - mxSkill{skill=RingPointImpact;params="power=25";origin=CURRENT} @mxLocationsInRadius{r=6;points=12;yOffset=0.5;cond="passable AND y>=60"}
+
+RingPointImpact:
+  Skills:
+    - mxDamage{amount="<mx.param.power>";element=FIRE} @mxEntitiesInRadius{r=2.5;cond="isLiving"}

@@ -1,0 +1,89 @@
+# MythicExpansion Configuration
+# All settings are validated on load and reload (/mx reload).
+
+general:
+  debug: false
+  # When true, MythicExpansion also binds safe fallback aliases during Mythic*LoadEvent
+  # ONLY for identifiers not already claimed by built-in MythicMobs components.
+  enable-fallback-aliases: true
+
+math:
+  cache-max-size: 2048
+  max-expression-length: 512
+  max-ast-depth: 64
+  division-by-zero-fallback: 0.0
+
+damage:
+  default-element: PHYSICAL
+  critical-default-multiplier: 1.5
+  prevent-recursive-events: true
+  # Register additional custom element names here
+  custom-elements:
+    - FIRE
+    - ICE
+    - WATER
+    - LIGHTNING
+    - EARTH
+    - WIND
+    - VOID
+    - PHYSICAL
+    - ARCANE
+    - HOLY
+    - SHADOW
+    - POISON
+  # Default elemental modifiers applied when a mob has no explicit profile
+  default-resistances: {}
+  # Per-MythicMob-type elemental profiles
+  mob-profiles:
+    FireElemental:
+      resistances:
+        FIRE: 0.25
+        ICE: 1.5
+      immunities:
+        - FIRE_IMMUNE_EXAMPLE
+      absorption:
+        FIRE: 0.0
+
+scaling:
+  enabled: true
+  # Global default scaling equations (used when a mob has no override and level > 1)
+  # Available variables: base, level, power, health, damage, armor
+  default-health-equation: "base * (1 + (level - 1) * 0.15)"
+  default-damage-equation: "base * (1 + (level - 1) * 0.10)"
+  min-health: 1.0
+  max-health: 1000000.0
+  min-damage: 0.0
+  max-damage: 100000.0
+  # Per-mob scaling overrides
+  mobs: {}
+
+projectiles:
+  max-active-projectiles: 256
+  max-bounces-limit: 20
+  max-lifetime-ticks: 400
+  max-range-limit: 128.0
+  max-chain-targets-limit: 32
+  tick-interval: 1
+
+raytrace:
+  max-range-limit: 128.0
+  max-targets-limit: 64
+  default-step-size: 0.25
+
+worldedit:
+  enabled: true
+  # Protection limits against abusive or server-freezing edits
+  max-blocks-per-operation: 50000
+  max-radius: 32
+  min-cooldown-millis: 1000
+  schematics-directory: "plugins/WorldEdit/schematics"
+  allow-fawe-async: true
+
+ai:
+  goal-tick-interval: 2
+  max-detection-range: 64.0
+
+gui:
+  backup-directory: "backups"
+  max-backups-per-file: 10
+  items-per-page: 45

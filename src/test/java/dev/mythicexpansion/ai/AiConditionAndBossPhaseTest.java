@@ -169,6 +169,14 @@ class AiConditionAndBossPhaseTest {
         );
         assertNotNull(selected);
         assertEquals(aliveId, selected.getUniqueId());
+
+        // Unsupported Pathfinder mobs vs standard mobs
+        assertTrue(AiAndBossEngine.isAiPathfinderSupported(EntityType.ZOMBIE));
+        assertTrue(AiAndBossEngine.isAiPathfinderSupported(EntityType.SKELETON));
+        assertFalse(AiAndBossEngine.isAiPathfinderSupported(EntityType.SLIME));
+        assertFalse(AiAndBossEngine.isAiPathfinderSupported(EntityType.SQUID));
+        assertFalse(AiAndBossEngine.isAiPathfinderSupported(EntityType.PHANTOM));
+        assertFalse(AiAndBossEngine.isAiPathfinderSupported(EntityType.ENDER_DRAGON));
     }
 
     private static LivingEntity fakeLiving(UUID id, EntityType type, Location loc, double health, boolean isPlayer) {

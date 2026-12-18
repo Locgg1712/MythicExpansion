@@ -39,6 +39,7 @@ public final class ProjectileEngine {
         final SkillMetadata originMeta;
         final ProjectileConfig config;
         final UUID casterId;
+        final UUID initialTargetId;
         final Location originLocation;
         final Location position;
         Vector velocity;
@@ -47,7 +48,7 @@ public final class ProjectileEngine {
         int remainingBounces;
         int remainingPierces;
         double distanceTraveled;
-        final Set<UUID> hitEntities = new HashSet<>();
+        final java.util.Map<UUID, Integer> lastHitTickByEntity = new java.util.HashMap<>();
 
         ActiveProjectile(SkillMetadata originMeta, ProjectileConfig config, Location start, Vector velocity, Entity initialTarget) {
             this.originMeta = originMeta.deepClone();
@@ -55,6 +56,7 @@ public final class ProjectileEngine {
             this.casterId = originMeta.getCaster() != null && originMeta.getCaster().getEntity() != null
                     ? originMeta.getCaster().getEntity().getUniqueId()
                     : null;
+            this.initialTargetId = initialTarget != null ? initialTarget.getUniqueId() : null;
             this.originLocation = start.clone();
             this.position = start.clone();
             this.velocity = velocity.clone();
@@ -121,7 +123,14 @@ public final class ProjectileEngine {
                 rawConfig.onHitBlockSkill(),
                 rawConfig.onTickSkill(),
                 rawConfig.onEndSkill(),
-                rawConfig.stopAtBlock()
+                rawConfig.stopAtBlock(),
+                rawConfig.hitPlayers(),
+                rawConfig.hitNonPlayers(),
+                rawConfig.hitSelf(),
+                rawConfig.hitArmorStands(),
+                rawConfig.hitTargetOnly(),
+                rawConfig.hugSurface(),
+                Math.max(0, rawConfig.immuneDelayTicks())
         );
         Vector vel = direction.lengthSquared() < 1e-8
                 ? new Vector(0, 0, clamped.velocity())
@@ -129,6 +138,29 @@ public final class ProjectileEngine {
         active.add(new ActiveProjectile(data, clamped, start, vel, initialTarget));
         ensureTaskRunning();
         return true;
+    }
+
+    /**
+     * Pure testable helper checking MythicMobs entity-type hit filters
+     * ({@code hitSelf}, {@code hitPlayers}, {@code hitNonPlayers}, {@code hitArmorStands}, {@code hitTargetOnly}).
+     */
+    public static boolean canHitEntity(Entity candidate, UUID casterId, UUID initialTargetId, ProjectileConfig cfg) {
+        if (candidate == null || !candidate.isValid() || candidate.isDead()) {
+            return false;
+        }
+        if (!cfg.hitSelf() && casterId != null && casterId.equals(candidate.getUniqueId())) {
+            return false;
+        }
+        if (cfg.hitTargetOnly() && initialTargetId != null && !initialTargetId.equals(candidate.getUniqueId())) {
+            return false;
+        }
+        if (candidate instanceof org.bukkit.entity.ArmorStand) {
+            return cfg.hitArmorStands();
+        }
+        if (candidate instanceof org.bukkit.entity.Player) {
+            return cfg.hitPlayers();
+        }
+        return cfg.hitNonPlayers();
     }
 
     public int activeCount() {
@@ -216,7 +248,12 @@ public final class ProjectileEngine {
             // Block collision check
             Block block = proj.position.getBlock();
             if (proj.config.stopAtBlock() && block.getType().isSolid()) {
-                if (proj.remainingBounces > 0) {
+                if (proj.config.hugSurface() && !block.getRelative(0, 1, 0).getType().isSolid()) {
+                    proj.position.setY(block.getY() + 1.05);
+                    if (proj.velocity.getY() < 0.0) {
+                        proj.velocity.setY(0.0);
+                    }
+                } else if (proj.remainingBounces > 0) {
                     Vector center = new Vector(block.getX() + 0.5, block.getY() + 0.5, block.getZ() + 0.5);
                     Vector normal = BouncePhysics.inferBlockNormal(prev.toVector(), center);
                     proj.velocity = BouncePhysics.reflect(
@@ -240,12 +277,12 @@ public final class ProjectileEngine {
             // Entity collision check
             double r = proj.config.hitRadius();
             for (Entity candidate : world.getNearbyEntities(proj.position, r, r, r)) {
-                if (!candidate.isValid() || candidate.isDead()) continue;
-                if (proj.casterId != null && proj.casterId.equals(candidate.getUniqueId())) continue;
-                if (proj.hitEntities.contains(candidate.getUniqueId())) continue;
+                if (!canHitEntity(candidate, proj.casterId, proj.initialTargetId, proj.config)) continue;
+                Integer lastHit = proj.lastHitTickByEntity.get(candidate.getUniqueId());
+                if (lastHit != null && (proj.ticksAlive - lastHit) < proj.config.immuneDelayTicks()) continue;
                 if (!passesHitConditions(proj, candidate)) continue;
 
-                proj.hitEntities.add(candidate.getUniqueId());
+                proj.lastHitTickByEntity.put(candidate.getUniqueId(), proj.ticksAlive);
                 handleEntityHit(proj, candidate);
 
                 if (proj.config.bounceEntities() && proj.remainingBounces > 0) {
@@ -284,7 +321,7 @@ public final class ProjectileEngine {
 
     private void updateHomingTarget(ActiveProjectile proj, World world) {
         if (proj.homingTarget != null && proj.homingTarget.isValid() && !proj.homingTarget.isDead()
-                && !proj.hitEntities.contains(proj.homingTarget.getUniqueId())) {
+                && !proj.lastHitTickByEntity.containsKey(proj.homingTarget.getUniqueId())) {
             return;
         }
         if (!proj.config.targetSwitch() && proj.homingTarget != null) {
@@ -294,9 +331,8 @@ public final class ProjectileEngine {
         Entity best = null;
         double bestDistSq = r * r;
         for (Entity candidate : world.getNearbyEntities(proj.position, r, r, r)) {
-            if (!candidate.isValid() || candidate.isDead()) continue;
-            if (proj.casterId != null && proj.casterId.equals(candidate.getUniqueId())) continue;
-            if (proj.hitEntities.contains(candidate.getUniqueId())) continue;
+            if (!canHitEntity(candidate, proj.casterId, proj.initialTargetId, proj.config)) continue;
+            if (proj.lastHitTickByEntity.containsKey(candidate.getUniqueId())) continue;
             if (!passesHitConditions(proj, candidate)) continue;
             double dSq = candidate.getLocation().distanceSquared(proj.position);
             if (dSq < bestDistSq) {

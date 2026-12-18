@@ -22,6 +22,7 @@
 Output JAR: `build/libs/MythicExpansion-1.1.0.jar`
 
 ## Documentation & Examples
+- [Sổ Tay Wiki & Hướng Dẫn Tiếng Việt](docs/WIKI_HUONG_DAN_TIENG_VIET.md)
 - [Master Specification](docs/MythicExpansion_Master_Specification.md)
 - [Premium Parity Gap Analysis (5.14.0 Addendum)](docs/MythicExpansion_Premium_Parity_Gap_Analysis.md)
 - [Compatibility Matrix & 5.14.0 Parity Audit](docs/COMPATIBILITY_MATRIX.md)

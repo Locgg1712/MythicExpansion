@@ -93,9 +93,9 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 List.of("BouncePhysicsAndChainTest")
         ));
         registry.register(new ComponentDescriptor(
-                ComponentDescriptor.ComponentType.MECHANIC, "mxChainMissile", List.of("mxChain"),
+                ComponentDescriptor.ComponentType.MECHANIC, "mxChainMissile", List.of("mxChain", "mxCmi"),
                 "projectile-engine", CompatibilityLevel.HIGH,
-                "Multi-hop chain missile with radius, delay, falloff, cancelOnCasterDeath, start/end callbacks, and target filtering", "",
+                "Multi-hop chain missile with radius, delay, falloff, cancelOnCasterDeath, start/tick/hit/end callbacks, and target filtering", "",
                 "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("BouncePhysicsAndChainTest")
         ));
@@ -233,7 +233,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                             plugin.getDamageEngine(), plugin.getVariableResolver(), cfg));
             case "mxprojectile", "mxbounceprojectile" ->
                     event.register(new MxProjectileMechanic(plugin.getProjectileEngine(), plugin.getVariableResolver(), cfg));
-            case "mxchainmissile", "mxchain" ->
+            case "mxchainmissile", "mxchain", "mxcmi" ->
                     event.register(new ChainMissileEngine.MxChainMissileMechanic(plugin.getChainMissileEngine(), plugin.getVariableResolver(), cfg));
             case "mxraytrace" ->
                     event.register(new RaytraceEngine.MxRaytraceMechanic(plugin.getRaytraceEngine(), plugin.getVariableResolver(), cfg, false));

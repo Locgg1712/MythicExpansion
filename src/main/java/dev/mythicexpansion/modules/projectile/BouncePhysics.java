@@ -73,4 +73,56 @@ public final class BouncePhysics {
         }
         return blended.normalize().multiply(speed);
     }
+
+    /**
+     * Applies horizontal (yaw) and vertical (pitch) angular spread to a direction vector.
+     *
+     * @param direction           initial direction vector
+     * @param accuracy            1.0 = exact, 0.0 = max default spread (45 deg horizontal, 4.5 deg vertical)
+     * @param horizontalNoiseDeg  optional explicit horizontal spread in degrees ({@code < 0} uses accuracy formula)
+     * @param verticalNoiseDeg    optional explicit vertical spread in degrees ({@code < 0} uses accuracy formula)
+     * @param randYawUnit         random sample in {@code [-1.0, 1.0]}
+     * @param randPitchUnit       random sample in {@code [-1.0, 1.0]}
+     */
+    public static Vector applyAccuracyNoise(
+            Vector direction,
+            double accuracy,
+            double horizontalNoiseDeg,
+            double verticalNoiseDeg,
+            double randYawUnit,
+            double randPitchUnit
+    ) {
+        if (direction == null || direction.lengthSquared() < 1e-12) {
+            return direction == null ? new Vector(0, 0, 1) : direction.clone();
+        }
+        double clampedAcc = Math.max(0.0, Math.min(1.0, accuracy));
+        double hDeg = horizontalNoiseDeg >= 0.0 ? horizontalNoiseDeg : (1.0 - clampedAcc) * 45.0;
+        double vDeg = verticalNoiseDeg >= 0.0 ? verticalNoiseDeg : (1.0 - clampedAcc) * 4.5;
+        if (hDeg <= 1e-6 && vDeg <= 1e-6) {
+            return direction.clone();
+        }
+        double speed = direction.length();
+        Vector unit = direction.clone().normalize();
+
+        double yawRad = Math.toRadians(hDeg * Math.max(-1.0, Math.min(1.0, randYawUnit)));
+        double cosY = Math.cos(yawRad);
+        double sinY = Math.sin(yawRad);
+        double rx = unit.getX() * cosY - unit.getZ() * sinY;
+        double rz = unit.getX() * sinY + unit.getZ() * cosY;
+
+        double pitchRad = Math.toRadians(vDeg * Math.max(-1.0, Math.min(1.0, randPitchUnit)));
+        double horizLen = Math.hypot(rx, rz);
+        double currentPitch = Math.atan2(unit.getY(), horizLen);
+        double nextPitch = Math.max(-Math.PI * 0.49, Math.min(Math.PI * 0.49, currentPitch + pitchRad));
+        double cosP = Math.cos(nextPitch);
+        double sinP = Math.sin(nextPitch);
+
+        Vector rotated;
+        if (horizLen > 1e-8) {
+            rotated = new Vector((rx / horizLen) * cosP, sinP, (rz / horizLen) * cosP);
+        } else {
+            rotated = new Vector(0.0, sinP, cosP);
+        }
+        return rotated.normalize().multiply(speed);
+    }
 }

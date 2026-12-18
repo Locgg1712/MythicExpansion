@@ -45,6 +45,21 @@ import java.util.UUID;
  */
 public final class RaytraceEngine {
 
+    public enum FluidCollisionMode {
+        NEVER,
+        SOURCE_ONLY,
+        ALWAYS;
+
+        public static FluidCollisionMode parse(String raw) {
+            if (raw == null || raw.isBlank()) return NEVER;
+            return switch (raw.trim().toUpperCase(java.util.Locale.ROOT)) {
+                case "SOURCE_ONLY", "SOURCE" -> SOURCE_ONLY;
+                case "ALWAYS", "ALL", "TRUE" -> ALWAYS;
+                default -> NEVER;
+            };
+        }
+    }
+
     public record RaytraceConfig(
             double range,
             double rayWidth,
@@ -60,8 +75,32 @@ public final class RaytraceEngine {
             ConditionExpressionParser.ConditionNode hitConditions,
             String onHitSkill,
             String onHeadshotSkill,
-            String onBlockHitSkill
-    ) {}
+            String onBlockHitSkill,
+            boolean ignorePassableBlocks,
+            FluidCollisionMode fluidCollisionMode
+    ) {
+        public RaytraceConfig(
+                double range,
+                double rayWidth,
+                double stepSize,
+                boolean penetrate,
+                int maxTargets,
+                boolean stopOnBlock,
+                boolean ignoreEntities,
+                double damage,
+                double headshotMultiplier,
+                DamageElement element,
+                Particle particle,
+                ConditionExpressionParser.ConditionNode hitConditions,
+                String onHitSkill,
+                String onHeadshotSkill,
+                String onBlockHitSkill
+        ) {
+            this(range, rayWidth, stepSize, penetrate, maxTargets, stopOnBlock, ignoreEntities,
+                    damage, headshotMultiplier, element, particle, hitConditions,
+                    onHitSkill, onHeadshotSkill, onBlockHitSkill, true, FluidCollisionMode.NEVER);
+        }
+    }
 
     public record RaytraceOutcome(
             List<Entity> hitEntities,
@@ -127,7 +166,7 @@ public final class RaytraceEngine {
             }
 
             Block block = cursor.getBlock();
-            if (rawConfig.stopOnBlock() && block.getType().isSolid()) {
+            if (rawConfig.stopOnBlock() && shouldCollideWithBlock(block, rawConfig)) {
                 blockHit = cursor.clone();
                 if (rawConfig.onBlockHitSkill() != null && !rawConfig.onBlockHitSkill().isBlank() && data != null) {
                     skillService.invokeSkill(
@@ -278,6 +317,27 @@ public final class RaytraceEngine {
         return tmin >= 0.0 && tmin <= maxDistance ? tmin : -1.0;
     }
 
+    public static boolean shouldCollideWithBlock(Block block, RaytraceConfig cfg) {
+        if (block == null) return false;
+        if (block.isLiquid()) {
+            return switch (cfg.fluidCollisionMode()) {
+                case NEVER -> false;
+                case ALWAYS -> true;
+                case SOURCE_ONLY -> {
+                    var data = block.getBlockData();
+                    if (data instanceof org.bukkit.block.data.Levelled levelled) {
+                        yield levelled.getLevel() == 0;
+                    }
+                    yield true;
+                }
+            };
+        }
+        if (cfg.ignorePassableBlocks() && block.isPassable()) {
+            return false;
+        }
+        return !block.getType().isAir() && (block.getType().isSolid() || !cfg.ignorePassableBlocks());
+    }
+
     public static boolean rayPointInsideBox(Vector point, BoundingBox box) {
         return point.getX() >= box.getMinX() && point.getX() <= box.getMaxX()
                 && point.getY() >= box.getMinY() && point.getY() <= box.getMaxY()
@@ -299,7 +359,17 @@ public final class RaytraceEngine {
         private final int maxTargets;
         private final boolean stopOnBlock;
         private final boolean ignoreEntities;
+        private final boolean ignorePassableBlocks;
+        private final FluidCollisionMode fluidCollisionMode;
         private final boolean fromOrigin;
+        private final boolean useEyeDirection;
+        private final double accuracy;
+        private final double horizontalNoise;
+        private final double verticalNoise;
+        private final String startYOffsetExpr;
+        private final String targetYOffsetExpr;
+        private final String forwardOffsetExpr;
+        private final String sideOffsetExpr;
         private final String damageExpr;
         private final double headshotMultiplier;
         private final String elementExpr;
@@ -325,7 +395,17 @@ public final class RaytraceEngine {
             this.maxTargets = config.getInteger(new String[]{"maxTargets", "max", "mt"}, 1);
             this.stopOnBlock = config.getBoolean(new String[]{"stopOnBlock", "blockCollision"}, true);
             this.ignoreEntities = config.getBoolean(new String[]{"ignoreEntities", "ignoreEntity", "ie"}, false);
+            this.ignorePassableBlocks = config.getBoolean(new String[]{"ignorePassableBlocks", "ignorePassable", "ip"}, true);
+            this.fluidCollisionMode = FluidCollisionMode.parse(config.getString(new String[]{"fluidCollisionMode", "fcm"}, "NEVER"));
             this.fromOrigin = config.getBoolean(new String[]{"fromOrigin", "fo", "sourceIsOrigin"}, false);
+            this.useEyeDirection = config.getBoolean(new String[]{"useEyeDirection", "uel"}, false);
+            this.accuracy = config.getDouble(new String[]{"accuracy", "ac", "a"}, 1.0);
+            this.horizontalNoise = config.getDouble(new String[]{"horizontalNoise", "hn"}, -1.0);
+            this.verticalNoise = config.getDouble(new String[]{"verticalNoise", "vn"}, -1.0);
+            this.startYOffsetExpr = config.getString(new String[]{"startYOffset", "syo", "ystartoffset", "ys"}, "0");
+            this.targetYOffsetExpr = config.getString(new String[]{"targetYOffset", "tyo", "ytargetoffset", "ts"}, "0");
+            this.forwardOffsetExpr = config.getString(new String[]{"forwardOffset", "startfoffset", "sfo"}, "0");
+            this.sideOffsetExpr = config.getString(new String[]{"sideOffset", "startsoffset", "sso"}, "0");
             this.damageExpr = config.getString(new String[]{"damage", "amount", "d"}, "0");
             this.headshotMultiplier = config.getDouble(new String[]{"headshotMultiplier", "hsmultipler", "hsm"}, 1.0);
             this.elementExpr = config.getString(new String[]{"element", "type"}, "PHYSICAL");
@@ -358,17 +438,37 @@ public final class RaytraceEngine {
         }
 
         private SkillResult run(SkillMetadata data, AbstractEntity targetEntity, Location targetLoc) {
-            Location start = MythicMobsContextBuilder.resolveExecutionStartLocation(data, fromOrigin);
+            Location start = MythicMobsContextBuilder.resolveExecutionStartLocation(data, fromOrigin && !useEyeDirection);
             if (start == null || start.getWorld() == null) {
                 return SkillResult.INVALID_TARGET;
             }
+            VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(data, targetEntity);
+
+            double syo = variableResolver.resolveDouble(startYOffsetExpr, ctx, 0.0);
+            double sfo = variableResolver.resolveDouble(forwardOffsetExpr, ctx, 0.0);
+            double sso = variableResolver.resolveDouble(sideOffsetExpr, ctx, 0.0);
+            if (syo != 0.0 || sfo != 0.0 || sso != 0.0) {
+                var offsetSpec = new dev.mythicexpansion.core.context.OriginSpec(
+                        dev.mythicexpansion.core.context.OriginSpec.OriginType.CURRENT,
+                        null, 0, syo, 0, sfo, sso, 0, null, null
+                );
+                start = dev.mythicexpansion.core.context.OriginResolver.applyOffsets(start.clone(), offsetSpec);
+            }
+
+            Location adjustedTarget = targetLoc != null ? targetLoc.clone() : null;
+            if (adjustedTarget != null) {
+                double tyo = variableResolver.resolveDouble(targetYOffsetExpr, ctx, 0.0);
+                if (tyo != 0.0) {
+                    adjustedTarget.add(0, tyo, 0);
+                }
+            }
+
             Vector direction;
             double effectiveRange;
-            VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(data, targetEntity);
             double configuredRange = Math.max(0.5, variableResolver.resolveDouble(rangeExpr, ctx, 32.0));
 
-            if (towardTarget && targetLoc != null && start.getWorld().equals(targetLoc.getWorld())) {
-                Vector delta = targetLoc.toVector().subtract(start.toVector());
+            if (towardTarget && !useEyeDirection && adjustedTarget != null && start.getWorld().equals(adjustedTarget.getWorld())) {
+                Vector delta = adjustedTarget.toVector().subtract(start.toVector());
                 double dist = delta.length();
                 if (dist < 1e-6) return SkillResult.INVALID_TARGET;
                 direction = delta.normalize();
@@ -377,6 +477,15 @@ public final class RaytraceEngine {
                 direction = start.getDirection();
                 effectiveRange = configuredRange;
             }
+
+            direction = dev.mythicexpansion.modules.projectile.BouncePhysics.applyAccuracyNoise(
+                    direction,
+                    accuracy,
+                    horizontalNoise,
+                    verticalNoise,
+                    java.util.concurrent.ThreadLocalRandom.current().nextDouble(-1.0, 1.0),
+                    java.util.concurrent.ThreadLocalRandom.current().nextDouble(-1.0, 1.0)
+            );
 
             RaytraceConfig cfg = new RaytraceConfig(
                     effectiveRange,
@@ -393,7 +502,9 @@ public final class RaytraceEngine {
                     hitConditions,
                     onHitSkill,
                     onHeadshotSkill,
-                    onBlockHitSkill
+                    onBlockHitSkill,
+                    ignorePassableBlocks,
+                    fluidCollisionMode
             );
             engine.castRay(data, start, direction, cfg);
             return SkillResult.SUCCESS;

@@ -268,7 +268,37 @@ public final class AiAndBossEngine {
         return list;
     }
 
+    /**
+     * Minecraft / Paper entity types that do not expose a standard Mob Pathfinder / Goal AI loop.
+     */
+    private static final Set<EntityType> UNSUPPORTED_AI_TYPES = Set.of(
+            EntityType.SQUID,
+            EntityType.GLOW_SQUID,
+            EntityType.SLIME,
+            EntityType.MAGMA_CUBE,
+            EntityType.BAT,
+            EntityType.PHANTOM,
+            EntityType.ENDER_DRAGON,
+            EntityType.GHAST,
+            EntityType.VEX
+    );
+
+    /**
+     * Checks whether the given {@link EntityType} supports standard Paper MobGoals / Pathfinder AI.
+     */
+    public static boolean isAiPathfinderSupported(EntityType entityType) {
+        return entityType != null && !UNSUPPORTED_AI_TYPES.contains(entityType);
+    }
+
+    private void warnIfUnsupportedAi(Mob mob, String goalName) {
+        if (mob != null && !isAiPathfinderSupported(mob.getType()) && plugin != null) {
+            plugin.getLogger().warning("[AI] EntityType " + mob.getType()
+                    + " does not support standard Paper Pathfinder AI; goal '" + goalName + "' may have no effect.");
+        }
+    }
+
     public void attachDoNothing(Mob mob, int priority, int durationTicks, ConditionExpressionParser.ConditionNode cond, EnumSet<GoalType> types) {
+        warnIfUnsupportedAi(mob, "doNothing");
         DoNothingGoal goal = new DoNothingGoal(plugin, mob, types, cond, evaluator, durationTicks);
         Bukkit.getMobGoals().removeGoal(mob, goal.getKey());
         Bukkit.getMobGoals().addGoal(mob, priority, goal);
@@ -278,6 +308,7 @@ public final class AiAndBossEngine {
             Mob mob, int priority, double range, double fleeDistance, double speed,
             ConditionExpressionParser.ConditionNode threatCond, ConditionExpressionParser.ConditionNode selfCond
     ) {
+        warnIfUnsupportedAi(mob, "fleeConditional");
         double clampedRange = Math.min(range, config.getMaxAiDetectionRange());
         FleeConditionalGoal goal = new FleeConditionalGoal(
                 plugin, mob, clampedRange, fleeDistance, speed, threatCond, selfCond, evaluator, config.getAiGoalTickInterval()
@@ -291,6 +322,7 @@ public final class AiAndBossEngine {
             NearestConditionalTargetGoal.PriorityMode mode, boolean targetSwitch, boolean ignoreSameFaction,
             Set<EntityType> blacklist
     ) {
+        warnIfUnsupportedAi(mob, "nearestConditionalTarget");
         double clampedRange = Math.min(range, config.getMaxAiDetectionRange());
         NearestConditionalTargetGoal goal = new NearestConditionalTargetGoal(
                 plugin, mob, clampedRange, cond, mode, targetSwitch, ignoreSameFaction, blacklist, evaluator, config.getAiGoalTickInterval()

@@ -132,7 +132,33 @@ public final class VariableResolver {
         return fallback != null ? Optional.of(fallback) : Optional.empty();
     }
 
+    private static final java.util.Map<String, String> SPECIAL_ESCAPES = java.util.Map.ofEntries(
+            java.util.Map.entry("&co", ":"),
+            java.util.Map.entry("&sq", "'"),
+            java.util.Map.entry("&da", "-"),
+            java.util.Map.entry("&bs", "\\"),
+            java.util.Map.entry("&fs", "/"),
+            java.util.Map.entry("&sp", " "),
+            java.util.Map.entry("&cm", ","),
+            java.util.Map.entry("&sc", ";"),
+            java.util.Map.entry("&eq", "="),
+            java.util.Map.entry("&ss", "\u00A7"),
+            java.util.Map.entry("&dq", "\""),
+            java.util.Map.entry("&rb", "]"),
+            java.util.Map.entry("&lb", "["),
+            java.util.Map.entry("&rc", "}"),
+            java.util.Map.entry("&lc", "{"),
+            java.util.Map.entry("&nl", "\n"),
+            java.util.Map.entry("&nm", "#"),
+            java.util.Map.entry("&heart", "\u2665"),
+            java.util.Map.entry("&skull", "\u2620")
+    );
+
     private Optional<String> lookupByScope(String lowerKey, VariableContext context) {
+        String escape = SPECIAL_ESCAPES.get(lowerKey);
+        if (escape != null) {
+            return Optional.of(escape);
+        }
         if (lowerKey.equals("random.uuid")) {
             return Optional.of(java.util.UUID.randomUUID().toString());
         }

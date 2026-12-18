@@ -129,6 +129,59 @@ class BouncePhysicsAndChainTest {
         assertEquals(0, projEngine.activeCount());
     }
 
+    @Test
+    void appliesAccuracyNoiseAndEnforcesProjectileEntityTypeFilters() {
+        Vector dir = new Vector(0.0, 0.0, 2.0);
+        // accuracy=1.0 with default noise produces unchanged vector
+        Vector exact = BouncePhysics.applyAccuracyNoise(dir, 1.0, -1.0, -1.0, 1.0, 1.0);
+        assertEquals(2.0, exact.length(), 1e-6);
+        assertEquals(0.0, exact.getX(), 1e-6);
+        assertEquals(2.0, exact.getZ(), 1e-6);
+
+        // Explicit 45-degree horizontal noise rotates vector while preserving speed
+        Vector spread = BouncePhysics.applyAccuracyNoise(dir, 1.0, 45.0, 0.0, 1.0, 0.0);
+        assertEquals(2.0, spread.length(), 1e-6);
+        assertTrue(Math.abs(spread.getX()) > 1.0);
+
+        UUID casterId = UUID.randomUUID();
+        UUID targetId = UUID.randomUUID();
+        UUID otherMobId = UUID.randomUUID();
+        Entity caster = fakeEntity(casterId, new Location(null, 0, 0, 0));
+        Entity playerTarget = (Entity) Proxy.newProxyInstance(
+                org.bukkit.entity.Player.class.getClassLoader(),
+                new Class<?>[]{org.bukkit.entity.Player.class},
+                (p, m, a) -> switch (m.getName()) {
+                    case "getUniqueId" -> targetId;
+                    case "isValid" -> true;
+                    case "isDead" -> false;
+                    default -> null;
+                }
+        );
+        Entity armorStand = (Entity) Proxy.newProxyInstance(
+                org.bukkit.entity.ArmorStand.class.getClassLoader(),
+                new Class<?>[]{org.bukkit.entity.ArmorStand.class},
+                (p, m, a) -> switch (m.getName()) {
+                    case "getUniqueId" -> UUID.randomUUID();
+                    case "isValid" -> true;
+                    case "isDead" -> false;
+                    default -> null;
+                }
+        );
+        Entity otherMob = fakeEntity(otherMobId, new Location(null, 2, 0, 0));
+
+        var playersOnly = new dev.mythicexpansion.modules.projectile.ProjectileConfig(
+                1.0, 0.0, 0, 0.9, 1.0, false, 100, 32.0, 0, false, 0.2, 12.0, false, 0.75, 5.0,
+                dev.mythicexpansion.modules.damage.DamageElement.PHYSICAL, null,
+                dev.mythicexpansion.modules.targeter.ConditionExpressionParser.parse("true"),
+                "", "", "", "", "", true,
+                true, false, false, false, false, false, 20
+        );
+        assertFalse(dev.mythicexpansion.modules.projectile.ProjectileEngine.canHitEntity(caster, casterId, targetId, playersOnly));
+        assertTrue(dev.mythicexpansion.modules.projectile.ProjectileEngine.canHitEntity(playerTarget, casterId, targetId, playersOnly));
+        assertFalse(dev.mythicexpansion.modules.projectile.ProjectileEngine.canHitEntity(otherMob, casterId, targetId, playersOnly));
+        assertFalse(dev.mythicexpansion.modules.projectile.ProjectileEngine.canHitEntity(armorStand, casterId, targetId, playersOnly));
+    }
+
     private static Entity fakeEntity(UUID id, Location loc) {
         return (Entity) Proxy.newProxyInstance(
                 Entity.class.getClassLoader(),

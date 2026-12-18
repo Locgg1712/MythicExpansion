@@ -122,6 +122,33 @@ public final class MxPlaceholderRegistrar {
                     .map(res -> Boolean.toString(res.critical()))
                     .orElse("false");
         }));
+
+        manager.register("mx.damage.post", Placeholder.entity((entity, arg) -> {
+            if (entity == null || damageEngine == null) return "0";
+            return damageEngine.getLastDamage(entity.getUniqueId())
+                    .map(res -> formatNumber(res.finalDamage()))
+                    .orElse("0");
+        }));
+
+        manager.register("mx.skill.power", Placeholder.meta((meta, arg) -> {
+            if (meta instanceof SkillMetadata sm) {
+                return formatNumber(sm.getPower());
+            }
+            return "1";
+        }));
+
+        manager.register("mx.random.uuid", Placeholder.meta((meta, arg) -> UUID.randomUUID().toString()));
+
+        manager.register("mx.round", Placeholder.meta((meta, arg) -> {
+            if (arg == null || arg.isBlank()) return "0";
+            SkillMetadata skillMeta = meta instanceof SkillMetadata sm ? sm : null;
+            VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(skillMeta, null);
+            String[] parts = arg.split(",", 2);
+            double val = variableResolver.resolveDouble(parts[0].trim(), ctx, 0.0);
+            int decimals = parts.length > 1 ? Math.max(0, Math.min(10, variableResolver.resolveInt(parts[1].trim(), ctx, 0))) : 0;
+            double scale = Math.pow(10.0, decimals);
+            return formatNumber(Math.round(val * scale) / scale);
+        }));
     }
 
     private static String formatNumber(double value) {

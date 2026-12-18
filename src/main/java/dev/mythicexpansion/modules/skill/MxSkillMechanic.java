@@ -18,7 +18,8 @@ import java.util.Map;
 
 /**
  * Custom MetaSkill mechanic ({@code mxSkill}) supporting dynamic expression parameters,
- * parent parameter inheritance, context isolation, and custom origin resolution.
+ * default parameter declarations, parent parameter inheritance, context isolation,
+ * and custom origin resolution including {@code origin=@targeter}.
  */
 public final class MxSkillMechanic implements ITargetedEntitySkill, ITargetedLocationSkill, INoTargetSkill {
 
@@ -27,7 +28,11 @@ public final class MxSkillMechanic implements ITargetedEntitySkill, ITargetedLoc
     private final String skillName;
     private final boolean inheritParams;
     private final String rawParamsSpec;
+    private final String rawDefaultsSpec;
     private final String originTypeRaw;
+    private final String originModeRaw;
+    private final String emptyOriginPolicyRaw;
+    private final boolean requireSameWorld;
     private final String originWorld;
     private final String oxExpr;
     private final String oyExpr;
@@ -46,7 +51,11 @@ public final class MxSkillMechanic implements ITargetedEntitySkill, ITargetedLoc
         this.skillName = config.getString(new String[]{"skill", "s"}, "");
         this.inheritParams = config.getBoolean(new String[]{"inherit", "inheritParams"}, true);
         this.rawParamsSpec = config.getString(new String[]{"params", "parameters", "p"}, "");
+        this.rawDefaultsSpec = config.getString(new String[]{"defaults", "defaultParams", "d"}, "");
         this.originTypeRaw = config.getString(new String[]{"origin", "origintype"}, "");
+        this.originModeRaw = config.getString(new String[]{"originMode", "originSelect", "om"}, "FIRST");
+        this.emptyOriginPolicyRaw = config.getString(new String[]{"onEmptyOrigin", "emptyOrigin"}, "FALLBACK_CURRENT");
+        this.requireSameWorld = config.getBoolean(new String[]{"sameWorld", "requireSameWorld"}, false);
         this.originWorld = config.getString(new String[]{"originWorld", "world"}, "");
         this.oxExpr = config.getString(new String[]{"ox", "xOffset"}, "0");
         this.oyExpr = config.getString(new String[]{"oy", "yOffset"}, "0");
@@ -78,10 +87,13 @@ public final class MxSkillMechanic implements ITargetedEntitySkill, ITargetedLoc
         VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(data, targetEntity);
         String resolvedSkill = variableResolver.resolveString(skillName, ctx);
         Map<String, String> params = parseInlineParams(rawParamsSpec);
+        Map<String, String> defaults = parseInlineParams(rawDefaultsSpec);
 
         OriginSpec originSpec = null;
         if (originTypeRaw != null && !originTypeRaw.isBlank()) {
-            OriginSpec.OriginType type = OriginSpec.parseType(originTypeRaw);
+            String resolvedOriginRaw = variableResolver.resolveString(originTypeRaw, ctx).trim();
+            OriginSpec.OriginType type = OriginSpec.parseType(resolvedOriginRaw);
+            String targeterExpr = OriginSpec.isTargeterExpression(resolvedOriginRaw) ? resolvedOriginRaw : null;
             originSpec = new OriginSpec(
                     type,
                     originWorld.isBlank() ? null : originWorld,
@@ -92,12 +104,16 @@ public final class MxSkillMechanic implements ITargetedEntitySkill, ITargetedLoc
                     variableResolver.resolveDouble(sideExpr, ctx, 0.0),
                     variableResolver.resolveDouble(upExpr, ctx, 0.0),
                     null,
-                    null
+                    null,
+                    targeterExpr,
+                    OriginSpec.SelectionMode.parse(originModeRaw),
+                    OriginSpec.EmptyPolicy.parse(emptyOriginPolicyRaw),
+                    requireSameWorld
             );
         }
 
         boolean ok = parameterService.invokeSkill(
-                resolvedSkill, data, targetEntity, targetLocation, params, inheritParams, originSpec
+                resolvedSkill, data, targetEntity, targetLocation, params, defaults, inheritParams, originSpec
         );
         return ok ? SkillResult.SUCCESS : SkillResult.CONDITION_FAILED;
     }
@@ -114,8 +130,8 @@ public final class MxSkillMechanic implements ITargetedEntitySkill, ITargetedLoc
         int start = 0;
         for (int i = 0; i <= spec.length(); i++) {
             char c = i < spec.length() ? spec.charAt(i) : ',';
-            if (c == '(' || c == '[' || c == '<') depth++;
-            else if (c == ')' || c == ']' || c == '>') depth = Math.max(0, depth - 1);
+            if (c == '(' || c == '[' || c == '<' || c == '{') depth++;
+            else if (c == ')' || c == ']' || c == '>' || c == '}') depth = Math.max(0, depth - 1);
             else if (c == ',' && depth == 0) {
                 String segment = spec.substring(start, i).trim();
                 int eq = segment.indexOf('=');

@@ -4,18 +4,24 @@ import java.util.Map;
 import java.util.function.ToDoubleFunction;
 
 /**
- * Thread-safe, reusable compiled mathematical expression.
+ * Thread-safe, reusable compiled mathematical expression with bounded evaluation budget.
  */
 public final class CompiledExpression {
 
     private final String source;
     private final AstNode root;
     private final double divZeroFallback;
+    private final int maxOperations;
 
     CompiledExpression(String source, AstNode root, double divZeroFallback) {
+        this(source, root, divZeroFallback, 10_000);
+    }
+
+    CompiledExpression(String source, AstNode root, double divZeroFallback, int maxOperations) {
         this.source = source;
         this.root = root;
         this.divZeroFallback = divZeroFallback;
+        this.maxOperations = Math.max(1, maxOperations);
     }
 
     public String getSource() {
@@ -23,7 +29,7 @@ public final class CompiledExpression {
     }
 
     public double evaluateDouble(ToDoubleFunction<String> variables) {
-        return root.evaluate(variables, divZeroFallback, source);
+        return root.evaluate(variables, divZeroFallback, source, new AstNode.EvalBudget(maxOperations));
     }
 
     public double evaluateDouble(Map<String, Double> variables) {

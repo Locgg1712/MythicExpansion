@@ -4,8 +4,11 @@ import dev.mythicexpansion.MythicExpansionPlugin;
 import dev.mythicexpansion.core.registry.CompatibilityLevel;
 import dev.mythicexpansion.core.registry.ComponentDescriptor;
 import dev.mythicexpansion.core.registry.ComponentRegistry;
+import dev.mythicexpansion.core.registry.ImplementationStatus;
 import dev.mythicexpansion.modules.ai.AiAndBossEngine;
 import dev.mythicexpansion.modules.damage.MxDamageMechanic;
+import dev.mythicexpansion.modules.damage.MxOnDamagedMechanic;
+import dev.mythicexpansion.modules.drop.MxMathDrop;
 import dev.mythicexpansion.modules.projectile.ChainMissileEngine;
 import dev.mythicexpansion.modules.projectile.MxProjectileMechanic;
 import dev.mythicexpansion.modules.raytrace.RaytraceEngine;
@@ -14,10 +17,12 @@ import dev.mythicexpansion.modules.skill.MxExprCondition;
 import dev.mythicexpansion.modules.skill.MxMathMechanic;
 import dev.mythicexpansion.modules.skill.MxPlaceholderRegistrar;
 import dev.mythicexpansion.modules.skill.MxSkillMechanic;
+import dev.mythicexpansion.modules.targeter.MxBoundTargeter;
 import dev.mythicexpansion.modules.targeter.MxFilteredEntityTargeter;
 import dev.mythicexpansion.modules.targeter.MxFilteredLocationTargeter;
 import dev.mythicexpansion.modules.worldedit.MxWorldEditMechanics;
 import io.lumine.mythic.bukkit.events.MythicConditionLoadEvent;
+import io.lumine.mythic.bukkit.events.MythicDropLoadEvent;
 import io.lumine.mythic.bukkit.events.MythicMechanicLoadEvent;
 import io.lumine.mythic.bukkit.events.MythicPlaceholdersLoadEvent;
 import io.lumine.mythic.bukkit.events.MythicReloadedEvent;
@@ -29,10 +34,12 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Registers all MythicExpansion mechanics, conditions, targeters, and placeholders
- * using official MythicMobs extension load events without overriding built-in components.
+ * Registers all MythicExpansion mechanics, conditions, targeters, drops, and placeholders
+ * using official MythicMobs 5.14.0 extension load events without overriding built-in components.
  */
 public final class MythicMobsComponentRegistrar implements Listener {
+
+    private static final List<String> PAPER_PLATFORM = List.of("paper");
 
     private final MythicExpansionPlugin plugin;
 
@@ -45,101 +52,166 @@ public final class MythicMobsComponentRegistrar implements Listener {
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.MECHANIC, "mxSkill", List.of("mxMetaSkill"),
                 "skill-engine", CompatibilityLevel.HIGH,
-                "Dynamic MetaSkill invocation with isolated parameters and custom origin",
-                "Uses mxSkill to avoid colliding with built-in MythicMobs skill mechanic"
+                "Dynamic MetaSkill invocation with isolated parameters, defaults, inheritance, and origin=@targeter",
+                "Uses mxSkill to avoid colliding with built-in MythicMobs skill mechanic",
+                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("ParameterScopeAndOriginTest", "TargeterOriginAndBoundTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.MECHANIC, "mxMath", List.of("mxExprVar"),
                 "math-engine", CompatibilityLevel.FULL,
-                "Evaluates mathematical expressions and stores typed results", ""
+                "Evaluates mathematical expressions safely with AST cache and op limits and stores typed results", "",
+                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("ExpressionEngineTest", "VariableResolverTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.MECHANIC, "mxOrigin", List.of("mxSetOrigin"),
-                "skill-engine", CompatibilityLevel.HIGH,
-                "Computes and sets custom skill execution origin", ""
+                "origin-engine", CompatibilityLevel.HIGH,
+                "Computes and sets custom skill execution origin including origin=@targeter, offsets, and direction", "",
+                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("ParameterScopeAndOriginTest", "TargeterOriginAndBoundTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.MECHANIC, "mxDamage", List.of("mxElementDamage"),
                 "damage-engine", CompatibilityLevel.HIGH,
-                "Elemental damage mechanic with math expressions, crits, resistances, and loop guard", ""
+                "Elemental damage mechanic with math expressions, crits, ordered modifiers, resistances, and loop guard", "",
+                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("DamageEngineTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.MECHANIC, "mxOnDamaged", List.of("mxDamageModifier", "mxElementShield"),
                 "damage-engine", CompatibilityLevel.HIGH,
-                "Dynamic timed/charge-based damage modifier aura (resistances, immunities, absorption, cancel, onHitSkill)", ""
+                "Dynamic timed/charge-based damage modifier aura (resistances, ordered ADD/MULTIPLY/SET/MIN/MAX rules, immunities, absorption, cancel, onHitSkill)", "",
+                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("DamageEngineTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.MECHANIC, "mxProjectile", List.of("mxBounceProjectile"),
                 "projectile-engine", CompatibilityLevel.HIGH,
-                "Bouncing, homing, piercing projectile with onBounceSkill, onHitBlockSkill, and hitConditions", ""
+                "Bouncing, homing, piercing projectile with onBounceSkill, onHitBlockSkill, and hitConditions", "",
+                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("BouncePhysicsAndChainTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.MECHANIC, "mxChainMissile", List.of("mxChain"),
                 "projectile-engine", CompatibilityLevel.HIGH,
-                "Multi-hop chain missile with radius, delay, falloff, start/end callbacks, and target filtering", ""
+                "Multi-hop chain missile with radius, delay, falloff, cancelOnCasterDeath, start/end callbacks, and target filtering", "",
+                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("BouncePhysicsAndChainTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.MECHANIC, "mxRaytrace", List.of(),
                 "raytrace-engine", CompatibilityLevel.HIGH,
-                "Directional raytrace with block/entity collisions, width, penetration, and callbacks", ""
+                "Directional raytrace with block/entity collisions, entity-vs-block priority, width, penetration, and callbacks", "",
+                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("RaytraceEngineTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.MECHANIC, "mxRaytraceTo", List.of(),
                 "raytrace-engine", CompatibilityLevel.HIGH,
-                "Targeted raytrace toward an entity or location", ""
+                "Targeted raytrace toward an entity or location", "",
+                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("RaytraceEngineTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.MECHANIC, "mxPasteSchematic", List.of("mxFawePaste", "mxWePaste"),
                 "worldedit-integration", CompatibilityLevel.PARTIAL,
                 "Optional WorldEdit/FAWE schematic pasting with abuse limits",
-                "Requires WorldEdit or FAWE at runtime; degrades gracefully when absent"
+                "Requires WorldEdit or FAWE at runtime; degrades gracefully when absent",
+                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.PARTIAL,
+                List.of("RaytraceEngineTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.MECHANIC, "mxWeReplace", List.of("mxWorldEditReplace"),
                 "worldedit-integration", CompatibilityLevel.PARTIAL,
                 "Optional WorldEdit/FAWE cuboid block replacement with negated masks and volume limits",
-                "Requires WorldEdit or FAWE at runtime; degrades gracefully when absent"
+                "Requires WorldEdit or FAWE at runtime; degrades gracefully when absent",
+                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.PARTIAL,
+                List.of("MythicMobsIntegrationContractTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.MECHANIC, "mxAiGoal", List.of("mxDoNothing", "mxFleeIf", "mxNearestIf"),
                 "ai-engine", CompatibilityLevel.HIGH,
                 "Paper MobGoals custom AI (doNothing, fleeConditional, nearestConditionalTarget)",
-                "Zero-NMS implementation using Paper MobGoals API"
+                "Zero-NMS implementation using Paper MobGoals API; cleans up on death and despawn",
+                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("AiConditionAndBossPhaseTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.MECHANIC, "mxBossPhase", List.of("mxPhase"),
                 "ai-engine", CompatibilityLevel.HIGH,
-                "Boss phase state machine with health & time thresholds and transition skills", ""
+                "Boss phase state machine with health & time thresholds and transition skills",
+                "MythicExpansion product roadmap extension",
+                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("AiConditionAndBossPhaseTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.MECHANIC, "mxBossThreat", List.of("mxThreat"),
                 "ai-engine", CompatibilityLevel.HIGH,
-                "Boss threat table manipulation (add, set, remove, taunt, clear) with top-threat targeting", ""
+                "Boss threat table manipulation (add, set, remove, taunt, clear) with top-threat targeting",
+                "MythicExpansion product roadmap extension",
+                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("AiConditionAndBossPhaseTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.CONDITION, "mxCapable", List.of("mxPremium"),
                 "skill-engine", CompatibilityLevel.HIGH,
-                "Reports MythicExpansion module availability without altering MythicMobs licensing", ""
+                "Reports MythicExpansion module availability without altering MythicMobs licensing", "",
+                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("MythicMobsIntegrationContractTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.CONDITION, "mxExpr", List.of("mxMathCond"),
                 "math-engine", CompatibilityLevel.FULL,
-                "Evaluates mathematical comparison expressions", ""
+                "Evaluates mathematical comparison expressions", "",
+                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("MythicMobsIntegrationContractTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.TARGETER, "mxEntitiesInRadius", List.of("mxFiltered", "mxEIR"),
                 "targeter-engine", CompatibilityLevel.HIGH,
-                "Spatial entity targeter with inline AND/OR/NOT conditions and sorting", ""
+                "Spatial entity targeter with inline AND/OR/NOT conditions and sorting", "",
+                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("TargeterConditionEvaluatorTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.TARGETER, "mxLocationsInRadius", List.of("mxLIR"),
                 "targeter-engine", CompatibilityLevel.HIGH,
-                "Spatial location targeter with inline location conditions", ""
+                "Spatial location targeter with inline location conditions", "",
+                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("TargeterConditionEvaluatorTest")
+        ));
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.TARGETER, "mxBound", List.of("mxBounds"),
+                "targeter-engine", CompatibilityLevel.HIGH,
+                "Geometric bounds entity targeter (cuboid/sphere/cylinder) with inclusive boundary checks, world guard, and inline conditions",
+                "5.14.0 bound targeter parity",
+                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("TargeterOriginAndBoundTest")
+        ));
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.DROP, "mxDrop", List.of("mxMathDrop", "mxItemDrop"),
+                "drop-engine", CompatibilityLevel.HIGH,
+                "Drop table item drop supporting dynamic math expressions and placeholders for amount and chance",
+                "Covers P-007 & P-008 via official MythicDropLoadEvent / IItemDrop API",
+                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("DropAmountEngineTest")
+        ));
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.ITEM_PROCESSOR, "mxItemAttributes", List.of(),
+                "item-engine", CompatibilityLevel.HIGH,
+                "Dynamic math & placeholder resolution for MythicItem attributes via MythicMobItemGenerateEvent",
+                "Covers P-005 & P-006 using official MythicMobItemGenerateEvent and Paper AttributeModifier API",
+                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("ItemAttributeEngineTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.GUI_COMMAND, "/mx", List.of("/mythicexpansion"),
                 "gui-editor", CompatibilityLevel.HIGH,
-                "Inventory GUI editor for MythicMobs & MythicItems with async backed-up YAML persistence", ""
+                "Inventory GUI editor for MythicMobs, MythicItems, and MythicSpawners with validation and backed-up YAML persistence",
+                "Product roadmap feature (clearly distinguished from MythicMobs 5.14.0 Premium core)",
+                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("SafeYamlPersistenceTest")
         ));
     }
 
@@ -157,7 +229,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
             case "mxdamage", "mxelementdamage" ->
                     event.register(new MxDamageMechanic(plugin.getDamageEngine(), plugin.getVariableResolver(), plugin.getParameterService(), cfg));
             case "mxondamaged", "mxdamagemodifier", "mxelementshield" ->
-                    event.register(new dev.mythicexpansion.modules.damage.MxOnDamagedMechanic(
+                    event.register(new MxOnDamagedMechanic(
                             plugin.getDamageEngine(), plugin.getVariableResolver(), cfg));
             case "mxprojectile", "mxbounceprojectile" ->
                     event.register(new MxProjectileMechanic(plugin.getProjectileEngine(), plugin.getVariableResolver(), cfg));
@@ -213,6 +285,23 @@ public final class MythicMobsComponentRegistrar implements Listener {
                     event.register(new MxFilteredEntityTargeter(plugin.getTargeterConditionEvaluator(), plugin.getVariableResolver(), cfg));
             case "mxlocationsinradius", "mxlir" ->
                     event.register(new MxFilteredLocationTargeter(plugin.getTargeterConditionEvaluator(), plugin.getVariableResolver(), cfg));
+            case "mxbound", "mxbounds" ->
+                    event.register(new MxBoundTargeter(plugin.getTargeterConditionEvaluator(), plugin.getVariableResolver(), cfg));
+            default -> {}
+        }
+    }
+
+    @EventHandler
+    public void onDropLoad(MythicDropLoadEvent event) {
+        String name = event.getDropName().trim().toLowerCase(Locale.ROOT);
+        switch (name) {
+            case "mxdrop", "mxmathdrop", "mxitemdrop" ->
+                    event.register(new MxMathDrop(
+                            plugin.getDropAmountEngine(),
+                            plugin.getVariableResolver(),
+                            event.getConfig(),
+                            event.getArgument()
+                    ));
             default -> {}
         }
     }
@@ -225,6 +314,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
 
     @EventHandler
     public void onMythicReloaded(MythicReloadedEvent event) {
+        plugin.getItemAttributeEngine().clearCache();
         plugin.getLogger().info("Detected MythicMobs reload; MythicExpansion components remain synchronized.");
     }
 }

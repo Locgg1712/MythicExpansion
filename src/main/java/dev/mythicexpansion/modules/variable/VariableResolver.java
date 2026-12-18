@@ -123,8 +123,9 @@ public final class VariableResolver {
             keyPart = keyPart.trim();
         }
 
+        VariableContext safeCtx = context != null ? context : VariableContext.empty();
         String lower = keyPart.toLowerCase(Locale.ROOT);
-        Optional<String> found = lookupByScope(lower, context);
+        Optional<String> found = lookupByScope(lower, safeCtx);
         if (found.isPresent()) {
             return found;
         }
@@ -132,6 +133,9 @@ public final class VariableResolver {
     }
 
     private Optional<String> lookupByScope(String lowerKey, VariableContext context) {
+        if (lowerKey.equals("random.uuid")) {
+            return Optional.of(java.util.UUID.randomUUID().toString());
+        }
         // Explicit scope prefixes
         if (lowerKey.startsWith("param.") || lowerKey.startsWith("skill.param.") || lowerKey.startsWith("mx.param.")) {
             String paramName = lowerKey.substring(lowerKey.lastIndexOf('.') + 1);
@@ -159,6 +163,38 @@ public final class VariableResolver {
             if (v != null) return Optional.of(String.valueOf(v));
             return store.getEntity(context.getTargetId(), prop).map(String::valueOf);
         }
+        if (lowerKey.startsWith("trigger.var.")) {
+            String varName = lowerKey.substring("trigger.var.".length());
+            return store.getEntity(context.getTriggerId(), varName).map(String::valueOf)
+                    .or(() -> Optional.ofNullable(context.getTriggerVars().get(varName)).map(String::valueOf));
+        }
+        if (lowerKey.startsWith("trigger.")) {
+            String prop = lowerKey.substring("trigger.".length());
+            Object v = context.getTriggerVars().get(prop);
+            if (v != null) return Optional.of(String.valueOf(v));
+            return store.getEntity(context.getTriggerId(), prop).map(String::valueOf);
+        }
+        if (lowerKey.startsWith("item.")) {
+            String prop = lowerKey.substring("item.".length());
+            // MythicMobs 5.14.0 renamed <item.level> to <item.droplevel>; support both aliases cleanly
+            if (prop.equals("level")) {
+                Object v = context.getItemVars().get("droplevel");
+                if (v != null) return Optional.of(String.valueOf(v));
+            }
+            Object v = context.getItemVars().get(prop);
+            if (v != null) return Optional.of(String.valueOf(v));
+            if (prop.equals("droplevel")) {
+                Object dropLvl = context.getDropVars().get("level");
+                if (dropLvl != null) return Optional.of(String.valueOf(dropLvl));
+            }
+            return Optional.empty();
+        }
+        if (lowerKey.startsWith("drop.")) {
+            String prop = lowerKey.substring("drop.".length());
+            Object v = context.getDropVars().get(prop);
+            if (v != null) return Optional.of(String.valueOf(v));
+            return Optional.empty();
+        }
         if (lowerKey.startsWith("skill.var.") || lowerKey.startsWith("skill.")) {
             String prop = lowerKey.startsWith("skill.var.")
                     ? lowerKey.substring("skill.var.".length())
@@ -173,12 +209,18 @@ public final class VariableResolver {
             return store.getGlobal(prop).map(String::valueOf);
         }
 
-        // Unscoped lookup precedence: MetaSkill parameter -> skill var -> caster var -> caster store -> target var -> global
+        // Unscoped lookup precedence: MetaSkill parameter -> skill var -> item/drop var -> caster var -> caster store -> target var -> trigger var -> global
         Optional<String> param = context.getParameterScope().get(lowerKey);
         if (param.isPresent()) return param;
 
         Object sv = context.getSkillVars().get(lowerKey);
         if (sv != null) return Optional.of(String.valueOf(sv));
+
+        Object iv = context.getItemVars().get(lowerKey);
+        if (iv != null) return Optional.of(String.valueOf(iv));
+
+        Object dv = context.getDropVars().get(lowerKey);
+        if (dv != null) return Optional.of(String.valueOf(dv));
 
         Object cv = context.getCasterVars().get(lowerKey);
         if (cv != null) return Optional.of(String.valueOf(cv));
@@ -188,6 +230,9 @@ public final class VariableResolver {
 
         Object tv = context.getTargetVars().get(lowerKey);
         if (tv != null) return Optional.of(String.valueOf(tv));
+
+        Object trv = context.getTriggerVars().get(lowerKey);
+        if (trv != null) return Optional.of(String.valueOf(trv));
 
         return store.getGlobal(lowerKey).map(String::valueOf);
     }

@@ -59,8 +59,32 @@ public final class ChainMissileEngine {
             boolean excludeCaster,
             boolean allowRehit,
             boolean returnToCaster,
-            boolean fromOrigin
+            boolean fromOrigin,
+            boolean cancelOnCasterDeath
     ) {
+        public ChainConfig(
+                int maxChains,
+                double chainRadius,
+                int delayTicks,
+                double initialDamage,
+                double damageFalloff,
+                double maxTravelDistance,
+                DamageElement element,
+                Particle particle,
+                ConditionExpressionParser.ConditionNode hitConditions,
+                String onHitSkill,
+                String onStartSkill,
+                String onEndSkill,
+                boolean excludeCaster,
+                boolean allowRehit,
+                boolean returnToCaster,
+                boolean fromOrigin
+        ) {
+            this(maxChains, chainRadius, delayTicks, initialDamage, damageFalloff, maxTravelDistance,
+                    element, particle, hitConditions, onHitSkill, onStartSkill, onEndSkill,
+                    excludeCaster, allowRehit, returnToCaster, fromOrigin, false);
+        }
+
         public ChainConfig(
                 int maxChains,
                 double chainRadius,
@@ -77,7 +101,7 @@ public final class ChainMissileEngine {
                 boolean returnToCaster
         ) {
             this(maxChains, chainRadius, delayTicks, initialDamage, damageFalloff, maxTravelDistance,
-                    element, particle, hitConditions, onHitSkill, "", "", excludeCaster, allowRehit, returnToCaster, false);
+                    element, particle, hitConditions, onHitSkill, "", "", excludeCaster, allowRehit, returnToCaster, false, false);
         }
     }
 
@@ -134,13 +158,17 @@ public final class ChainMissileEngine {
                 rawConfig.excludeCaster(),
                 rawConfig.allowRehit(),
                 rawConfig.returnToCaster(),
-                rawConfig.fromOrigin()
+                rawConfig.fromOrigin(),
+                rawConfig.cancelOnCasterDeath()
         );
 
         SkillMetadata cloned = data.deepClone();
         Entity casterEntity = cloned.getCaster() != null && cloned.getCaster().getEntity() != null
                 ? cloned.getCaster().getEntity().getBukkitEntity()
                 : null;
+        if (shouldAbortForCaster(casterEntity, cfg.cancelOnCasterDeath())) {
+            return;
+        }
         Location startLoc = MythicMobsContextBuilder.resolveExecutionStartLocation(cloned, cfg.fromOrigin());
         if (startLoc == null) {
             startLoc = initialTarget.getLocation();
@@ -226,7 +254,7 @@ public final class ChainMissileEngine {
         double nextDamage = currentDamage * cfg.damageFalloff();
 
         Runnable scheduleNext = () -> {
-            if (!currentTarget.isValid()) return;
+            if (!currentTarget.isValid() || shouldAbortForCaster(casterEntity, cfg.cancelOnCasterDeath())) return;
             World w = currentTarget.getWorld();
             double r = cfg.chainRadius();
             Collection<Entity> nearby = w.getNearbyEntities(targetLoc, r, r, r);
@@ -263,6 +291,14 @@ public final class ChainMissileEngine {
             }, cfg.delayTicks());
             activeTasks.add(holder[0]);
         }
+    }
+
+    /**
+     * Pure helper checking whether a chain missile should abort due to caster death/despawn.
+     */
+    public static boolean shouldAbortForCaster(Entity casterEntity, boolean cancelOnCasterDeath) {
+        if (!cancelOnCasterDeath) return false;
+        return casterEntity == null || !casterEntity.isValid() || casterEntity.isDead();
     }
 
     private void finishChain(
@@ -356,6 +392,7 @@ public final class ChainMissileEngine {
         private final boolean allowRehit;
         private final boolean returnToCaster;
         private final boolean fromOrigin;
+        private final boolean cancelOnCasterDeath;
 
         public MxChainMissileMechanic(
                 ChainMissileEngine engine,
@@ -382,6 +419,7 @@ public final class ChainMissileEngine {
             this.allowRehit = config.getBoolean(new String[]{"allowRehit"}, false);
             this.returnToCaster = config.getBoolean(new String[]{"returnToCaster", "return", "rtc"}, false);
             this.fromOrigin = config.getBoolean(new String[]{"fromOrigin", "fo", "sourceIsOrigin"}, false);
+            this.cancelOnCasterDeath = config.getBoolean(new String[]{"cancelOnCasterDeath", "stopOnDeath", "cod"}, false);
         }
 
         @Override
@@ -406,7 +444,8 @@ public final class ChainMissileEngine {
                     excludeCaster,
                     allowRehit,
                     returnToCaster,
-                    fromOrigin
+                    fromOrigin,
+                    cancelOnCasterDeath
             );
             engine.startChain(data, target.getBukkitEntity(), cfg);
             return SkillResult.SUCCESS;

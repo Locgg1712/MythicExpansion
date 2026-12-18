@@ -89,6 +89,9 @@ public final class MxMathMechanic implements ITargetedEntitySkill, INoTargetSkil
 
         private final VariableResolver variableResolver;
         private final String originTypeRaw;
+        private final String originModeRaw;
+        private final String emptyOriginPolicyRaw;
+        private final boolean requireSameWorld;
         private final String worldName;
         private final String xExpr;
         private final String yExpr;
@@ -100,6 +103,9 @@ public final class MxMathMechanic implements ITargetedEntitySkill, INoTargetSkil
         public MxOriginMechanic(VariableResolver variableResolver, MythicLineConfig config) {
             this.variableResolver = variableResolver;
             this.originTypeRaw = config.getString(new String[]{"type", "origin", "mode"}, "CASTER");
+            this.originModeRaw = config.getString(new String[]{"originMode", "select", "om"}, "FIRST");
+            this.emptyOriginPolicyRaw = config.getString(new String[]{"onEmptyOrigin", "emptyOrigin"}, "FALLBACK_CURRENT");
+            this.requireSameWorld = config.getBoolean(new String[]{"sameWorld", "requireSameWorld"}, false);
             this.worldName = config.getString(new String[]{"world", "w"}, "");
             this.xExpr = config.getString(new String[]{"x", "ox"}, "0");
             this.yExpr = config.getString(new String[]{"y", "oy"}, "0");
@@ -121,8 +127,9 @@ public final class MxMathMechanic implements ITargetedEntitySkill, INoTargetSkil
 
         private SkillResult applyOrigin(SkillMetadata data, AbstractEntity target) {
             VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(data, target);
+            String resolvedRaw = variableResolver.resolveString(originTypeRaw, ctx).trim();
             OriginSpec spec = new OriginSpec(
-                    OriginSpec.parseType(originTypeRaw),
+                    OriginSpec.parseType(resolvedRaw),
                     worldName.isBlank() ? null : worldName,
                     variableResolver.resolveDouble(xExpr, ctx, 0.0),
                     variableResolver.resolveDouble(yExpr, ctx, 0.0),
@@ -131,14 +138,21 @@ public final class MxMathMechanic implements ITargetedEntitySkill, INoTargetSkil
                     variableResolver.resolveDouble(sideExpr, ctx, 0.0),
                     variableResolver.resolveDouble(upExpr, ctx, 0.0),
                     null,
-                    null
+                    null,
+                    OriginSpec.isTargeterExpression(resolvedRaw) ? resolvedRaw : null,
+                    OriginSpec.SelectionMode.parse(originModeRaw),
+                    OriginSpec.EmptyPolicy.parse(emptyOriginPolicyRaw),
+                    requireSameWorld
             );
-            Location current = data.getOrigin() != null ? BukkitAdapter.adapt(data.getOrigin()) : null;
+            Location current = data.getOrigin() != null ? MythicMobsContextBuilder.adaptLocation(data.getOrigin()) : null;
             Entity caster = data.getCaster() != null && data.getCaster().getEntity() != null
                     ? data.getCaster().getEntity().getBukkitEntity()
                     : null;
             Entity targetBukkit = target != null ? target.getBukkitEntity() : null;
-            Location resolved = OriginResolver.resolve(spec, current, caster, targetBukkit);
+            Location resolved = OriginResolver.resolve(
+                    spec, current, caster, targetBukkit,
+                    new dev.mythicexpansion.core.integration.MythicTargeterOriginProvider(data)
+            );
             if (resolved == null) {
                 return SkillResult.INVALID_TARGET;
             }

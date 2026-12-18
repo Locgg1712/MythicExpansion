@@ -137,6 +137,38 @@ class AiConditionAndBossPhaseTest {
 
         engine.clearThreat(bossId);
         assertTrue(engine.getTopThreat(bossId).isEmpty());
+
+        // Despawn cleanup clears both boss phase state and threat entries cleanly
+        engine.clearEntity(bossId);
+        assertEquals("none", engine.getCurrentPhase(bossId));
+        assertTrue(engine.evaluateBossPhase(bossId, 10.0).isEmpty());
+    }
+
+    @Test
+    void ignoresDeadOrDespawnedTargetsDuringSelection() {
+        UUID deadId = UUID.randomUUID();
+        UUID aliveId = UUID.randomUUID();
+        LivingEntity dead = (LivingEntity) Proxy.newProxyInstance(
+                LivingEntity.class.getClassLoader(),
+                new Class<?>[]{LivingEntity.class},
+                (p, m, a) -> switch (m.getName()) {
+                    case "getUniqueId" -> deadId;
+                    case "getType" -> EntityType.PLAYER;
+                    case "getLocation" -> new Location(null, 1, 0, 0);
+                    case "getHealth" -> 0.0;
+                    case "isValid" -> false;
+                    case "isDead" -> true;
+                    default -> null;
+                }
+        );
+        LivingEntity alive = fakeLiving(aliveId, EntityType.ZOMBIE, new Location(null, 5, 0, 0), 20.0, false);
+
+        LivingEntity selected = NearestConditionalTargetGoal.selectTarget(
+                List.of(dead, alive), UUID.randomUUID(), new Location(null, 0, 0, 0),
+                16.0, NearestConditionalTargetGoal.PriorityMode.NEAREST, Set.of(), null, null, e -> true
+        );
+        assertNotNull(selected);
+        assertEquals(aliveId, selected.getUniqueId());
     }
 
     private static LivingEntity fakeLiving(UUID id, EntityType type, Location loc, double health, boolean isPlayer) {

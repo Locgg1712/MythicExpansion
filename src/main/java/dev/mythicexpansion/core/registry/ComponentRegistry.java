@@ -109,6 +109,63 @@ public final class ComponentRegistry {
         return counts;
     }
 
+    public List<ComponentDescriptor> findByModule(String module) {
+        if (module == null || module.isBlank()) {
+            return List.of();
+        }
+        String norm = normalize(module);
+        synchronized (ordered) {
+            return ordered.stream()
+                    .filter(d -> normalize(d.module()).equals(norm))
+                    .toList();
+        }
+    }
+
+    /**
+     * Exports all registered descriptors in the Compatibility Registry YAML schema (Section 6).
+     */
+    public String toYamlString() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("baseline: \"5.14.0\"\n");
+        sb.append("components:\n");
+        for (ComponentDescriptor d : listAll()) {
+            sb.append("  - id: ").append(escapeYaml(d.canonicalName())).append('\n');
+            sb.append("    type: ").append(d.type().name().toLowerCase(Locale.ROOT)).append('\n');
+            sb.append("    module: ").append(escapeYaml(d.module())).append('\n');
+            if (!d.aliases().isEmpty()) {
+                sb.append("    aliases:\n");
+                for (String a : d.aliases()) {
+                    sb.append("      - ").append(escapeYaml(a)).append('\n');
+                }
+            }
+            sb.append("    introducedIn: ").append(escapeYaml(d.introducedIn())).append('\n');
+            sb.append("    requiresPremium: ").append(d.requiresPremium()).append('\n');
+            sb.append("    minMinecraft: ").append(escapeYaml(d.minMinecraft())).append('\n');
+            sb.append("    maxMinecraft: ").append(escapeYaml(d.maxMinecraft())).append('\n');
+            sb.append("    platforms:\n");
+            for (String p : d.platforms()) {
+                sb.append("      - ").append(escapeYaml(p)).append('\n');
+            }
+            sb.append("    compatibility: ").append(d.compatibilityLevel().name().toLowerCase(Locale.ROOT)).append('\n');
+            sb.append("    status: ").append(d.status().name().toLowerCase(Locale.ROOT)).append('\n');
+            if (!d.tests().isEmpty()) {
+                sb.append("    tests:\n");
+                for (String t : d.tests()) {
+                    sb.append("      - ").append(escapeYaml(t)).append('\n');
+                }
+            }
+            if (!d.notes().isBlank()) {
+                sb.append("    notes: ").append(escapeYaml(d.notes())).append('\n');
+            }
+        }
+        return sb.toString();
+    }
+
+    private static String escapeYaml(String value) {
+        String safe = value == null ? "" : value.replace("\\", "\\\\").replace("\"", "\\\"");
+        return "\"" + safe + "\"";
+    }
+
     public void clear() {
         byType.values().forEach(Map::clear);
         ordered.clear();

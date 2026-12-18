@@ -220,6 +220,25 @@ public final class RaytraceEngine {
     }
 
     /**
+     * Pure geometric priority helper determining whether an entity hitbox is intersected
+     * before a solid block box along the same ray (Section 3.4).
+     */
+    public static boolean isEntityBeforeBlock(
+            Vector origin,
+            Vector direction,
+            BoundingBox entityBox,
+            BoundingBox blockBox,
+            double maxDistance
+    ) {
+        double entityT = entityBox != null ? intersectRayAabb(origin, direction, entityBox, maxDistance) : -1.0;
+        if (entityT < 0.0) {
+            return false;
+        }
+        double blockT = blockBox != null ? intersectRayAabb(origin, direction, blockBox, maxDistance) : -1.0;
+        return blockT < 0.0 || entityT <= blockT + 1e-6;
+    }
+
+    /**
      * Pure geometric helper: slab-method ray-AABB intersection distance (or {@code -1.0} if no hit).
      */
     public static double intersectRayAabb(Vector origin, Vector direction, BoundingBox box, double maxDistance) {

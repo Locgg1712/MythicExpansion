@@ -163,4 +163,47 @@ class DamageEngineTest {
         assertEquals(io.lumine.mythic.api.skills.SkillResult.SUCCESS, clearMech.castAtEntity(null, mockTarget));
         assertTrue(engine.getActiveAuras(victimId).isEmpty());
     }
+
+    @Test
+    void appliesOrderedAddMultiplySetMinMaxDamageModifierRules() {
+        DamageEngine engine = new DamageEngine(PluginConfig.defaults());
+        var parsedRules = MxOnDamagedMechanic.parseModifierRules("FIRE ADD 20, FIRE MULTIPLY 1.5, * MAX 100, ICE SET 12, * MIN 5");
+        assertEquals(5, parsedRules.size());
+
+        DamageModifierProfile profile = new DamageModifierProfile(
+                Map.of("FIRE", 0.5),
+                Set.of(),
+                Map.of("FIRE", 10.0),
+                parsedRules
+        );
+
+        // FIRE: base 100 -> +20 (120) -> *1.5 (180) -> *0.5 res (90) -> -10 absorb (80) -> clamped [5, 100] = 80
+        DamageCalculationRequest fireReq = new DamageCalculationRequest(
+                100.0, DamageElement.FIRE, 1.0, 0.0, 1.5, false, false, false,
+                UUID.randomUUID(), UUID.randomUUID(), "test"
+        );
+        DamageCalculationResult fireRes = engine.calculate(fireReq, profile, () -> 1.0);
+        assertEquals(80.0, fireRes.finalDamage(), 1e-9);
+
+        // FIRE huge base 1000 -> capped by * MAX 100
+        DamageCalculationRequest hugeFire = new DamageCalculationRequest(
+                1000.0, DamageElement.FIRE, 1.0, 0.0, 1.5, false, false, false,
+                UUID.randomUUID(), UUID.randomUUID(), "test"
+        );
+        assertEquals(100.0, engine.calculate(hugeFire, profile, () -> 1.0).finalDamage(), 1e-9);
+
+        // ICE: SET 12 overrides base 500
+        DamageCalculationRequest iceReq = new DamageCalculationRequest(
+                500.0, DamageElement.ICE, 1.0, 0.0, 1.5, false, false, false,
+                UUID.randomUUID(), UUID.randomUUID(), "test"
+        );
+        assertEquals(12.0, engine.calculate(iceReq, profile, () -> 1.0).finalDamage(), 1e-9);
+
+        // PHYSICAL tiny damage 1 -> raised to * MIN 5
+        DamageCalculationRequest tinyPhys = new DamageCalculationRequest(
+                1.0, DamageElement.PHYSICAL, 1.0, 0.0, 1.5, false, false, false,
+                UUID.randomUUID(), UUID.randomUUID(), "test"
+        );
+        assertEquals(5.0, engine.calculate(tinyPhys, profile, () -> 1.0).finalDamage(), 1e-9);
+    }
 }

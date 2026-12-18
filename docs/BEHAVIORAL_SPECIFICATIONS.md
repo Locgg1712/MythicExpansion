@@ -60,6 +60,20 @@ This document captures the pre-implementation behavioral specifications required
   - `nearestConditionalTarget`/`nearestIf`: Sets mob attack target to highest-priority / nearest valid entity matching condition, respecting blacklist and faction rules.
 - **Implementation**: Built on Paper's official `Bukkit.getMobGoals()` API (`Goal<Mob>`) — no NMS required.
 
-## 11. GUI Editor & Safe YAML Persistence (`/mx`)
-- **Commands**: `/mx`, `/mx menu`, `/mx mobs browse`, `/mx mobs edit <mob>`, `/mx items browse`, `/mx items edit <item>`, `/mx reload`, `/mx debug`, `/mx version`.
-- **Persistence safety**: Always creates a timestamped backup under `plugins/MythicExpansion/backups/` before writing, updates only edited YAML keys while preserving unknown keys and sibling definitions, validates modified values before writing, and requires GUI confirmation before destructive operations.
+## 11. GUI Editor, Spawner Editor & Safe YAML Persistence (`/mx`)
+- **Commands**: `/mx`, `/mx menu`, `/mx mobs browse|edit`, `/mx items browse|edit`, `/mx spawners browse|edit`, `/mx reload`, `/mx debug [registry]`, `/mx version`.
+- **Persistence safety**: Always creates a timestamped backup under `plugins/MythicExpansion/backups/` before writing, updates only edited YAML keys while preserving unknown keys and sibling definitions, validates modified values before writing (including `SpawnerValidator` for every `MythicSpawner` field), and requires GUI confirmation before destructive operations.
+
+## 12. Dynamic Item Attributes (`ItemAttributeEngine`, P-005 & P-006)
+- **Trigger**: `MythicMobItemGenerateEvent`.
+- **Syntax**: Any expression/placeholder under `Attributes.<Slot>.<Attribute>` or `MythicExpansion.Attributes.<Slot>.<Attribute>` (optional trailing operation keyword `ADD`, `ADD_SCALAR`/`PERCENT`, `MULTIPLY`/`MULTIPLY_SCALAR_1`).
+- **Context**: Resolves `<item.droplevel>` (and legacy `<item.level>`), `<drop.level>`, `<drop.amount>`, `<drop.bias>`, `<caster.*>`, and `<trigger.*>`, clamping values to `[-10000, 10000]` and applying deterministic `NamespacedKey`-scoped Paper `AttributeModifier`s without duplication.
+
+## 13. Dynamic Drop Table Amounts (`mxDrop` / `mxMathDrop`, P-007 & P-008)
+- **Registration**: `MythicDropLoadEvent` (`IItemDrop`).
+- **Parameters**: `item`/`i` (MythicItem), `material`/`m` (Bukkit material fallback), `amount`/`a` (math/placeholder expression, default `1`), `min` (default `0`), `max` (default `64`), `chance`/`c` (expression in `[0, 1]`, default `1.0`).
+- **Safety**: Non-finite/negative/div-by-zero results clamp safely to `[min, max]`; returns `null` when chance fails or final amount `<= 0`.
+
+## 14. Targeter-Derived Origins (`origin=@targeter`, P-016) & Bounds Targeter (`@mxBound`)
+- **`origin=@targeter`**: Supported on `mxSkill` and `mxOrigin` with `originMode` (`FIRST`|`NEAREST`|`FARTHEST`|`RANDOM`|`ALL`), `onEmptyOrigin` (`FALLBACK_CURRENT`|`FALLBACK_CASTER`|`CANCEL`), `sameWorld`/`requireSameWorld`, yaw/pitch inheritance, and Cartesian + directional (`forward`/`side`/`up`) offsets.
+- **`@mxBound` / `@mxBounds`**: Supports `shape` (`cuboid`|`sphere`|`cylinder`), explicit corners `x1/y1/z1` & `x2/y2/z2`, `radius`, `height`, inclusive boundary checks, world-mismatch guard, and inline boolean conditions.

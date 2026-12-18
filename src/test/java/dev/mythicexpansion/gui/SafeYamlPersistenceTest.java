@@ -145,4 +145,25 @@ class SafeYamlPersistenceTest {
         assertEquals(0.35, yaml.getDouble("GuardMob.Options.MovementSpeed"), 1e-9);
         assertTrue(yaml.getBoolean("GuardMob.Options.AlwaysShowName"));
     }
+
+    @Test
+    void validatesSpawnerEditorFields() {
+        assertNull(dev.mythicexpansion.modules.gui.SpawnerValidator.validateField("MobType", "StormLord"));
+        assertNotNull(dev.mythicexpansion.modules.gui.SpawnerValidator.validateField("MobType", "  "));
+
+        assertNull(dev.mythicexpansion.modules.gui.SpawnerValidator.validateField("MobLevel", 5));
+        assertNotNull(dev.mythicexpansion.modules.gui.SpawnerValidator.validateField("MobLevel", 0));
+
+        assertNull(dev.mythicexpansion.modules.gui.SpawnerValidator.validateField("Chance", 0.5));
+        assertNotNull(dev.mythicexpansion.modules.gui.SpawnerValidator.validateField("Chance", 1.5));
+
+        assertNull(dev.mythicexpansion.modules.gui.SpawnerValidator.validateField("Cooldown", 30));
+        assertNotNull(dev.mythicexpansion.modules.gui.SpawnerValidator.validateField("Cooldown", -5));
+
+        assertNull(dev.mythicexpansion.modules.gui.SpawnerValidator.validateField("UseWorldScaling", true));
+        assertNotNull(dev.mythicexpansion.modules.gui.SpawnerValidator.validateField("UseWorldScaling", "yes"));
+
+        // Unsupported spawner fields rejected explicitly
+        assertNotNull(dev.mythicexpansion.modules.gui.SpawnerValidator.validateField("NonExistentField", 1));
+    }
 }

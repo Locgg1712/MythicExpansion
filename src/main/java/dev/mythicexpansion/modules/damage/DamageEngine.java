@@ -260,8 +260,23 @@ public final class DamageEngine {
             );
         }
 
+        // Ordered modifier pipeline (Section 3.6):
+        // 1. Flat ADD rules -> 2. MULTIPLY rules -> 3. Resistance -> 4. Crit -> 5. SET overrides -> 6. Absorption -> 7. MIN/MAX clamps
+        double scaled = base;
+        List<DamageModifierProfile.ModifierRule> rules = effectiveProfile.rules();
+        for (DamageModifierProfile.ModifierRule rule : rules) {
+            if (rule.operation() == DamageModifierProfile.ModifierOperation.ADD && rule.matches(element)) {
+                scaled = Math.max(0.0, scaled + rule.value());
+            }
+        }
+        for (DamageModifierProfile.ModifierRule rule : rules) {
+            if (rule.operation() == DamageModifierProfile.ModifierOperation.MULTIPLY && rule.matches(element)) {
+                scaled = Math.max(0.0, scaled * Math.max(0.0, rule.value()));
+            }
+        }
+
         double resMult = effectiveProfile.resistanceMultiplier(element);
-        double scaled = base * resMult;
+        scaled *= resMult;
 
         double critChance = Math.max(0.0, Math.min(1.0, request.critChance()));
         boolean crit = critChance > 0.0 && randomRoll.getAsDouble() < critChance;
@@ -270,9 +285,24 @@ public final class DamageEngine {
             scaled *= critMult;
         }
 
+        for (DamageModifierProfile.ModifierRule rule : rules) {
+            if (rule.operation() == DamageModifierProfile.ModifierOperation.SET && rule.matches(element)) {
+                scaled = Math.max(0.0, rule.value());
+            }
+        }
+
         double flatAbsorb = effectiveProfile.flatAbsorption(element);
         double absorbed = Math.min(scaled, flatAbsorb);
         double finalDamage = Math.max(0.0, scaled - absorbed);
+
+        for (DamageModifierProfile.ModifierRule rule : rules) {
+            if (!rule.matches(element)) continue;
+            if (rule.operation() == DamageModifierProfile.ModifierOperation.MIN) {
+                finalDamage = Math.max(finalDamage, Math.max(0.0, rule.value()));
+            } else if (rule.operation() == DamageModifierProfile.ModifierOperation.MAX) {
+                finalDamage = Math.min(finalDamage, Math.max(0.0, rule.value()));
+            }
+        }
 
         return new DamageCalculationResult(
                 base, finalDamage, absorbed, crit, false, element,

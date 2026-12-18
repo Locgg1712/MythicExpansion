@@ -15,13 +15,19 @@ public final class ExpressionEngine {
     private final int maxExpressionLength;
     private final int maxAstDepth;
     private final double divZeroFallback;
+    private final int maxOperations;
     private final Map<String, CompiledExpression> cache;
 
     public ExpressionEngine(int maxCacheSize, int maxExpressionLength, int maxAstDepth, double divZeroFallback) {
+        this(maxCacheSize, maxExpressionLength, maxAstDepth, divZeroFallback, 10_000);
+    }
+
+    public ExpressionEngine(int maxCacheSize, int maxExpressionLength, int maxAstDepth, double divZeroFallback, int maxOperations) {
         this.maxCacheSize = Math.max(16, maxCacheSize);
         this.maxExpressionLength = Math.max(16, maxExpressionLength);
         this.maxAstDepth = Math.max(4, maxAstDepth);
         this.divZeroFallback = Double.isFinite(divZeroFallback) ? divZeroFallback : 0.0;
+        this.maxOperations = Math.max(16, maxOperations);
         this.cache = Collections.synchronizedMap(new LinkedHashMap<>(64, 0.75f, true) {
             @Override
             protected boolean removeEldestEntry(Map.Entry<String, CompiledExpression> eldest) {
@@ -31,19 +37,20 @@ public final class ExpressionEngine {
     }
 
     public static ExpressionEngine defaultEngine() {
-        return new ExpressionEngine(2048, 512, 64, 0.0);
+        return new ExpressionEngine(2048, 512, 64, 0.0, 10_000);
     }
 
     public CompiledExpression compile(String expression) {
         if (expression == null || expression.isBlank()) {
-            throw new ExpressionException("Expression cannot be empty", String.valueOf(expression), 0);
+            throw new ExpressionException("Expression cannot be empty", String.valueOf(expression), 0, ExpressionException.ErrorPhase.PARSE);
         }
         String trimmed = expression.trim();
         if (trimmed.length() > maxExpressionLength) {
             throw new ExpressionException(
                     "Expression length " + trimmed.length() + " exceeds limit " + maxExpressionLength,
                     trimmed,
-                    maxExpressionLength
+                    maxExpressionLength,
+                    ExpressionException.ErrorPhase.PARSE
             );
         }
         CompiledExpression cached = cache.get(trimmed);
@@ -52,7 +59,7 @@ public final class ExpressionEngine {
         }
         List<MathTokenizer.Token> tokens = MathTokenizer.tokenize(trimmed);
         AstNode root = new MathParser(trimmed, tokens, maxAstDepth).parse();
-        CompiledExpression compiled = new CompiledExpression(trimmed, root, divZeroFallback);
+        CompiledExpression compiled = new CompiledExpression(trimmed, root, divZeroFallback, maxOperations);
         cache.put(trimmed, compiled);
         return compiled;
     }

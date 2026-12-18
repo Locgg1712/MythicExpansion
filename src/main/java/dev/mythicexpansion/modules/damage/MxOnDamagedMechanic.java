@@ -34,6 +34,7 @@ public final class MxOnDamagedMechanic implements ITargetedEntitySkill, INoTarge
     private final String action;
     private final String auraName;
     private final String modifiersSpec;
+    private final String rulesSpec;
     private final String immunitiesSpec;
     private final String absorptionSpec;
     private final String durationTicksExpr;
@@ -51,6 +52,7 @@ public final class MxOnDamagedMechanic implements ITargetedEntitySkill, INoTarge
         this.action = config.getString(new String[]{"action", "mode", "a"}, "apply").trim().toLowerCase(Locale.ROOT);
         this.auraName = config.getString(new String[]{"auraName", "aura", "name", "id"}, "default");
         this.modifiersSpec = config.getString(new String[]{"damageModifiers", "modifiers", "dm", "m"}, "");
+        this.rulesSpec = config.getString(new String[]{"rules", "damageRules", "dr"}, "");
         this.immunitiesSpec = config.getString(new String[]{"immunities", "immune", "imm"}, "");
         this.absorptionSpec = config.getString(new String[]{"absorption", "absorb", "abs"}, "");
         this.durationTicksExpr = config.getString(new String[]{"duration", "d", "ticks"}, "100");
@@ -94,6 +96,9 @@ public final class MxOnDamagedMechanic implements ITargetedEntitySkill, INoTarge
         Map<String, Double> absorption = parseElementDoubleMap(
                 variableResolver.resolveString(absorptionSpec, ctx)
         );
+        java.util.List<DamageModifierProfile.ModifierRule> rules = parseModifierRules(
+                variableResolver.resolveString(rulesSpec, ctx)
+        );
 
         int durationTicks = Math.max(0, variableResolver.resolveInt(durationTicksExpr, ctx, 100));
         int maxCharges = Math.max(0, variableResolver.resolveInt(chargesExpr, ctx, 0));
@@ -101,12 +106,43 @@ public final class MxOnDamagedMechanic implements ITargetedEntitySkill, INoTarge
                 ? damageEngine.currentTimeMillis() + (durationTicks * 50L)
                 : 0L;
 
-        DamageModifierProfile profile = new DamageModifierProfile(resistances, immunities, absorption);
+        DamageModifierProfile profile = new DamageModifierProfile(resistances, immunities, absorption, rules);
         DamageEngine.TimedDamageAura aura = new DamageEngine.TimedDamageAura(
                 auraName, profile, expiresAt, maxCharges, cancelDamage, onHitSkill
         );
         damageEngine.applyTimedAura(entityId, aura);
         return SkillResult.SUCCESS;
+    }
+
+    /**
+     * Parses ordered modifier rules formatted as {@code "<ELEMENT|*> <ADD|MULTIPLY|SET|MIN|MAX> <VALUE>"}
+     * separated by commas, e.g. {@code "FIRE ADD 5, * MAX 40"}.
+     */
+    public static java.util.List<DamageModifierProfile.ModifierRule> parseModifierRules(String raw) {
+        java.util.List<DamageModifierProfile.ModifierRule> rules = new java.util.ArrayList<>();
+        String unwrapped = unwrapQuotesAndBrackets(raw);
+        if (unwrapped.isEmpty()) {
+            return rules;
+        }
+        for (String entry : unwrapped.split("[,;]")) {
+            String trimmed = unwrapQuotesAndBrackets(entry);
+            if (trimmed.isEmpty()) continue;
+            String[] parts = trimmed.split("[\\s:=]+");
+            if (parts.length < 3) continue;
+            try {
+                String elem = parts[0].trim().toUpperCase(Locale.ROOT);
+                DamageModifierProfile.ModifierOperation op = DamageModifierProfile.ModifierOperation.valueOf(
+                        parts[1].trim().toUpperCase(Locale.ROOT)
+                );
+                double val = Double.parseDouble(parts[2].trim());
+                if (Double.isFinite(val)) {
+                    rules.add(new DamageModifierProfile.ModifierRule(elem, op, val));
+                }
+            } catch (IllegalArgumentException ignored) {
+                // Skip invalid rule safely
+            }
+        }
+        return rules;
     }
 
     /**

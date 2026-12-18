@@ -34,6 +34,12 @@ class RaytraceEngineTest {
         // Headshot detection: upper 25% of [0.0, 2.0] is Y >= 1.5
         assertTrue(RaytraceEngine.isHeadshot(1.75, targetBox));
         assertFalse(RaytraceEngine.isHeadshot(1.0, targetBox));
+
+        // Entity-vs-block priority along the same ray
+        BoundingBox wallBehind = new BoundingBox(8.0, 0.0, -1.0, 9.0, 3.0, 1.0);
+        BoundingBox wallInFront = new BoundingBox(2.0, 0.0, -1.0, 3.0, 3.0, 1.0);
+        assertTrue(RaytraceEngine.isEntityBeforeBlock(new Vector(0, 1, 0), new Vector(1, 0, 0), targetBox, wallBehind, 20.0));
+        assertFalse(RaytraceEngine.isEntityBeforeBlock(new Vector(0, 1, 0), new Vector(1, 0, 0), targetBox, wallInFront, 20.0));
     }
 
     @Test

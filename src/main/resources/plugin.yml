@@ -15,7 +15,7 @@ softdepend:
 commands:
   mx:
     description: MythicExpansion management and GUI editor command
-    usage: /mx <menu|mobs|items|reload|debug|version>
+    usage: /mx <menu|mobs|items|spawners|reload|debug|version>
     aliases:
       - mythicexpansion
     permission: mythicexpansion.use
@@ -34,6 +34,8 @@ permissions:
       mythicexpansion.gui.mobs.edit: true
       mythicexpansion.gui.items.browse: true
       mythicexpansion.gui.items.edit: true
+      mythicexpansion.gui.spawners.browse: true
+      mythicexpansion.gui.spawners.edit: true
   mythicexpansion.use:
     description: Allows basic access to /mx version and help
     default: true
@@ -60,4 +62,10 @@ permissions:
     default: op
   mythicexpansion.gui.items.edit:
     description: Allows editing MythicItems YAML through the GUI
+    default: op
+  mythicexpansion.gui.spawners.browse:
+    description: Allows browsing MythicSpawners in the GUI
+    default: op
+  mythicexpansion.gui.spawners.edit:
+    description: Allows editing MythicSpawners through the GUI
     default: op

@@ -1,0 +1,21 @@
+# MythicExpansion Dynamic Item Attribute Example (P-005 & P-006)
+# Copy into plugins/MythicMobs/Items/
+DynamicScaledBlade:
+  Id: NETHERITE_SWORD
+  Display: '&bStormforged Blade'
+  Lore:
+    - '&7Forged from living lightning.'
+    - '&9Attributes scale with drop level and caster power.'
+  Enchantments:
+    - SHARPNESS:5
+    - UNBREAKING:3
+  Attributes:
+    MainHand:
+      Damage: "9 + <item.droplevel|1> * 1.5"
+      AttackSpeed: "-2.2 + min(0.6, <drop.level|1> * 0.03)"
+  MythicExpansion:
+    Attributes:
+      MainHand:
+        MovementSpeed: "0.02 * min(5, <caster.level|1>) MULTIPLY"
+      OffHand:
+        Armor: "2 + floor(<item.droplevel|1> / 2)"

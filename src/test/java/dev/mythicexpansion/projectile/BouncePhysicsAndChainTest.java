@@ -74,6 +74,61 @@ class BouncePhysicsAndChainTest {
         assertEquals(6, dev.mythicexpansion.modules.projectile.MxProjectileMechanic.parseBouncesValue("<caster.level>*2", resolver, ctx));
     }
 
+    @Test
+    void abortsChainOnCasterDeathAndEnforcesConcurrentProjectileCap() {
+        Entity aliveCaster = fakeEntity(UUID.randomUUID(), new Location(null, 0, 64, 0));
+        Entity deadCaster = (Entity) Proxy.newProxyInstance(
+                Entity.class.getClassLoader(),
+                new Class<?>[]{Entity.class},
+                (p, m, a) -> switch (m.getName()) {
+                    case "isValid" -> false;
+                    case "isDead" -> true;
+                    default -> null;
+                }
+        );
+
+        assertFalse(ChainMissileEngine.shouldAbortForCaster(aliveCaster, true));
+        assertFalse(ChainMissileEngine.shouldAbortForCaster(deadCaster, false));
+        assertTrue(ChainMissileEngine.shouldAbortForCaster(deadCaster, true));
+        assertTrue(ChainMissileEngine.shouldAbortForCaster(null, true));
+
+        // Load test: launching beyond maxActiveProjectiles caps cleanly and shutdown clears all
+        org.bukkit.World world = (org.bukkit.World) Proxy.newProxyInstance(
+                org.bukkit.World.class.getClassLoader(),
+                new Class<?>[]{org.bukkit.World.class},
+                (p, m, a) -> switch (m.getName()) {
+                    case "getName" -> "world";
+                    case "equals" -> p == a[0];
+                    case "hashCode" -> System.identityHashCode(p);
+                    default -> null;
+                }
+        );
+        var cfg = dev.mythicexpansion.core.config.PluginConfig.defaults();
+        var projEngine = new dev.mythicexpansion.modules.projectile.ProjectileEngine(null, cfg, null, null, null);
+        io.lumine.mythic.api.skills.SkillMetadata meta = (io.lumine.mythic.api.skills.SkillMetadata) Proxy.newProxyInstance(
+                io.lumine.mythic.api.skills.SkillMetadata.class.getClassLoader(),
+                new Class<?>[]{io.lumine.mythic.api.skills.SkillMetadata.class},
+                (p, m, a) -> "deepClone".equals(m.getName()) ? p : null
+        );
+
+        var pCfg = new dev.mythicexpansion.modules.projectile.ProjectileConfig(
+                1.0, 0.0, 2, 0.8, 0.9, false, 40, 32.0, 0, false, 0.0, 0.0, false, 0.5,
+                0.0, dev.mythicexpansion.modules.damage.DamageElement.PHYSICAL, null,
+                dev.mythicexpansion.modules.targeter.ConditionExpressionParser.parse("true"),
+                "", "", "", "", "", true
+        );
+        int launched = 0;
+        for (int i = 0; i < cfg.getMaxActiveProjectiles() + 50; i++) {
+            if (projEngine.launch(meta, new Location(world, 0, 64, 0), new Vector(1, 0, 0), null, pCfg)) {
+                launched++;
+            }
+        }
+        assertEquals(cfg.getMaxActiveProjectiles(), launched);
+        assertEquals(cfg.getMaxActiveProjectiles(), projEngine.activeCount());
+        projEngine.shutdown();
+        assertEquals(0, projEngine.activeCount());
+    }
+
     private static Entity fakeEntity(UUID id, Location loc) {
         return (Entity) Proxy.newProxyInstance(
                 Entity.class.getClassLoader(),

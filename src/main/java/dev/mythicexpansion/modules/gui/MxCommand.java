@@ -46,8 +46,9 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
         switch (sub) {
             case "mobs" -> handleMobs(sender, args);
             case "items" -> handleItems(sender, args);
+            case "spawners" -> handleSpawners(sender, args);
             case "reload" -> handleReload(sender);
-            case "debug" -> handleDebug(sender);
+            case "debug" -> handleDebug(sender, args);
             case "version" -> handleVersion(sender);
             default -> sendUsage(sender);
         }
@@ -88,6 +89,23 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(Component.text("Usage: /mx items <browse [query] | edit <item>>", NamedTextColor.YELLOW));
     }
 
+    private void handleSpawners(CommandSender sender, String[] args) {
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(Component.text("Spawner browser/editor requires an in-game player.", NamedTextColor.RED));
+            return;
+        }
+        if (args.length < 2 || args[1].equalsIgnoreCase("browse")) {
+            String query = args.length >= 3 ? args[2] : "";
+            guiManager.openSpawnerBrowser(player, query, 0);
+            return;
+        }
+        if (args[1].equalsIgnoreCase("edit") && args.length >= 3) {
+            guiManager.openSpawnerEditor(player, args[2]);
+            return;
+        }
+        sender.sendMessage(Component.text("Usage: /mx spawners <browse [query] | edit <spawner>>", NamedTextColor.YELLOW));
+    }
+
     private void handleReload(CommandSender sender) {
         if (!sender.hasPermission("mythicexpansion.reload")) {
             sender.sendMessage(Component.text("You lack permission: mythicexpansion.reload", NamedTextColor.RED));
@@ -97,9 +115,20 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(Component.text("[MythicExpansion] Configuration reloaded and validated.", NamedTextColor.GREEN));
     }
 
-    private void handleDebug(CommandSender sender) {
+    private void handleDebug(CommandSender sender, String[] args) {
         if (!sender.hasPermission("mythicexpansion.debug")) {
             sender.sendMessage(Component.text("You lack permission: mythicexpansion.debug", NamedTextColor.RED));
+            return;
+        }
+        if (args.length >= 2 && args[1].equalsIgnoreCase("registry")) {
+            sender.sendMessage(Component.text("=== Compatibility Registry (Baseline: MythicMobs 5.14.0) ===", NamedTextColor.AQUA));
+            for (ComponentDescriptor d : plugin.getComponentRegistry().listAll()) {
+                sender.sendMessage(Component.text(
+                        "- " + d.canonicalName() + " [" + d.type() + "] status=" + d.status()
+                                + " compat=" + d.compatibilityLevel() + " premium=" + d.requiresPremium(),
+                        NamedTextColor.GRAY
+                ));
+            }
             return;
         }
         sender.sendMessage(Component.text("=== MythicExpansion Diagnostics ===", NamedTextColor.AQUA));
@@ -110,7 +139,7 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(Component.text("Active Projectiles: " + plugin.getProjectileEngine().activeCount(), NamedTextColor.GRAY));
         sender.sendMessage(Component.text("Active Damage Auras: " + plugin.getDamageEngine().totalActiveAuraCount(), NamedTextColor.GRAY));
         Map<ComponentDescriptor.ComponentType, Integer> counts = plugin.getComponentRegistry().countsByType();
-        sender.sendMessage(Component.text("Registered Components: " + counts, NamedTextColor.GRAY));
+        sender.sendMessage(Component.text("Registered Components: " + counts + " (use '/mx debug registry' for details)", NamedTextColor.GRAY));
     }
 
     private void handleVersion(CommandSender sender) {
@@ -120,7 +149,7 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
 
     private void sendUsage(CommandSender sender) {
         sender.sendMessage(Component.text(
-                "Usage: /mx <menu | mobs browse|edit | items browse|edit | reload | debug | version>",
+                "Usage: /mx <menu | mobs browse|edit | items browse|edit | spawners browse|edit | reload | debug [registry] | version>",
                 NamedTextColor.YELLOW
         ));
     }
@@ -128,10 +157,13 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
-            return filterPrefix(List.of("menu", "mobs", "items", "reload", "debug", "version"), args[0]);
+            return filterPrefix(List.of("menu", "mobs", "items", "spawners", "reload", "debug", "version"), args[0]);
         }
-        if (args.length == 2 && (args[0].equalsIgnoreCase("mobs") || args[0].equalsIgnoreCase("items"))) {
+        if (args.length == 2 && (args[0].equalsIgnoreCase("mobs") || args[0].equalsIgnoreCase("items") || args[0].equalsIgnoreCase("spawners"))) {
             return filterPrefix(List.of("browse", "edit"), args[1]);
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("debug")) {
+            return filterPrefix(List.of("registry"), args[1]);
         }
         if (args.length == 3 && args[1].equalsIgnoreCase("edit")) {
             if (args[0].equalsIgnoreCase("mobs")) {
@@ -139,6 +171,12 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
             }
             if (args[0].equalsIgnoreCase("items")) {
                 return filterPrefix(new ArrayList<>(MythicBukkit.inst().getItemManager().getItemNames()), args[2]);
+            }
+            if (args[0].equalsIgnoreCase("spawners")) {
+                List<String> names = MythicBukkit.inst().getSpawnerManager().getSpawners().stream()
+                        .map(s -> s.getName())
+                        .toList();
+                return filterPrefix(names, args[2]);
             }
         }
         return List.of();

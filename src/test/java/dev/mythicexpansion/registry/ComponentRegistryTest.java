@@ -44,5 +44,13 @@ class ComponentRegistryTest {
 
         // Duplicate canonical registration rejected
         assertThrows(IllegalStateException.class, () -> registry.register(ok));
+
+        String yaml = registry.toYamlString();
+        assertTrue(yaml.contains("baseline: \"5.14.0\""));
+        assertTrue(yaml.contains("id: \"mxDamage\""));
+        assertTrue(yaml.contains("introducedIn: \"5.14.0\""));
+        assertTrue(yaml.contains("requiresPremium: true"));
+        assertTrue(yaml.contains("status: implemented"));
+        assertEquals(1, registry.findByModule("damage-engine").size());
     }
 }

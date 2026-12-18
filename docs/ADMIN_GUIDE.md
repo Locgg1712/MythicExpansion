@@ -24,8 +24,10 @@
 | `/mx mobs edit <mob>` | `mythicexpansion.gui.mobs.edit` | Opens the safe YAML editor GUI for a MythicMob |
 | `/mx items browse [query]` | `mythicexpansion.gui.items.browse` | Opens the searchable, paginated MythicItems browser |
 | `/mx items edit <item>` | `mythicexpansion.gui.items.edit` | Opens the safe YAML editor GUI for a MythicItem |
+| `/mx spawners browse [query]` | `mythicexpansion.gui.spawners.browse` | Opens the searchable, paginated MythicSpawners browser |
+| `/mx spawners edit <spawner>` | `mythicexpansion.gui.spawners.edit` | Opens the validated MythicSpawner editor GUI |
 | `/mx reload` | `mythicexpansion.reload` | Reloads and validates `config.yml` |
-| `/mx debug` | `mythicexpansion.debug` | Displays active modules, integrations, cache stats, and active tasks |
+| `/mx debug [registry]` | `mythicexpansion.debug` | Displays active modules, integrations, cache stats, or Compatibility Registry entries |
 | `/mx version` | `mythicexpansion.use` | Displays plugin version, server target, and compatibility info |
 
 ## Performance & Security Limits (`config.yml`)

@@ -4,6 +4,7 @@ import dev.mythicexpansion.core.context.OriginResolver;
 import dev.mythicexpansion.core.context.OriginSpec;
 import dev.mythicexpansion.core.context.ParameterScope;
 import dev.mythicexpansion.core.integration.MythicMobsContextBuilder;
+import dev.mythicexpansion.core.integration.MythicTargeterOriginProvider;
 import dev.mythicexpansion.modules.variable.VariableContext;
 import dev.mythicexpansion.modules.variable.VariableResolver;
 import io.lumine.mythic.api.adapters.AbstractEntity;
@@ -15,13 +16,16 @@ import io.lumine.mythic.bukkit.MythicBukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Entity;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 /**
  * Executes nested MythicMobs MetaSkills with isolated {@link ParameterScope} inheritance,
- * dynamic expression-evaluated parameters, and optional custom origin overrides.
+ * default parameter declarations, dynamic expression-evaluated parameters, and custom
+ * single- or multi-location origin resolution (including {@code origin=@targeter}).
  */
 public final class MetaSkillParameterService {
 
@@ -51,22 +55,96 @@ public final class MetaSkillParameterService {
             boolean inheritParentParams,
             OriginSpec originSpec
     ) {
+        return prepareChildMetadata(
+                parentData, targetEntity, targetLocation, rawChildParams, Map.of(), inheritParentParams, originSpec, null
+        );
+    }
+
+    public SkillMetadata prepareChildMetadata(
+            SkillMetadata parentData,
+            AbstractEntity targetEntity,
+            AbstractLocation targetLocation,
+            Map<String, String> rawChildParams,
+            Map<String, String> rawDefaults,
+            boolean inheritParentParams,
+            OriginSpec originSpec,
+            OriginResolver.TargeterOriginProvider targeterProvider
+    ) {
+        List<SkillMetadata> list = prepareChildMetadataList(
+                parentData, targetEntity, targetLocation, rawChildParams, rawDefaults,
+                inheritParentParams, originSpec, targeterProvider
+        );
+        return list.isEmpty() ? null : list.get(0);
+    }
+
+    /**
+     * Prepares one or more child {@link SkillMetadata} instances (supporting multi-origin fan-out when
+     * {@code origin=@targeter} resolves multiple locations with {@link OriginSpec.SelectionMode#ALL}).
+     */
+    public List<SkillMetadata> prepareChildMetadataList(
+            SkillMetadata parentData,
+            AbstractEntity targetEntity,
+            AbstractLocation targetLocation,
+            Map<String, String> rawChildParams,
+            Map<String, String> rawDefaults,
+            boolean inheritParentParams,
+            OriginSpec originSpec,
+            OriginResolver.TargeterOriginProvider targeterProvider
+    ) {
         VariableContext parentCtx = MythicMobsContextBuilder.fromSkillMetadata(parentData, targetEntity);
-        Map<String, String> evaluatedParams = new LinkedHashMap<>();
-        if (rawChildParams != null) {
-            for (Map.Entry<String, String> entry : rawChildParams.entrySet()) {
-                String evaluated = variableResolver.resolveString(entry.getValue(), parentCtx);
-                evaluatedParams.put(entry.getKey(), evaluated);
-            }
-        }
+        Map<String, String> evaluatedParams = evaluateParamMap(rawChildParams, parentCtx);
+        Map<String, String> evaluatedDefaults = evaluateParamMap(rawDefaults, parentCtx);
 
         ParameterScope parentScope = getScope(parentData);
-        ParameterScope childScope = parentScope.createChild(evaluatedParams, inheritParentParams);
+        ParameterScope childScope = parentScope.createChild(evaluatedParams, evaluatedDefaults, inheritParentParams);
 
+        if (originSpec == null) {
+            return List.of(buildChildClone(parentData, targetEntity, targetLocation, childScope, inheritParentParams, null));
+        }
+
+        Location currentOrigin = parentData.getOrigin() != null ? MythicMobsContextBuilder.adaptLocation(parentData.getOrigin()) : null;
+        Entity casterBukkit = parentData.getCaster() != null && parentData.getCaster().getEntity() != null
+                ? parentData.getCaster().getEntity().getBukkitEntity()
+                : null;
+        Entity targetBukkit = targetEntity != null ? targetEntity.getBukkitEntity() : null;
+        OriginResolver.TargeterOriginProvider provider = targeterProvider != null
+                ? targeterProvider
+                : new MythicTargeterOriginProvider(parentData);
+
+        List<Location> origins = OriginResolver.resolveAll(originSpec, currentOrigin, casterBukkit, targetBukkit, provider);
+        if (origins.isEmpty()) {
+            return List.of();
+        }
+        List<SkillMetadata> clones = new ArrayList<>(origins.size());
+        for (Location loc : origins) {
+            clones.add(buildChildClone(parentData, targetEntity, targetLocation, childScope, inheritParentParams, loc));
+        }
+        return List.copyOf(clones);
+    }
+
+    private Map<String, String> evaluateParamMap(Map<String, String> raw, VariableContext ctx) {
+        Map<String, String> evaluated = new LinkedHashMap<>();
+        if (raw != null) {
+            for (Map.Entry<String, String> entry : raw.entrySet()) {
+                if (entry.getKey() == null || entry.getKey().isBlank()) continue;
+                String val = entry.getValue() == null ? "" : variableResolver.resolveString(entry.getValue(), ctx);
+                evaluated.put(entry.getKey(), val);
+            }
+        }
+        return evaluated;
+    }
+
+    private SkillMetadata buildChildClone(
+            SkillMetadata parentData,
+            AbstractEntity targetEntity,
+            AbstractLocation targetLocation,
+            ParameterScope childScope,
+            boolean inheritParentParams,
+            Location resolvedOrigin
+    ) {
         SkillMetadata childMeta = parentData.deepClone();
         childMeta.setMetadata(MythicMobsContextBuilder.PARAMETER_SCOPE_METADATA_KEY, childScope);
 
-        // Also mirror flattened parameters into MythicMobs' native parameter map on the cloned metadata
         Map<String, String> nativeParams = childMeta.getParameters();
         if (nativeParams != null) {
             try {
@@ -75,8 +153,7 @@ public final class MetaSkillParameterService {
                 }
                 nativeParams.putAll(childScope.flatten());
             } catch (UnsupportedOperationException ignored) {
-                // Some SkillMetadata implementations expose an unmodifiable parameter map;
-                // MythicExpansion's ParameterScope metadata remains authoritative.
+                // ParameterScope metadata remains authoritative
             }
         }
 
@@ -86,20 +163,18 @@ public final class MetaSkillParameterService {
         if (targetLocation != null) {
             childMeta.setLocationTarget(targetLocation);
         }
-
-        if (originSpec != null) {
-            Location currentOrigin = childMeta.getOrigin() != null ? BukkitAdapter.adapt(childMeta.getOrigin()) : null;
-            Entity casterBukkit = childMeta.getCaster() != null && childMeta.getCaster().getEntity() != null
-                    ? childMeta.getCaster().getEntity().getBukkitEntity()
-                    : null;
-            Entity targetBukkit = targetEntity != null ? targetEntity.getBukkitEntity() : null;
-            Location resolvedOrigin = OriginResolver.resolve(originSpec, currentOrigin, casterBukkit, targetBukkit);
-            if (resolvedOrigin != null) {
+        if (resolvedOrigin != null) {
+            if (org.bukkit.Bukkit.getServer() != null) {
                 childMeta.setOrigin(BukkitAdapter.adapt(resolvedOrigin));
-                childMeta.setMetadata(MythicMobsContextBuilder.CUSTOM_ORIGIN_SET_KEY, Boolean.TRUE);
+            } else {
+                childMeta.setOrigin(new AbstractLocation(
+                        childMeta.getOrigin() != null ? childMeta.getOrigin().getWorld() : null,
+                        resolvedOrigin.getX(), resolvedOrigin.getY(), resolvedOrigin.getZ(),
+                        resolvedOrigin.getYaw(), resolvedOrigin.getPitch()
+                ));
             }
+            childMeta.setMetadata(MythicMobsContextBuilder.CUSTOM_ORIGIN_SET_KEY, Boolean.TRUE);
         }
-
         return childMeta;
     }
 
@@ -112,6 +187,19 @@ public final class MetaSkillParameterService {
             boolean inheritParentParams,
             OriginSpec originSpec
     ) {
+        return invokeSkill(skillName, parentData, targetEntity, targetLocation, rawChildParams, Map.of(), inheritParentParams, originSpec);
+    }
+
+    public boolean invokeSkill(
+            String skillName,
+            SkillMetadata parentData,
+            AbstractEntity targetEntity,
+            AbstractLocation targetLocation,
+            Map<String, String> rawChildParams,
+            Map<String, String> rawDefaults,
+            boolean inheritParentParams,
+            OriginSpec originSpec
+    ) {
         if (skillName == null || skillName.isBlank()) {
             return false;
         }
@@ -119,14 +207,21 @@ public final class MetaSkillParameterService {
         if (optSkill.isEmpty()) {
             return false;
         }
-        SkillMetadata childMeta = prepareChildMetadata(
-                parentData, targetEntity, targetLocation, rawChildParams, inheritParentParams, originSpec
+        List<SkillMetadata> children = prepareChildMetadataList(
+                parentData, targetEntity, targetLocation, rawChildParams, rawDefaults,
+                inheritParentParams, originSpec, null
         );
-        Skill skill = optSkill.get();
-        if (skill.isUsable(childMeta)) {
-            skill.execute(childMeta);
-            return true;
+        if (children.isEmpty()) {
+            return false;
         }
-        return false;
+        Skill skill = optSkill.get();
+        boolean anyExecuted = false;
+        for (SkillMetadata childMeta : children) {
+            if (skill.isUsable(childMeta)) {
+                skill.execute(childMeta);
+                anyExecuted = true;
+            }
+        }
+        return anyExecuted;
     }
 }

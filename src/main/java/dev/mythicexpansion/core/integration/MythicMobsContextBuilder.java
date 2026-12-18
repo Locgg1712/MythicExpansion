@@ -219,6 +219,14 @@ public final class MythicMobsContextBuilder {
                     }
                 }
             }
+            if (data.getTrigger() != null) {
+                AbstractEntity trig = data.getTrigger();
+                builder.triggerId(trig.getUniqueId());
+                populateTriggerEntityVars(builder, trig);
+                if (trig.getBukkitEntity() instanceof OfflinePlayer op && builder.build().getPlaceholderPlayer() == null) {
+                    builder.placeholderPlayer(op);
+                }
+            }
         }
 
         if (target != null) {
@@ -240,6 +248,95 @@ public final class MythicMobsContextBuilder {
         }
 
         return builder.build();
+    }
+
+    /**
+     * Builds a populated {@link VariableContext} from a MythicMobs {@link io.lumine.mythic.api.drops.DropMetadata}
+     * and optional {@link io.lumine.mythic.core.items.MythicItem} for item attribute and drop table expressions.
+     */
+    public static VariableContext fromDropMetadata(
+            io.lumine.mythic.api.drops.DropMetadata dropMeta,
+            io.lumine.mythic.core.items.MythicItem item
+    ) {
+        VariableContext.Builder builder = VariableContext.builder();
+        if (item != null) {
+            builder.itemVar("name", item.getInternalName())
+                    .itemVar("display", item.getDisplayName() != null ? item.getDisplayName() : item.getInternalName())
+                    .itemVar("amount", item.getAmount());
+        }
+        if (dropMeta != null) {
+            double level = dropMeta.getLevel();
+            builder.dropVar("level", level)
+                    .dropVar("amount", dropMeta.getAmount())
+                    .dropVar("bias", dropMeta.getBias())
+                    .dropVar("generations", dropMeta.getGenerations())
+                    .itemVar("droplevel", level);
+
+            SkillCaster caster = dropMeta.getCaster();
+            if (caster == null && dropMeta.getDropper() != null) {
+                caster = dropMeta.getDropper().orElse(null);
+            }
+            if (caster != null) {
+                builder.casterVar("level", caster.getLevel())
+                        .casterVar("power", caster.getPower())
+                        .casterVar("name", caster.getName());
+                if (caster instanceof ActiveMob activeMob) {
+                    builder.casterVar("damage", activeMob.getDamage())
+                            .casterVar("armor", activeMob.getArmor())
+                            .casterVar("mobtype", activeMob.getMobType());
+                }
+                AbstractEntity casterEntity = caster.getEntity();
+                if (casterEntity != null) {
+                    builder.casterId(casterEntity.getUniqueId());
+                    populateEntityVars(builder, casterEntity, true);
+                    if (casterEntity.getBukkitEntity() instanceof OfflinePlayer op) {
+                        builder.placeholderPlayer(op);
+                    }
+                }
+            }
+
+            AbstractEntity trigger = dropMeta.getTrigger();
+            if (trigger == null && dropMeta.getCause() != null) {
+                trigger = dropMeta.getCause().orElse(null);
+            }
+            if (trigger != null) {
+                builder.triggerId(trigger.getUniqueId());
+                builder.targetId(trigger.getUniqueId());
+                populateTriggerEntityVars(builder, trigger);
+                populateEntityVars(builder, trigger, false);
+                if (trigger.getBukkitEntity() instanceof Player p) {
+                    builder.placeholderPlayer(p);
+                }
+            }
+        }
+        return builder.build();
+    }
+
+    private static void populateTriggerEntityVars(VariableContext.Builder builder, AbstractEntity entity) {
+        if (entity == null) return;
+        if (entity.getName() != null) {
+            builder.triggerVar("name", entity.getName());
+        }
+        if (entity.isLiving()) {
+            double hp = entity.getHealth();
+            double maxHp = entity.getMaxHealth();
+            double pct = maxHp > 0 ? (hp / maxHp) * 100.0 : 0.0;
+            builder.triggerVar("hp", hp)
+                    .triggerVar("health", hp)
+                    .triggerVar("mhp", maxHp)
+                    .triggerVar("maxhealth", maxHp)
+                    .triggerVar("hppct", pct);
+        }
+        AbstractLocation loc = entity.getLocation();
+        if (loc != null) {
+            builder.triggerVar("x", loc.getX())
+                    .triggerVar("y", loc.getY())
+                    .triggerVar("z", loc.getZ());
+        }
+        Entity bukkit = entity.getBukkitEntity();
+        if (bukkit instanceof LivingEntity living) {
+            builder.triggerVar("absorption", living.getAbsorptionAmount());
+        }
     }
 
     private static void populateEntityVars(VariableContext.Builder builder, AbstractEntity entity, boolean isCaster) {

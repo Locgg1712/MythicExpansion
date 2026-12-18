@@ -57,6 +57,8 @@ public final class GuiManager implements Listener {
         LORE_EDITOR,
         ENCHANT_EDITOR,
         ATTRIBUTE_EDITOR,
+        SPAWNER_BROWSER,
+        SPAWNER_EDITOR,
         CONFIRM
     }
 
@@ -121,15 +123,19 @@ public final class GuiManager implements Listener {
         Inventory inv = Bukkit.createInventory(holder, 27, Component.text("MythicExpansion Editor", NamedTextColor.AQUA));
         holder.inventory = inv;
 
-        inv.setItem(11, icon(Material.ZOMBIE_HEAD, "Browse MythicMobs", NamedTextColor.GREEN,
+        inv.setItem(10, icon(Material.ZOMBIE_HEAD, "Browse MythicMobs", NamedTextColor.GREEN,
                 List.of("Search, paginate, edit mob YAML, and test-spawn.", "Permission: mythicexpansion.gui.mobs.browse")));
-        holder.onClick(11, () -> openMobBrowser(player, "", 0));
+        holder.onClick(10, () -> openMobBrowser(player, "", 0));
 
-        inv.setItem(13, icon(Material.DIAMOND_SWORD, "Browse MythicItems", NamedTextColor.GOLD,
+        inv.setItem(12, icon(Material.DIAMOND_SWORD, "Browse MythicItems", NamedTextColor.GOLD,
                 List.of("Inspect & edit lore lines, enchantments, and attributes.", "Permission: mythicexpansion.gui.items.browse")));
-        holder.onClick(13, () -> openItemBrowser(player, "", 0));
+        holder.onClick(12, () -> openItemBrowser(player, "", 0));
 
-        inv.setItem(15, icon(Material.BOOK, "Safe YAML Guarantee", NamedTextColor.YELLOW,
+        inv.setItem(14, icon(Material.SPAWNER, "Browse MythicSpawners", NamedTextColor.LIGHT_PURPLE,
+                List.of("Search, inspect, teleport, and edit spawner settings.", "Permission: mythicexpansion.gui.spawners.browse")));
+        holder.onClick(14, () -> openSpawnerBrowser(player, "", 0));
+
+        inv.setItem(16, icon(Material.BOOK, "Safe YAML Guarantee", NamedTextColor.YELLOW,
                 List.of("Async writes with automatic backups before every save.", "Unknown YAML fields are preserved.", "Unsupported properties are clearly marked.")));
 
         player.openInventory(inv);
@@ -493,6 +499,257 @@ public final class GuiManager implements Listener {
         holder.onClick(31, () -> openItemEditor(player, itemName));
 
         player.openInventory(inv);
+    }
+
+    public void openSpawnerBrowser(Player player, String query, int page) {
+        if (!player.hasPermission("mythicexpansion.gui.spawners.browse")) {
+            player.sendMessage(Component.text("You lack permission: mythicexpansion.gui.spawners.browse", NamedTextColor.RED));
+            return;
+        }
+        String normQuery = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+        List<io.lumine.mythic.core.spawning.spawners.MythicSpawner> spawners = MythicBukkit.inst().getSpawnerManager().getSpawners().stream()
+                .filter(s -> normQuery.isEmpty()
+                        || s.getName().toLowerCase(Locale.ROOT).contains(normQuery)
+                        || (s.getTypeName() != null && s.getTypeName().toLowerCase(Locale.ROOT).contains(normQuery))
+                        || (s.getGroup() != null && s.getGroup().toLowerCase(Locale.ROOT).contains(normQuery)))
+                .sorted(Comparator.comparing(io.lumine.mythic.core.spawning.spawners.MythicSpawner::getName, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+
+        int perPage = Math.min(45, Math.max(9, config.getGuiItemsPerPage()));
+        int totalPages = Math.max(1, (int) Math.ceil(spawners.size() / (double) perPage));
+        int clampedPage = Math.max(0, Math.min(page, totalPages - 1));
+
+        MxInventoryHolder holder = new MxInventoryHolder(ViewType.SPAWNER_BROWSER);
+        String title = "Spawners (" + (clampedPage + 1) + "/" + totalPages + ")" + (normQuery.isEmpty() ? "" : " [" + normQuery + "]");
+        Inventory inv = Bukkit.createInventory(holder, 54, Component.text(title, NamedTextColor.LIGHT_PURPLE));
+        holder.inventory = inv;
+
+        int start = clampedPage * perPage;
+        for (int i = 0; i < perPage && (start + i) < spawners.size(); i++) {
+            var spawner = spawners.get(start + i);
+            inv.setItem(i, icon(Material.SPAWNER, spawner.getName(), NamedTextColor.LIGHT_PURPLE, List.of(
+                    "Mob: " + spawner.getTypeName() + " (Active: " + spawner.getNumberOfMobs() + ")",
+                    "World: " + spawner.getWorldName() + " (" + spawner.getBlockX() + ", " + spawner.getBlockY() + ", " + spawner.getBlockZ() + ")",
+                    "Group: " + (spawner.getGroup() != null ? spawner.getGroup() : "(none)"),
+                    "Left-click: Edit spawner",
+                    "Right-click: Teleport to spawner"
+            )));
+            holder.onClickEvent(i, click -> {
+                if (click.getClick().isRightClick()) {
+                    if (spawner.getLocation() != null) {
+                        player.teleport(BukkitAdapter.adapt(spawner.getLocation()));
+                        player.sendMessage(Component.text("Teleported to spawner '" + spawner.getName() + "'.", NamedTextColor.GREEN));
+                    }
+                } else {
+                    openSpawnerEditor(player, spawner.getName());
+                }
+            });
+        }
+
+        addBrowserFooter(inv, holder, player, clampedPage, totalPages,
+                () -> openSpawnerBrowser(player, normQuery, clampedPage - 1),
+                () -> openSpawnerBrowser(player, normQuery, clampedPage + 1),
+                () -> requestChatInput(player, "Enter spawner search filter (name/mob/group, or 'clear' / 'cancel'):",
+                        input -> openSpawnerBrowser(player, input.equalsIgnoreCase("clear") ? "" : input, 0))
+        );
+        player.openInventory(inv);
+    }
+
+    public void openSpawnerEditor(Player player, String spawnerName) {
+        if (!player.hasPermission("mythicexpansion.gui.spawners.edit")) {
+            player.sendMessage(Component.text("You lack permission: mythicexpansion.gui.spawners.edit", NamedTextColor.RED));
+            return;
+        }
+        var spawner = MythicBukkit.inst().getSpawnerManager().getSpawnerByName(spawnerName);
+        if (spawner == null) {
+            player.sendMessage(Component.text("MythicSpawner not found: " + spawnerName, NamedTextColor.RED));
+            return;
+        }
+
+        MxInventoryHolder holder = new MxInventoryHolder(ViewType.SPAWNER_EDITOR);
+        Inventory inv = Bukkit.createInventory(holder, 54, Component.text("Edit Spawner: " + spawner.getName(), NamedTextColor.LIGHT_PURPLE));
+        holder.inventory = inv;
+
+        inv.setItem(10, icon(Material.ZOMBIE_HEAD, "Mob Type", NamedTextColor.GREEN,
+                List.of("Current: " + spawner.getTypeName(), "Click to change MythicMob type")));
+        holder.onClick(10, () -> requestChatInput(player, "Enter MythicMob type name (or 'cancel'):",
+                val -> applySpawnerEdit(player, spawner, "MobType", val, () -> spawner.setType(val.trim()))));
+
+        inv.setItem(11, icon(Material.EXPERIENCE_BOTTLE, "Mob Level", NamedTextColor.AQUA,
+                List.of("Current: " + spawner.getMobLevel(), "Click to set integer level (>= 1)")));
+        holder.onClick(11, () -> requestChatInput(player, "Enter MobLevel integer (or 'cancel'):",
+                val -> parseIntAndRun(player, val, lvl -> applySpawnerEdit(
+                        player, spawner, "MobLevel", lvl,
+                        () -> spawner.setMobLevel(io.lumine.mythic.api.skills.placeholders.PlaceholderInt.of(String.valueOf(lvl)))
+                ))));
+
+        inv.setItem(12, icon(Material.WHITE_BANNER, "Group", NamedTextColor.LIGHT_PURPLE,
+                List.of("Current: " + (spawner.getGroup() != null ? spawner.getGroup() : "(none)"), "Click to edit (or 'clear')")));
+        holder.onClick(12, () -> requestChatInput(player, "Enter Group name (or 'clear' / 'cancel'):",
+                val -> {
+                    String next = val.equalsIgnoreCase("clear") ? null : val.trim();
+                    applySpawnerEdit(player, spawner, "Group", next, () -> spawner.setGroup(next));
+                }));
+
+        inv.setItem(13, icon(Material.CLOCK, "Cooldown (seconds)", NamedTextColor.YELLOW,
+                List.of("Current: " + spawner.getCooldownSeconds() + "s", "Click to edit (>= 0)")));
+        holder.onClick(13, () -> requestChatInput(player, "Enter Cooldown in seconds (or 'cancel'):",
+                val -> parseIntAndRun(player, val, sec -> applySpawnerEdit(
+                        player, spawner, "Cooldown", sec, () -> spawner.setCooldownSeconds(sec)
+                ))));
+
+        inv.setItem(14, icon(Material.BLAZE_POWDER, "Warmup (seconds)", NamedTextColor.GOLD,
+                List.of("Current: " + spawner.getWarmupSeconds() + "s", "Click to edit (>= 0)")));
+        holder.onClick(14, () -> requestChatInput(player, "Enter Warmup in seconds (or 'cancel'):",
+                val -> parseIntAndRun(player, val, sec -> applySpawnerEdit(
+                        player, spawner, "Warmup", sec, () -> spawner.setWarmupSeconds(sec)
+                ))));
+
+        inv.setItem(15, icon(Material.RABBIT_FOOT, "Spawn Chance (0..1)", NamedTextColor.GREEN,
+                List.of("Current: " + spawner.getChance(), "Click to edit (0.0 to 1.0)")));
+        holder.onClick(15, () -> requestChatInput(player, "Enter Spawn Chance between 0.0 and 1.0 (or 'cancel'):",
+                val -> parseDoubleAndRun(player, val, ch -> applySpawnerEdit(
+                        player, spawner, "Chance", ch, () -> spawner.setChance(ch)
+                ))));
+
+        inv.setItem(16, icon(Material.SPAWNER, "Max Mobs / Per Spawn", NamedTextColor.AQUA,
+                List.of("MaxMobs: " + spawner.getMaxMobs(), "MobsPerSpawn: " + spawner.getMobsPerSpawn(),
+                        "Left-click: Edit MaxMobs", "Right-click: Edit MobsPerSpawn")));
+        holder.onClickEvent(16, click -> {
+            if (click.getClick().isRightClick()) {
+                requestChatInput(player, "Enter MobsPerSpawn integer (1..100):",
+                        val -> parseIntAndRun(player, val, mps -> applySpawnerEdit(
+                                player, spawner, "MobsPerSpawn", mps, () -> spawner.setMobsPerSpawn(mps)
+                        )));
+            } else {
+                requestChatInput(player, "Enter MaxMobs integer (1..1000):",
+                        val -> parseIntAndRun(player, val, max -> applySpawnerEdit(
+                                player, spawner, "MaxMobs", max,
+                                () -> spawner.setMaxMobs(io.lumine.mythic.api.skills.placeholders.PlaceholderInt.of(String.valueOf(max)))
+                        )));
+            }
+        });
+
+        inv.setItem(19, icon(Material.COMPASS, "Spawn Radius", NamedTextColor.YELLOW,
+                List.of("Current: " + spawner.getSpawnRadius(), "Click to edit (0..256)")));
+        holder.onClick(19, () -> requestChatInput(player, "Enter SpawnRadius (0..256):",
+                val -> parseDoubleAndRun(player, val, r -> applySpawnerEdit(
+                        player, spawner, "SpawnRadius", r, () -> spawner.setSpawnRadius(r)
+                ))));
+
+        inv.setItem(20, icon(Material.SPYGLASS, "Activation Range", NamedTextColor.YELLOW,
+                List.of("Current: " + spawner.getActivationRange(), "Click to edit (0..512)")));
+        holder.onClick(20, () -> requestChatInput(player, "Enter ActivationRange (0..512):",
+                val -> parseDoubleAndRun(player, val, r -> applySpawnerEdit(
+                        player, spawner, "ActivationRange", r, () -> spawner.setActivationRange(r)
+                ))));
+
+        inv.setItem(21, icon(Material.LEAD, "Leash Range", NamedTextColor.YELLOW,
+                List.of("Current: " + spawner.getLeashRange(), "Click to edit (-1 to disable, or 0..512)")));
+        holder.onClick(21, () -> requestChatInput(player, "Enter LeashRange (-1..512):",
+                val -> parseDoubleAndRun(player, val, r -> applySpawnerEdit(
+                        player, spawner, "LeashRange", r, () -> spawner.setLeashRange(r)
+                ))));
+
+        inv.setItem(22, icon(spawner.getUseTimer() ? Material.LIME_DYE : Material.GRAY_DYE, "Use Timer", NamedTextColor.GREEN,
+                List.of("Current: " + spawner.getUseTimer(), "Click to toggle")));
+        holder.onClick(22, () -> {
+            boolean next = !spawner.getUseTimer();
+            applySpawnerEdit(player, spawner, "UseTimer", next, () -> spawner.setUseTimer(next));
+        });
+
+        inv.setItem(23, icon(spawner.isCheckForPlayers() ? Material.LIME_DYE : Material.GRAY_DYE, "Check For Players", NamedTextColor.GREEN,
+                List.of("Current: " + spawner.isCheckForPlayers(), "Click to toggle")));
+        holder.onClick(23, () -> {
+            boolean next = !spawner.isCheckForPlayers();
+            applySpawnerEdit(player, spawner, "CheckForPlayers", next, () -> spawner.setCheckForPlayers(next));
+        });
+
+        inv.setItem(24, icon(spawner.isBreakable() ? Material.LIME_DYE : Material.GRAY_DYE, "Breakable", NamedTextColor.GOLD,
+                List.of("Current: " + spawner.isBreakable(), "Click to toggle")));
+        holder.onClick(24, () -> {
+            boolean next = !spawner.isBreakable();
+            applySpawnerEdit(player, spawner, "Breakable", next, () -> spawner.setBreakable(next));
+        });
+
+        inv.setItem(25, icon(spawner.isHealOnLeash() ? Material.LIME_DYE : Material.GRAY_DYE, "Heal On Leash", NamedTextColor.GOLD,
+                List.of("Current: " + spawner.isHealOnLeash(), "Click to toggle")));
+        holder.onClick(25, () -> {
+            boolean next = !spawner.isHealOnLeash();
+            applySpawnerEdit(player, spawner, "HealOnLeash", next, () -> spawner.setHealOnLeash(next));
+        });
+
+        inv.setItem(28, icon(spawner.isRandomRotation() ? Material.LIME_DYE : Material.GRAY_DYE, "Random Rotation", NamedTextColor.AQUA,
+                List.of("Current: " + spawner.isRandomRotation(), "Click to toggle")));
+        holder.onClick(28, () -> {
+            boolean next = !spawner.isRandomRotation();
+            applySpawnerEdit(player, spawner, "RandomRotation", next, () -> spawner.setRandomRotation(next));
+        });
+
+        inv.setItem(29, icon(spawner.isUseWorldScaling() ? Material.LIME_DYE : Material.GRAY_DYE, "Use World Scaling", NamedTextColor.AQUA,
+                List.of("Current: " + spawner.isUseWorldScaling(), "Click to toggle")));
+        holder.onClick(29, () -> {
+            boolean next = !spawner.isUseWorldScaling();
+            applySpawnerEdit(player, spawner, "UseWorldScaling", next, () -> spawner.setUseWorldScaling(next));
+        });
+
+        inv.setItem(31, icon(Material.ENDER_PEARL, "Move Spawner Here (Confirm)", NamedTextColor.LIGHT_PURPLE,
+                List.of("Current: " + spawner.getWorldName() + " (" + spawner.getBlockX() + "," + spawner.getBlockY() + "," + spawner.getBlockZ() + ")",
+                        "Relocates spawner to your current coordinates.")));
+        holder.onClick(31, () -> openConfirm(player, "Move spawner '" + spawner.getName() + "' to your location?",
+                () -> {
+                    MythicBukkit.inst().getSpawnerManager().moveSpawner(spawner, BukkitAdapter.adapt(player.getLocation()));
+                    spawner.save();
+                    player.sendMessage(Component.text("Moved spawner '" + spawner.getName() + "' to your location.", NamedTextColor.GREEN));
+                    openSpawnerEditor(player, spawner.getName());
+                },
+                () -> openSpawnerEditor(player, spawner.getName())));
+
+        inv.setItem(33, icon(Material.EMERALD, "Activate / Reset Timers", NamedTextColor.GREEN,
+                List.of("Left-click: Activate spawner now", "Right-click: Reset cooldown/warmup timers")));
+        holder.onClickEvent(33, click -> {
+            if (click.getClick().isRightClick()) {
+                spawner.resetTimers();
+                player.sendMessage(Component.text("Reset timers on spawner '" + spawner.getName() + "'.", NamedTextColor.GREEN));
+            } else {
+                spawner.ActivateSpawner();
+                player.sendMessage(Component.text("Activated spawner '" + spawner.getName() + "'.", NamedTextColor.GREEN));
+            }
+            openSpawnerEditor(player, spawner.getName());
+        });
+
+        inv.setItem(49, icon(Material.ARROW, "Back to Spawner Browser", NamedTextColor.WHITE, List.of()));
+        holder.onClick(49, () -> openSpawnerBrowser(player, "", 0));
+
+        player.openInventory(inv);
+    }
+
+    private void applySpawnerEdit(
+            Player player,
+            io.lumine.mythic.core.spawning.spawners.MythicSpawner spawner,
+            String fieldName,
+            Object value,
+            Runnable mutator
+    ) {
+        String validationErr = SpawnerValidator.validateField(fieldName, value);
+        if (validationErr != null) {
+            player.sendMessage(Component.text("Validation failed: " + validationErr, NamedTextColor.RED));
+            openSpawnerEditor(player, spawner.getName());
+            return;
+        }
+        mutator.run();
+        spawner.save();
+        player.sendMessage(Component.text("Updated spawner '" + spawner.getName() + "' field " + fieldName + " = " + value, NamedTextColor.GREEN));
+        openSpawnerEditor(player, spawner.getName());
+    }
+
+    private void parseIntAndRun(Player player, String raw, Consumer<Integer> onParsed) {
+        try {
+            int val = Integer.parseInt(raw.trim());
+            onParsed.accept(val);
+        } catch (NumberFormatException ex) {
+            player.sendMessage(Component.text("Invalid integer: " + raw, NamedTextColor.RED));
+        }
     }
 
     public void openConfirm(Player player, String title, Runnable onConfirm, Runnable onCancel) {

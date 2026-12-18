@@ -46,7 +46,17 @@ public final class MathFunctions {
             Map.entry("deg", unary(Math::toDegrees)),
             Map.entry("floor", unary(Math::floor)),
             Map.entry("ceil", unary(Math::ceil)),
-            Map.entry("round", unary(v -> (double) Math.round(v))),
+            Map.entry("round", (args, expr) -> {
+                if (args.length == 1) {
+                    return (double) Math.round(args[0]);
+                }
+                if (args.length == 2) {
+                    int decimals = Math.max(0, Math.min(10, (int) Math.round(args[1])));
+                    double scale = Math.pow(10.0, decimals);
+                    return Math.round(args[0] * scale) / scale;
+                }
+                throw new ExpressionException("Function 'round' expects 1 or 2 arguments", expr);
+            }),
             Map.entry("sign", unary(Math::signum)),
             Map.entry("exp", unary(Math::exp)),
             Map.entry("log", (args, expr) -> {

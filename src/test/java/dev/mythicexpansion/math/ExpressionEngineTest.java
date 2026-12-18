@@ -64,10 +64,24 @@ class ExpressionEngineTest {
     void rejectsInvalidExpressionsWithDiagnostics() {
         ExpressionException unclosed = assertThrows(ExpressionException.class, () -> engine.compile("(1 + 2"));
         assertTrue(unclosed.getMessage().contains("Missing closing ')'"));
+        assertTrue(unclosed.isParseError());
 
         ExpressionException unknownFn = assertThrows(ExpressionException.class, () -> engine.compile("nope(5)"));
         assertTrue(unknownFn.getMessage().contains("Unknown function"));
+        assertTrue(unknownFn.isParseError());
 
         assertThrows(ExpressionException.class, () -> engine.compile(""));
+    }
+
+    @Test
+    void supportsTwoArgRoundAndEnforcesOperationBudget() {
+        assertEquals(3.14, engine.evaluateDouble("round(3.14159, 2)", Map.of()), 1e-9);
+        assertEquals(3.142, engine.evaluateDouble("round(3.14159, 3)", Map.of()), 1e-9);
+
+        ExpressionEngine tight = new ExpressionEngine(64, 512, 64, 0.0, 16);
+        String manyOps = "1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1";
+        ExpressionException evalEx = assertThrows(ExpressionException.class, () -> tight.evaluateDouble(manyOps, Map.of()));
+        assertTrue(evalEx.isEvalError());
+        assertTrue(evalEx.getMessage().contains("maximum operation limit"));
     }
 }

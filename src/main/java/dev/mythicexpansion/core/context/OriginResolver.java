@@ -7,11 +7,22 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.util.Vector;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
+
 /**
  * Resolves custom execution origins from caster, target, explicit coordinates,
- * Cartesian offsets, and directional (forward/side/up) offsets.
+ * targeter expressions ({@code origin=@targeter}), Cartesian offsets, and
+ * directional (forward/side/up) offsets.
  */
 public final class OriginResolver {
+
+    @FunctionalInterface
+    public interface TargeterOriginProvider {
+        List<Location> resolveTargeter(String targeterExpression);
+    }
 
     private OriginResolver() {}
 
@@ -21,11 +32,122 @@ public final class OriginResolver {
             Entity casterEntity,
             Entity targetEntity
     ) {
-        Location base = resolveBase(spec, currentOrigin, casterEntity, targetEntity);
-        if (base == null) {
-            return null;
+        return resolve(spec, currentOrigin, casterEntity, targetEntity, null);
+    }
+
+    public static Location resolve(
+            OriginSpec spec,
+            Location currentOrigin,
+            Entity casterEntity,
+            Entity targetEntity,
+            TargeterOriginProvider targeterProvider
+    ) {
+        List<Location> all = resolveAll(spec, currentOrigin, casterEntity, targetEntity, targeterProvider);
+        return all.isEmpty() ? null : all.get(0);
+    }
+
+    /**
+     * Resolves one or multiple execution origins honoring {@code origin=@targeter},
+     * selection modes ({@code FIRST}, {@code NEAREST}, {@code FARTHEST}, {@code RANDOM}, {@code ALL}),
+     * empty-result fallback/cancel policies, world-mismatch checks, and local/world offsets.
+     */
+    public static List<Location> resolveAll(
+            OriginSpec spec,
+            Location currentOrigin,
+            Entity casterEntity,
+            Entity targetEntity,
+            TargeterOriginProvider targeterProvider
+    ) {
+        if (spec == null) {
+            return currentOrigin != null ? List.of(currentOrigin.clone()) : List.of();
         }
-        return applyOffsets(base.clone(), spec);
+        Location reference = casterEntity != null ? casterEntity.getLocation() : currentOrigin;
+        World refWorld = reference != null ? reference.getWorld() : (currentOrigin != null ? currentOrigin.getWorld() : null);
+
+        if (spec.type() == OriginSpec.OriginType.TARGETER) {
+            List<Location> raw = (targeterProvider != null && spec.targeterExpression() != null && !spec.targeterExpression().isBlank())
+                    ? targeterProvider.resolveTargeter(spec.targeterExpression())
+                    : List.of();
+
+            List<Location> valid = new ArrayList<>();
+            if (raw != null) {
+                for (Location loc : raw) {
+                    if (loc == null || !isFiniteLocation(loc)) continue;
+                    if (spec.requireSameWorld() && refWorld != null && loc.getWorld() != null && !refWorld.equals(loc.getWorld())) {
+                        continue;
+                    }
+                    valid.add(loc.clone());
+                }
+            }
+
+            if (valid.isEmpty()) {
+                return resolveEmptyFallback(spec, currentOrigin, casterEntity);
+            }
+
+            List<Location> selected = selectLocations(valid, spec.selectionMode(), reference);
+            List<Location> transformed = new ArrayList<>(selected.size());
+            for (Location loc : selected) {
+                transformed.add(applyOffsets(loc.clone(), spec));
+            }
+            return List.copyOf(transformed);
+        }
+
+        Location base = resolveBase(spec, currentOrigin, casterEntity, targetEntity);
+        if (base == null || !isFiniteLocation(base)) {
+            return List.of();
+        }
+        if (spec.requireSameWorld() && refWorld != null && base.getWorld() != null && !refWorld.equals(base.getWorld())) {
+            return resolveEmptyFallback(spec, currentOrigin, casterEntity);
+        }
+        return List.of(applyOffsets(base.clone(), spec));
+    }
+
+    private static List<Location> resolveEmptyFallback(OriginSpec spec, Location currentOrigin, Entity casterEntity) {
+        Location fallback = switch (spec.emptyPolicy()) {
+            case CANCEL -> null;
+            case FALLBACK_CASTER -> casterEntity != null ? casterEntity.getLocation() : currentOrigin;
+            case FALLBACK_CURRENT -> currentOrigin != null ? currentOrigin : (casterEntity != null ? casterEntity.getLocation() : null);
+        };
+        if (fallback == null || !isFiniteLocation(fallback)) {
+            return List.of();
+        }
+        return List.of(applyOffsets(fallback.clone(), spec));
+    }
+
+    private static List<Location> selectLocations(List<Location> candidates, OriginSpec.SelectionMode mode, Location reference) {
+        if (candidates.size() <= 1 || mode == OriginSpec.SelectionMode.ALL) {
+            return candidates;
+        }
+        return switch (mode) {
+            case FIRST -> List.of(candidates.get(0));
+            case RANDOM -> List.of(candidates.get(ThreadLocalRandom.current().nextInt(candidates.size())));
+            case NEAREST -> {
+                if (reference == null) yield List.of(candidates.get(0));
+                Location best = candidates.stream()
+                        .min(Comparator.comparingDouble(loc -> safeDistanceSquared(loc, reference)))
+                        .orElse(candidates.get(0));
+                yield List.of(best);
+            }
+            case FARTHEST -> {
+                if (reference == null) yield List.of(candidates.get(candidates.size() - 1));
+                Location best = candidates.stream()
+                        .max(Comparator.comparingDouble(loc -> safeDistanceSquared(loc, reference)))
+                        .orElse(candidates.get(0));
+                yield List.of(best);
+            }
+            case ALL -> candidates;
+        };
+    }
+
+    private static double safeDistanceSquared(Location a, Location b) {
+        if (a.getWorld() != null && b.getWorld() != null && !a.getWorld().equals(b.getWorld())) {
+            return Double.MAX_VALUE;
+        }
+        return a.toVector().distanceSquared(b.toVector());
+    }
+
+    private static boolean isFiniteLocation(Location loc) {
+        return Double.isFinite(loc.getX()) && Double.isFinite(loc.getY()) && Double.isFinite(loc.getZ());
     }
 
     private static Location resolveBase(
@@ -52,7 +174,7 @@ public final class OriginResolver {
             case EXPLICIT -> {
                 World world = null;
                 if (spec.worldName() != null && !spec.worldName().isBlank()) {
-                    world = Bukkit.getWorld(spec.worldName());
+                    world = Bukkit.getServer() != null ? Bukkit.getWorld(spec.worldName()) : null;
                 }
                 if (world == null && currentOrigin != null) {
                     world = currentOrigin.getWorld();
@@ -60,14 +182,14 @@ public final class OriginResolver {
                 if (world == null && casterEntity != null) {
                     world = casterEntity.getWorld();
                 }
-                if (world == null) {
+                if (world == null && Bukkit.getServer() != null) {
                     yield null;
                 }
                 float yaw = spec.yaw() != null ? spec.yaw() : (currentOrigin != null ? currentOrigin.getYaw() : 0f);
                 float pitch = spec.pitch() != null ? spec.pitch() : (currentOrigin != null ? currentOrigin.getPitch() : 0f);
                 yield new Location(world, spec.x(), spec.y(), spec.z(), yaw, pitch);
             }
-            case CURRENT -> currentOrigin != null ? currentOrigin : (casterEntity != null ? casterEntity.getLocation() : null);
+            case CURRENT, TARGETER -> currentOrigin != null ? currentOrigin : (casterEntity != null ? casterEntity.getLocation() : null);
         };
     }
 

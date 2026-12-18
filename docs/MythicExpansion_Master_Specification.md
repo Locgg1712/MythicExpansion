@@ -49,110 +49,65 @@ possible, using independently developed implementations.
 
 # 2. Target Environment and Version Verification
 
-## Initial target
+## Official Stable Baseline
 
--   MythicMobs: latest stable release available when development begins.
--   Initial reference baseline: MythicMobs 5.14.0, subject to
-    verification.
--   Minecraft: 26.3, subject to actual compatibility of the selected
-    MythicMobs release.
--   Server: Paper.
--   Language: Java.
--   Build: Gradle.
--   Java toolchain: determine from the actual Paper and MythicMobs
-    runtime requirements.
+-   **MythicMobs Stable Baseline:** `5.14.0` (`io.lumine:Mythic-Dist:5.14.0`).
+-   **Experimental / Development Reference (non-baseline):** `5.14.1-SNAPSHOT` — tracked for future compatibility testing only; never mixed into stable `5.14.0` commitments.
+-   **Minecraft / Paper Target:** Paper `26.3` (`io.papermc.paper:paper-api:26.3.build.277-stable`).
+-   **Language & Build:** Java `25` (OpenJDK 25) + Gradle `9.2.1` wrapper.
+-   **Optional Integrations:** PlaceholderAPI `2.11.6+`, WorldEdit `7.4.6+` / FastAsyncWorldEdit.
 
-Do not assume that the initial baseline remains the latest release.
-Before implementation:
-
-1.  Check the latest stable MythicMobs release.
-2.  Inspect its changelog.
-3.  Inspect official developer documentation.
-4.  Verify the dependency coordinates and repository.
-5.  Inspect the public API and component registration mechanism.
-6.  Verify compatibility with the selected Paper API and Minecraft
-    version.
-7.  Record the exact tested versions in a compatibility matrix.
+All compatibility claims are version-bound and audited in [`COMPATIBILITY_MATRIX.md`](COMPATIBILITY_MATRIX.md) and the runtime [`ComponentRegistry`](../src/main/java/dev/mythicexpansion/core/registry/ComponentRegistry.java).
 
 ## Reference resources
 
 -   MythicMobs API: https://wiki.mythiccraft.io/mythicmobs/API
--   MythicMobs changelogs:
-    https://wiki.mythiccraft.io/mythicmobs/changelogs/Changelogs
--   MythicMobs releases:
-    https://hangar.papermc.io/Lumine/MythicMobs/versions/
+-   MythicMobs Premium Features: https://wiki.mythiccraft.io/mythicmobs/Premium-Features
+-   MythicMobs changelogs: https://wiki.mythiccraft.io/mythicmobs/changelogs/Changelogs
+-   MythicMobs releases: https://hangar.papermc.io/Lumine/MythicMobs/versions/
 -   Paper developer documentation: https://docs.papermc.io/paper/dev/
--   GitHub MythicMobs topic: https://github.com/topics/mythicmobs
 
-Never invent API methods, dependency coordinates, or compatibility
-claims. Verify them against the actual dependency.
+Never invent API methods, dependency coordinates, or compatibility claims. Verify them against the actual dependency.
 
 ------------------------------------------------------------------------
 
-# 3. Premium Feature Inventory to Reimplement
+# 3. Premium Feature Inventory to Reimplement (Baseline: MythicMobs 5.14.0)
 
-The following inventory is based on the supplied analysis of MythicMobs
-5.3.3 Premium. Treat it as a historical feature specification, not proof
-that every behavior or implementation remains unchanged in current
-MythicMobs versions.
+This inventory is anchored to the **MythicMobs 5.14.0 stable** Premium feature set (`P-001` through `P-021`, audited in [`MythicExpansion_Premium_Parity_Gap_Analysis.md`](MythicExpansion_Premium_Parity_Gap_Analysis.md) and [`COMPATIBILITY_MATRIX.md`](COMPATIBILITY_MATRIX.md)). MythicExpansion product extensions (GUI editors, Spawner Browser/Editor, Boss Phase & Threat Controllers) are explicitly separated in Section 4.
 
-## A. Advanced skill, formula, and variable system
+## A. Advanced skill, formula, item, drop, and variable system
 
 Implement equivalent functionality for:
 
-1.  Mathematical expressions in numeric parameters.
-2.  Numeric placeholders and variables.
-3.  Integer, float, and double expression resolution.
-4.  Dynamic MetaSkill parameters.
-5.  Passing parameters from parent skills to child skills.
-6.  Custom skill execution origin.
-7.  Inline conditions inside targeters.
-8.  Custom damage types/elements.
-9.  Custom damage modifiers in damage-related mechanics.
-10. Configurable mob damage and health scaling equations.
+1.  Mathematical expressions and placeholders in mob attributes (`P-001`, `P-002`).
+2.  Mathematical expressions and placeholders in skill/mechanic parameters (`P-003`, `P-004`).
+3.  Mathematical expressions and placeholders in item attributes (`P-005`, `P-006`) via `MythicMobItemGenerateEvent`.
+4.  Mathematical expressions and placeholders in drop table amounts and chances (`P-007`, `P-008`) via `MythicDropLoadEvent` / `IItemDrop`.
+5.  Dynamic MetaSkill parameters, callee defaults, typed reads, and lexical parameter inheritance (`P-009`, `P-010`).
+6.  Custom skill execution origin including `origin=@targeter`, multi-origin selection (`FIRST`/`NEAREST`/`FARTHEST`/`RANDOM`/`ALL`), empty-result policy, world-mismatch guard, and local/world offsets (`P-016`).
+7.  Inline conditions inside targeters (`P-011`, `P-015`) plus 5.14.0 `@mxBound` geometric bounds targeter.
+8.  Custom damage types/elements and ordered damage modifiers (`ADD`/`MULTIPLY`/`SET`/`MIN`/`MAX`, resistances, immunities, absorption, timed/charge auras) (`P-020`, `P-021`).
+9.  Configurable mob damage and health scaling equations (`base`/`v`, `level`/`l`).
 
 ### Expression engine
 
-Support: - Addition, subtraction, multiplication, division, modulo. -
-Exponentiation. - Parentheses. - Common mathematical functions. -
-Variables and placeholders. - Safe evaluation. - Division-by-zero
-handling. - Invalid-expression diagnostics. - Compiled-expression
-caching.
-
-Illustrative examples:
-
-``` yaml
-- damage{amount="<caster.level>*10"} @target
-- damage{amount="(20+<caster.level>*5)"} @target
-- damage{amount="sqrt(health)*2"} @target
-```
-
-These examples are illustrative. Verify actual placeholder names and
-parsing rules before claiming compatibility.
+Support: - Addition, subtraction, multiplication, division, modulo. - Exponentiation. - Parentheses. - Whitelisted mathematical functions (including 1- and 2-argument `round`). - Variables and placeholders across caster, target, trigger, skill, item, drop, and global contexts. - Safe evaluation with length limit, AST depth limit, and operation-count budget (no `eval` or arbitrary script engines). - Division-by-zero and non-finite handling. - Distinct parse vs runtime evaluation diagnostics. - Bounded LRU compiled-expression caching.
 
 ### Variable and placeholder resolver
 
-Support: - Integer, float, and double values. - Caster variables. -
-Target variables. - Skill metadata variables. - PlaceholderAPI
-integration when installed. - Nested expression evaluation. - Default
-values. - Safe type conversion.
+Support: - Integer, float, and double values. - Caster, target, trigger, skill, item (`<item.droplevel>`), drop (`<drop.level>`), and global variables. - PlaceholderAPI integration when installed. - Nested expression evaluation (`$[...]`). - Default values (`<key|default>`). - Safe type conversion and null-context resilience.
 
 ### MetaSkill parameter system
 
-Support: - Named parameters. - Dynamic parameter values. - Parameter
-inheritance. - Parameter overrides. - Validation. - Nested MetaSkills. -
-Context isolation to prevent unintended variable leakage.
+Support: - Named parameters. - Callee default parameter declarations (`defaults="..."`). - Dynamic parameter values. - Precedence: caller explicit > inherited parent > callee default. - Typed getters with safe fallback on wrong types. - Nested MetaSkills (depth limit 32). - Immutable context isolation to prevent variable leakage.
 
-### Custom origin system
+### Custom origin system (`origin=@targeter`)
 
-Support: - Caster origin. - Target origin. - Explicit location origin. -
-Offset origin. - Directional origin. - Configurable origin resolution.
+Support: - Caster, caster eye, target, target eye, explicit coordinates, current origin, and targeter-derived origins (`origin=@targeter`). - Multi-location selection (`FIRST`, `NEAREST`, `FARTHEST`, `RANDOM`, `ALL`). - Empty-result policy (`FALLBACK_CURRENT`, `FALLBACK_CASTER`, `CANCEL`). - World-mismatch guard (`requireSameWorld`). - Yaw/pitch inheritance and Cartesian/directional (`forward`/`side`/`up`) offsets.
 
-### Targeter conditions
+### Targeter conditions & 5.14.0 bounds
 
-Support: - Multiple conditions. - AND/OR logic. - Negation. - Entity and
-location conditions. - Distance filtering. - Permission filtering. -
-Health filtering. - Custom extension conditions.
+Support: - Multiple conditions (`AND`/`OR`/`!` + parentheses). - Entity and location conditions (`isLiving`, `isPlayer`, `isMob`, `isMythicMob`, distance, permission, health, biome, math `expr:`). - `@mxBound` cuboid, sphere, and cylinder targeter with inclusive boundaries and world-mismatch validation.
 
 ## B. Advanced mechanics
 
@@ -264,74 +219,59 @@ It must represent the availability of the relevant MythicExpansion
 capability. It must not impersonate or alter the official MythicMobs
 license verification system.
 
-## F. GUI management and editing
+## F. GUI management and editing (MythicExpansion Product Roadmap)
+
+> **Scope note:** Inventory GUI editors (Mobs, Items, Spawners) are **MythicExpansion product features**, not claimed as MythicMobs 5.14.0 official Premium parity. Every Spawner Editor field is verified against MythicMobs 5.14.0's public `MythicSpawner` API and validated via `SpawnerValidator` before persisting.
 
 Provide an inventory-based GUI editor with commands:
 
--   `/mx`
--   `/mx menu`
--   `/mx mobs browse`
--   `/mx mobs edit`
--   `/mx items browse`
--   `/mx items edit`
+-   `/mx` / `/mx menu`
+-   `/mx mobs browse [query]` / `/mx mobs edit <mob>`
+-   `/mx items browse [query]` / `/mx items edit <item>`
+-   `/mx spawners browse [query]` / `/mx spawners edit <spawner>`
 -   `/mx reload`
--   `/mx debug`
+-   `/mx debug [registry]`
 -   `/mx version`
 
-Features: - Browse existing mobs. - Browse existing items. - Edit
-supported mob properties. - Edit supported item properties. - Edit
-enchantments. - Edit lore. - Edit attributes. - Search and pagination. -
-Permission checks. - Configuration validation. - Safe save operations. -
-Confirmation before destructive actions.
-
-Requirements: - Do not overwrite MythicMobs files without backups. -
-Preserve unknown YAML fields. - Avoid corrupting formatting or unrelated
-configuration. - Clearly identify unsupported properties. - Do not claim
-that every MythicMobs property is editable unless implemented.
-
-Use `/mx` commands to avoid conflicts with official MythicMobs commands.
+Features: - Browse existing mobs, items, and spawners. - Edit supported mob, item, and spawner properties (display, health, damage, armor, faction, options, per-line lore, per-enchantment, multi-slot attributes, spawner mob type/level/group/cooldown/warmup/chance/limits/radius/activation/leash/toggles). - Search and pagination. - Per-action permission checks. - Configuration validation. - Safe save operations with timestamped backups and unknown-field preservation. - Confirmation before destructive actions.
 
 ------------------------------------------------------------------------
 
-# 4. Additional Advanced Features
+# 4. Product Roadmap Extensions, Compatibility Registry & 5.14.0 Changelog Coverage
 
-In addition to the historical Premium feature inventory, design the
-architecture to support further advanced capabilities.
+## 4.1 Explicit Separation: Official 5.14.0 Premium vs. Product Extensions
+
+-   **Official 5.14.0 Premium Parity (`P-001`–`P-021`)**: Math & placeholders in mob/skill/item/drop contexts, skill parameters & inheritance, inline target conditions, projectile hit conditions & bounce, conditional AI goals & targeters, `origin=@targeter`, chain missile, raytrace / raytraceTo, custom damage types & ordered modifiers.
+-   **MythicExpansion Product Roadmap Extensions**: Boss phases (`mxBossPhase`), Boss threat tables (`mxBossThreat`), Inventory GUI editors (`/mx mobs`, `/mx items`, `/mx spawners`).
+-   **Explicit Non-Claims**: **Async Pathfinding**, **Async AI Target Scanning**, and **Configurable Thread Count** are **not** verified features of MythicMobs 5.14.0 and are **not** claimed as 5.14.0 Premium parity.
+
+## 4.2 Compatibility Registry & 5.14.0 Changelog Coverage
+
+-   Every registered MythicExpansion component is tracked in the central [`ComponentRegistry`](../src/main/java/dev/mythicexpansion/core/registry/ComponentRegistry.java) with fields: `id`, `type`, `module`, `aliases`, `introducedIn`, `requiresPremium`, `minMinecraft`, `maxMinecraft`, `platforms`, `compatibility`, `status` (`IMPLEMENTED` / `PARTIAL` / `DOCUMENTED_ONLY` / `MISSING` / `NOT_APPLICABLE` / `NEEDS_VERIFICATION`), `tests`, and `notes`.
+-   Inspectable live via `/mx debug registry` and exportable via `ComponentRegistry.toYamlString()`.
+-   5.14.0 changelog coverage (Pack loading, Menus, Mechanics, Conditions, `@mxBound` Targeter, Conditional AI, Triggers/Bounds, Dialogs, Placeholders, MC 26.3 Item Components) is audited item-by-item in [`COMPATIBILITY_MATRIX.md`](COMPATIBILITY_MATRIX.md).
+
+## 4.3 Definition of Done & Test Matrix
+
+A feature is marked `IMPLEMENTED` only when it has: syntax documentation, parser/registration, runtime implementation, validation & error handling, permissions (where applicable), unit & contract tests against MythicMobs `5.14.0` + Paper `26.3`, runnable example YAML, documented differences, and zero JAR modification or license interference.
+
+| Test Environment | Purpose |
+| --- | --- |
+| MythicMobs Free 5.14.0 + Paper 26.3 | Primary stable baseline |
+| MythicMobs Premium 5.14.0 + Paper 26.3 | Reference comparison (with valid license) |
+| MythicMobs 5.14.1-SNAPSHOT | Experimental checks only (non-baseline) |
+| Folia | Not claimed supported unless region-scheduler verified |
 
 ## Advanced damage system
 
-Potential damage types: - FIRE - ICE - WATER - LIGHTNING - EARTH -
-WIND - VOID - PHYSICAL - User-defined elements
+Supported elements: `FIRE`, `ICE`, `WATER`, `LIGHTNING`, `EARTH`, `WIND`, `VOID`, `PHYSICAL`, and config-defined custom elements.
 
-Features: - Custom damage types. - Damage multipliers. - Damage
-resistance. - Damage immunity. - Damage absorption. - Critical damage. -
-Damage source tracking. - Attacker and victim metadata. - Damage events.
+Ordered damage pipeline: `base * multiplier` -> `ADD` rules -> `MULTIPLY` rules -> immunity check -> resistance multiplier -> critical roll -> `SET` override -> flat absorption -> `MIN`/`MAX` clamps -> Bukkit/Paper damage with re-entrancy loop guard (`DamageEventGuard`).
 
-Illustrative configuration:
+## Advanced projectile & boss AI extensions
 
-``` yaml
-- damage{amount=100;element=FIRE} @target
-- damage{amount=50;element=ICE;multiplier=1.5} @target
-```
-
-Integrate safely with Minecraft's native damage system and other
-plugins. Prevent recursive damage-event loops and unintended double
-application.
-
-## Advanced projectile system
-
-Potential additional capabilities: - Homing projectiles. - Piercing. -
-Target switching. - Custom trajectories. - Projectile lifetime and
-range. - Collision filters. - Custom visual trails.
-
-## Advanced boss AI
-
-Potential additional capabilities: - Boss phases. - Threat tables. -
-Conditional targeting. - Behavior states. - Phase transitions based on
-health, time, or events.
-
-These are additional roadmap features and must not be represented as
-historical Premium features unless verified.
+-   Projectiles: homing, piercing, target switching, bounce limits, concurrent projectile cap, unloaded-chunk cleanup, `cancelOnCasterDeath` on chain missiles, entity-vs-block slab priority on raytraces.
+-   Boss AI (Product Extension): health/time/forced phase transitions (`mxBossPhase`) and threat tables (`mxBossThreat`), cleaned up automatically on both `EntityDeathEvent` and `MythicMobDespawnEvent`.
 
 ------------------------------------------------------------------------
 

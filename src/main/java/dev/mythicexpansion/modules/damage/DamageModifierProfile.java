@@ -1,27 +1,73 @@
 package dev.mythicexpansion.modules.damage;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * Per-mob or per-entity elemental resistance, immunity, and absorption profile.
+ * Per-mob or per-entity elemental resistance, immunity, absorption, and ordered modifier rule profile.
  */
 public final class DamageModifierProfile {
 
-    private static final DamageModifierProfile NEUTRAL = new DamageModifierProfile(Map.of(), Set.of(), Map.of());
+    /**
+     * Ordered arithmetic modifier operation applied during the damage pipeline (Section 3.6).
+     */
+    public enum ModifierOperation {
+        ADD,
+        MULTIPLY,
+        SET,
+        MIN,
+        MAX
+    }
+
+    /**
+     * Element-scoped (or wildcard {@code "*"}) modifier rule with explicit operation and numeric value.
+     */
+    public record ModifierRule(
+            String elementFilter,
+            ModifierOperation operation,
+            double value
+    ) {
+        public ModifierRule {
+            elementFilter = (elementFilter == null || elementFilter.isBlank())
+                    ? "*"
+                    : elementFilter.trim().toUpperCase(Locale.ROOT);
+            operation = operation != null ? operation : ModifierOperation.ADD;
+            if (!Double.isFinite(value)) {
+                value = 0.0;
+            }
+        }
+
+        public boolean matches(DamageElement element) {
+            return elementFilter.equals("*") || (element != null && elementFilter.equals(element.id()));
+        }
+    }
+
+    private static final DamageModifierProfile NEUTRAL = new DamageModifierProfile(Map.of(), Set.of(), Map.of(), List.of());
 
     private final Map<String, Double> resistances;
     private final Set<String> immunities;
     private final Map<String, Double> absorption;
+    private final List<ModifierRule> rules;
 
     public DamageModifierProfile(
             Map<String, Double> resistances,
             Set<String> immunities,
             Map<String, Double> absorption
+    ) {
+        this(resistances, immunities, absorption, List.of());
+    }
+
+    public DamageModifierProfile(
+            Map<String, Double> resistances,
+            Set<String> immunities,
+            Map<String, Double> absorption,
+            List<ModifierRule> rules
     ) {
         Map<String, Double> resCopy = new HashMap<>();
         if (resistances != null) {
@@ -48,6 +94,7 @@ public final class DamageModifierProfile {
         this.resistances = Collections.unmodifiableMap(resCopy);
         this.immunities = Collections.unmodifiableSet(immCopy);
         this.absorption = Collections.unmodifiableMap(absCopy);
+        this.rules = rules == null ? List.of() : List.copyOf(rules);
     }
 
     public static DamageModifierProfile neutral() {
@@ -82,13 +129,17 @@ public final class DamageModifierProfile {
         return absorption;
     }
 
+    public List<ModifierRule> rules() {
+        return rules;
+    }
+
     public boolean isEmpty() {
-        return resistances.isEmpty() && immunities.isEmpty() && absorption.isEmpty();
+        return resistances.isEmpty() && immunities.isEmpty() && absorption.isEmpty() && rules.isEmpty();
     }
 
     /**
      * Composes two modifier profiles: multiplies resistance multipliers, unions immunities,
-     * and sums flat absorption values per element.
+     * sums flat absorption values per element, and appends ordered modifier rules.
      */
     public static DamageModifierProfile merge(DamageModifierProfile base, DamageModifierProfile overlay) {
         if (base == null || base.isEmpty()) {
@@ -106,6 +157,10 @@ public final class DamageModifierProfile {
         Map<String, Double> mergedAbs = new HashMap<>(base.absorption);
         overlay.absorption.forEach((elem, val) -> mergedAbs.merge(elem, val, Double::sum));
 
-        return new DamageModifierProfile(mergedRes, mergedImm, mergedAbs);
+        List<ModifierRule> mergedRules = new ArrayList<>(base.rules.size() + overlay.rules.size());
+        mergedRules.addAll(base.rules);
+        mergedRules.addAll(overlay.rules);
+
+        return new DamageModifierProfile(mergedRes, mergedImm, mergedAbs, mergedRules);
     }
 }

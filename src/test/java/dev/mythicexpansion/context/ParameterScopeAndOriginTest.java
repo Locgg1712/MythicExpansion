@@ -31,6 +31,29 @@ class ParameterScopeAndOriginTest {
     }
 
     @Test
+    void honorsDefaultParameterPrecedenceAndSafeTypedParsing() {
+        ParameterScope parent = ParameterScope.root(Map.of("element", "FIRE", "power", "3.5"));
+        ParameterScope child = parent.createChild(
+                Map.of("dmg", "80", "badInt", "not_a_number", "flag", "yes"),
+                Map.of("dmg", "10", "element", "ICE", "radius", "12"),
+                true
+        );
+
+        // Precedence: explicit child > inherited parent > callee default
+        assertEquals("80", child.getOrDefault("dmg", ""));
+        assertEquals("FIRE", child.getOrDefault("element", ""));
+        assertEquals("12", child.getOrDefault("radius", ""));
+
+        // Typed getters & wrong-type safe fallback
+        assertEquals(80, child.getInt("dmg", 0));
+        assertEquals(3.5, child.getDouble("power", 1.0), 1e-9);
+        assertEquals(42, child.getInt("badInt", 42));
+        assertEquals(1.5, child.getDouble("badInt", 1.5), 1e-9);
+        assertTrue(child.getBoolean("flag", false));
+        assertFalse(child.getBoolean("badInt", false));
+    }
+
+    @Test
     void parsesNestedInlineParameters() {
         Map<String, String> parsed = MxSkillMechanic.parseInlineParams("dmg=max(10,<caster.level>*5),element=ICE,range=12");
         assertEquals("max(10,<caster.level>*5)", parsed.get("dmg"));

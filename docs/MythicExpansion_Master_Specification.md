@@ -451,7 +451,7 @@ identifiers. - Handle missing dependencies. - Handle plugin reload and
 shutdown safely. - Avoid accessing unsupported internal classes. - Keep
 version-specific behavior behind adapters.
 
-Do not assume that APIs from MythicMobs 5.3.3 remain available in
+Do not assume that APIs from older reference MythicMobs releases remain available in
 current releases.
 
 ------------------------------------------------------------------------

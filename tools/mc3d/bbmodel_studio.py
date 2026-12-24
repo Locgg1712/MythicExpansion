@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 try:
     import yaml
@@ -315,19 +315,21 @@ def look_at_matrix(eye, target, up=(0.0, 1.0, 0.0)):
     return m
 
 
-def render_model_image(model, view="iso", anim_name=None, anim_time=0.0, size=512, label=None, clay=False, no_grid=False):
+def render_model_image(model, view="iso", anim_name=None, anim_time=0.0, size=512, label=None, clay=False, no_grid=False, bloom=True):
     tex, _ = load_embedded_texture(model)
     th, tw = tex.shape[:2]
     res_w = float(model.get("resolution", {}).get("width", tw) or tw)
     res_h = float(model.get("resolution", {}).get("height", th) or th)
     sx_uv, sy_uv = tw / res_w, th / res_h
 
+    alpha_ch = tex[:, :, 3]
+    has_translucent = (not clay) and bool(np.any((alpha_ch >= 16) & (alpha_ch < 235)))
+
     world_mats, group_defs, group_of_elem = build_group_world_matrices(model, anim_name, anim_time)
 
     # For hero45 comparison view, tilt weapon -45 deg around Z (pommel bottom-left -> tip top-right)
     hero_rot = mat_identity()
     if view == "hero45":
-        # Rotate around center of bounds after computing rest center
         pts0 = []
         for el in model.get("elements", []):
             if el.get("type", "cube") == "cube":
@@ -335,7 +337,7 @@ def render_model_image(model, view="iso", anim_name=None, anim_time=0.0, size=51
         if pts0:
             arr0 = np.array(pts0, dtype=np.float64)
             c0 = (arr0.min(axis=0) + arr0.max(axis=0)) * 0.5
-            hero_rot = mat_around_pivot(c0, (0.0, 0.0, -40.0))
+            hero_rot = mat_around_pivot(c0, (0.0, 0.0, -45.0))
 
     # Collect transformed triangles & compute bounding box
     tris = []
@@ -346,7 +348,10 @@ def render_model_image(model, view="iso", anim_name=None, anim_time=0.0, size=51
         uid = elem.get("uuid")
         g_uid = group_of_elem.get(uid)
         g_name = group_defs[g_uid]["name"] if g_uid in group_defs else ""
-        is_glow = (not clay) and (g_name.startswith("glow_") or "glow" in elem.get("name", "").lower() or "core" in elem.get("name", "").lower())
+        ename_l = elem.get("name", "").lower()
+        is_glow = (not clay) and (
+            g_name.startswith("glow_") or "glow" in ename_l or "core" in ename_l or "flame" in ename_l
+        )
         g_mat = world_mats.get(g_uid, mat_identity())
         e_mat = mat_around_pivot(elem.get("origin", [0, 0, 0]), elem.get("rotation", [0, 0, 0]))
         m = hero_rot @ g_mat @ e_mat
@@ -367,24 +372,23 @@ def render_model_image(model, view="iso", anim_name=None, anim_time=0.0, size=51
     grad = yy / float(max(1, size - 1))
     bg = np.zeros((size, size, 3), dtype=np.float32)
     if view == "hero45":
-        bg[:, :, 0] = 28.0 + 10.0 * grad
-        bg[:, :, 1] = 27.0 + 10.0 * grad
-        bg[:, :, 2] = 32.0 + 12.0 * grad
+        bg[:, :, 0] = 24.0 + 10.0 * grad
+        bg[:, :, 1] = 22.0 + 10.0 * grad
+        bg[:, :, 2] = 30.0 + 12.0 * grad
     else:
-        bg[:, :, 0] = 16.0 + 18.0 * grad
-        bg[:, :, 1] = 14.0 + 16.0 * grad
-        bg[:, :, 2] = 28.0 + 26.0 * grad
-    # Subtle radial vignette spotlight
+        bg[:, :, 0] = 14.0 + 16.0 * grad
+        bg[:, :, 1] = 12.0 + 14.0 * grad
+        bg[:, :, 2] = 26.0 + 24.0 * grad
     cx, cy = size * 0.5, size * 0.48
     dist = np.sqrt((xx - cx) ** 2 + (yy - cy) ** 2) / (size * 0.72)
     spot = np.clip(1.0 - dist * 0.45, 0.65, 1.15)
     bg = np.clip(bg * spot[:, :, None], 0, 255)
     color_buf = bg.astype(np.uint8)
     z_buf = np.full((size, size), np.inf, dtype=np.float64)
+    glow_buf = np.zeros((size, size, 3), dtype=np.float32) if (bloom and not clay) else None
 
     if not all_pts:
-        img = Image.fromarray(color_buf, "RGB")
-        return img
+        return Image.fromarray(color_buf, "RGB")
 
     pts_arr = np.array(all_pts, dtype=np.float64)
     bmin = pts_arr.min(axis=0)
@@ -407,7 +411,6 @@ def render_model_image(model, view="iso", anim_name=None, anim_time=0.0, size=51
     eye = center + vdir * (radius * 2.65)
     view_mat = look_at_matrix(eye, center)
 
-    # Orthographic projection fits full silhouette cleanly without extreme perspective distortion
     ortho_half = radius * (1.06 if view == "hero45" else 1.15)
     half_px = size * 0.5
 
@@ -435,30 +438,35 @@ def render_model_image(model, view="iso", anim_name=None, anim_time=0.0, size=51
 
     clay_base = np.array([186.0, 174.0, 206.0], dtype=np.float32)
 
-    # Rasterize triangles with Z-buffer & nearest-neighbor UV sampling
+    # Pre-project triangles once for fast two-pass rasterization
+    proj_tris = []
     for p0, p1, p2, uv0, uv1, uv2, shade, is_glow in tris:
         x0, y0, z0 = project(p0)
         x1, y1, z1 = project(p1)
         x2, y2, z2 = project(p2)
-
         min_x = max(0, int(math.floor(min(x0, x1, x2))))
         max_x = min(size - 1, int(math.ceil(max(x0, x1, x2))))
         min_y = max(0, int(math.floor(min(y0, y1, y2))))
         max_y = min(size - 1, int(math.ceil(max(y0, y1, y2))))
         if min_x > max_x or min_y > max_y:
             continue
-
         denom = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2)
         if abs(denom) < 1e-9:
             continue
+        depth_c = (z0 + z1 + z2) / 3.0
+        proj_tris.append((depth_c, x0, y0, z0, x1, y1, z1, x2, y2, z2, min_x, max_x, min_y, max_y, denom, uv0, uv1, uv2, shade, is_glow))
 
+    # Pass 1: Opaque pixels (alpha >= 235; or >= 16 when clay or fully opaque texture)
+    opaque_thresh = 16 if (clay or not has_translucent) else 235
+    trans_tris = []
+    for pt in proj_tris:
+        (depth_c, x0, y0, z0, x1, y1, z1, x2, y2, z2, min_x, max_x, min_y, max_y, denom, uv0, uv1, uv2, shade, is_glow) = pt
         gy, gx = np.mgrid[min_y:max_y + 1, min_x:max_x + 1]
         px = gx + 0.5
         py = gy + 0.5
         w0 = ((y1 - y2) * (px - x2) + (x2 - x1) * (py - y2)) / denom
         w1 = ((y2 - y0) * (px - x2) + (x0 - x2) * (py - y2)) / denom
         w2 = 1.0 - w0 - w1
-
         inside = (w0 >= -1e-4) & (w1 >= -1e-4) & (w2 >= -1e-4)
         if not np.any(inside):
             continue
@@ -473,10 +481,13 @@ def render_model_image(model, view="iso", anim_name=None, anim_time=0.0, size=51
         v = (w0 * uv0[1] + w1 * uv1[1] + w2 * uv2[1]) * sy_uv
         ui = np.clip(np.floor(u).astype(np.int32), 0, tw - 1)
         vi = np.clip(np.floor(v).astype(np.int32), 0, th - 1)
-
         rgba = tex[vi, ui]
-        alpha_ok = rgba[:, :, 3] >= 16
-        final_mask = mask & alpha_ok
+        alpha = rgba[:, :, 3]
+
+        if has_translucent and np.any(inside & (alpha >= 16) & (alpha < 235)):
+            trans_tris.append((depth_c, min_x, max_x, min_y, max_y, inside, z, rgba, alpha, shade, is_glow))
+
+        final_mask = mask & (alpha >= opaque_thresh)
         if not np.any(final_mask):
             continue
 
@@ -487,8 +498,52 @@ def render_model_image(model, view="iso", anim_name=None, anim_time=0.0, size=51
         else:
             rgb = rgba[final_mask, :3].astype(np.float32) * shade
             if is_glow:
-                rgb = rgb + np.array([10.0, 4.0, 14.0], dtype=np.float32)
-            c_slice[final_mask] = np.clip(rgb, 0, 255).astype(np.uint8)
+                rgb = rgb + np.array([3.0, 1.0, 5.0], dtype=np.float32)
+            rgb_clamped = np.clip(rgb, 0, 255)
+            c_slice[final_mask] = rgb_clamped.astype(np.uint8)
+            if glow_buf is not None:
+                lum = 0.299 * rgb_clamped[:, 0] + 0.587 * rgb_clamped[:, 1] + 0.114 * rgb_clamped[:, 2]
+                gmask = (lum > 218.0) if is_glow else (lum > 232.0)
+                if np.any(gmask):
+                    g_slice = glow_buf[min_y:max_y + 1, min_x:max_x + 1]
+                    ys_m, xs_m = np.where(final_mask)
+                    sel_y, sel_x = ys_m[gmask], xs_m[gmask]
+                    boost = ((lum[gmask] - 210.0) / 45.0).clip(0.0, 1.0)[:, None]
+                    g_slice[sel_y, sel_x] = np.maximum(g_slice[sel_y, sel_x], rgb_clamped[gmask] * boost)
+
+    # Pass 2: Translucent pixels sorted back-to-front (largest depth_c first, no z-write)
+    if trans_tris:
+        trans_tris.sort(key=lambda item: item[0], reverse=True)
+        for (_, min_x, max_x, min_y, max_y, inside, z, rgba, alpha, shade, is_glow) in trans_tris:
+            z_slice = z_buf[min_y:max_y + 1, min_x:max_x + 1]
+            tmask = inside & (z < z_slice) & (alpha >= 16) & (alpha < 235)
+            if not np.any(tmask):
+                continue
+            a = (alpha[tmask].astype(np.float32) / 255.0)[:, None]
+            src = rgba[tmask, :3].astype(np.float32) * shade
+            c_slice = color_buf[min_y:max_y + 1, min_x:max_x + 1]
+            dst = c_slice[tmask].astype(np.float32)
+            if is_glow:
+                blended = np.clip(dst * (1.0 - a * 0.85) + src * a * 1.03, 0.0, 255.0)
+            else:
+                blended = np.clip(src * a + dst * (1.0 - a), 0.0, 255.0)
+            c_slice[tmask] = blended.astype(np.uint8)
+            if glow_buf is not None:
+                lum = 0.299 * src[:, 0] + 0.587 * src[:, 1] + 0.114 * src[:, 2]
+                gmask = lum > 188.0
+                if np.any(gmask):
+                    g_slice = glow_buf[min_y:max_y + 1, min_x:max_x + 1]
+                    ys_m, xs_m = np.where(tmask)
+                    sel_y, sel_x = ys_m[gmask], xs_m[gmask]
+                    strength = (a[gmask] * ((lum[gmask] - 180.0) / 75.0).clip(0.0, 1.0)[:, None])
+                    g_slice[sel_y, sel_x] = np.maximum(g_slice[sel_y, sel_x], src[gmask] * strength)
+
+    # Subtle emissive bloom
+    if glow_buf is not None and glow_buf.max() > 1.0:
+        blur_r = max(3, size // 110)
+        glow_img = Image.fromarray(np.clip(glow_buf, 0, 255).astype(np.uint8), "RGB")
+        blurred = np.asarray(glow_img.filter(ImageFilter.GaussianBlur(radius=blur_r)), dtype=np.float32)
+        color_buf = np.clip(color_buf.astype(np.float32) + blurred * 0.18, 0.0, 255.0).astype(np.uint8)
 
     img = Image.fromarray(color_buf, "RGB")
     if label:

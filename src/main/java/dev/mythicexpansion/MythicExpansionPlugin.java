@@ -1,6 +1,8 @@
 package dev.mythicexpansion;
 
 import dev.mythicexpansion.core.config.PluginConfig;
+import dev.mythicexpansion.core.integration.BetterModelBridge;
+import dev.mythicexpansion.core.integration.ItemsAdderBridge;
 import dev.mythicexpansion.core.integration.MythicMobsComponentRegistrar;
 import dev.mythicexpansion.core.integration.PlaceholderApiBridge;
 import dev.mythicexpansion.core.integration.WorldEditBridge;
@@ -24,6 +26,10 @@ import dev.mythicexpansion.modules.skill.MxPlaceholderRegistrar;
 import dev.mythicexpansion.modules.targeter.TargeterConditionEvaluator;
 import dev.mythicexpansion.modules.variable.VariableResolver;
 import dev.mythicexpansion.modules.variable.VariableStore;
+import dev.mythicexpansion.modules.weapon.WeaponCooldownManager;
+import dev.mythicexpansion.modules.weapon.WeaponRegistry;
+import dev.mythicexpansion.modules.weapon.WeaponSkillEngine;
+import dev.mythicexpansion.modules.weapon.WeaponTriggerListener;
 import dev.mythicexpansion.modules.worldedit.WorldEditOperationLimiter;
 import io.lumine.mythic.bukkit.MythicBukkit;
 import io.lumine.mythic.bukkit.events.MythicMobDespawnEvent;
@@ -43,6 +49,8 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
     private ComponentRegistry componentRegistry;
     private PlaceholderApiBridge papiBridge;
     private WorldEditBridge worldEditBridge;
+    private BetterModelBridge betterModelBridge;
+    private ItemsAdderBridge itemsAdderBridge;
 
     private ExpressionEngine expressionEngine;
     private VariableStore variableStore;
@@ -58,6 +66,10 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
     private RaytraceEngine raytraceEngine;
     private WorldEditOperationLimiter worldEditLimiter;
     private AiAndBossEngine aiAndBossEngine;
+    private WeaponRegistry weaponRegistry;
+    private WeaponCooldownManager weaponCooldownManager;
+    private WeaponSkillEngine weaponSkillEngine;
+    private WeaponTriggerListener weaponTriggerListener;
     private GuiManager guiManager;
     private MythicMobsComponentRegistrar registrar;
 
@@ -69,6 +81,8 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         this.componentRegistry = new ComponentRegistry(getLogger());
         this.papiBridge = new PlaceholderApiBridge();
         this.worldEditBridge = WorldEditBridge.detect(this, getLogger());
+        this.betterModelBridge = BetterModelBridge.detect(this, getLogger());
+        this.itemsAdderBridge = ItemsAdderBridge.detect(this, getLogger());
 
         this.expressionEngine = new ExpressionEngine(
                 pluginConfig.getMathCacheMaxSize(),
@@ -89,6 +103,13 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         this.raytraceEngine = new RaytraceEngine(pluginConfig, damageEngine, targeterConditionEvaluator, parameterService);
         this.worldEditLimiter = new WorldEditOperationLimiter(pluginConfig);
         this.aiAndBossEngine = new AiAndBossEngine(this, pluginConfig, targeterConditionEvaluator, parameterService);
+        this.weaponRegistry = new WeaponRegistry(this, itemsAdderBridge, getLogger());
+        this.weaponCooldownManager = new WeaponCooldownManager();
+        this.weaponSkillEngine = new WeaponSkillEngine(
+                weaponRegistry, weaponCooldownManager, variableStore, itemsAdderBridge, pluginConfig.isWeaponActionBarHud()
+        );
+        this.weaponTriggerListener = new WeaponTriggerListener(this, weaponRegistry, weaponCooldownManager, weaponSkillEngine);
+        int loadedWeapons = loadWeapons();
         this.guiManager = new GuiManager(this, pluginConfig);
 
         this.registrar = new MythicMobsComponentRegistrar(this);
@@ -99,14 +120,20 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         pm.registerEvents(new MythicDamageListener(damageEngine, parameterService), this);
         pm.registerEvents(new MobScalingListener(scalingEngine), this);
         pm.registerEvents(new MythicItemGenerateListener(this, itemAttributeEngine), this);
+        pm.registerEvents(weaponTriggerListener, this);
         pm.registerEvents(guiManager, this);
         pm.registerEvents(this, this);
+        if (pluginConfig.isWeaponsEnabled()) {
+            weaponTriggerListener.startHoldTask();
+        }
 
         // Register placeholders immediately if MythicMobs is already initialized
         try {
             if (MythicBukkit.inst() != null && MythicBukkit.inst().getPlaceholderManager() != null) {
-                new MxPlaceholderRegistrar(variableResolver, aiAndBossEngine, damageEngine)
-                        .registerAll(MythicBukkit.inst().getPlaceholderManager());
+                new MxPlaceholderRegistrar(
+                        variableResolver, aiAndBossEngine, damageEngine,
+                        weaponRegistry, weaponSkillEngine, weaponCooldownManager
+                ).registerAll(MythicBukkit.inst().getPlaceholderManager());
             }
         } catch (Throwable ex) {
             getLogger().warning("Deferred placeholder registration until MythicPlaceholdersLoadEvent: " + ex.getMessage());
@@ -120,13 +147,19 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         }
 
         getLogger().info("MythicExpansion v" + getPluginMeta().getVersion() + " enabled ("
-                + componentRegistry.listAll().size() + " registered components; PlaceholderAPI="
-                + papiBridge.isAvailable() + ", WorldEdit=" + worldEditBridge.isAvailable()
-                + ", FAWE=" + worldEditBridge.isFawe() + ").");
+                + componentRegistry.listAll().size() + " registered components; weapons=" + loadedWeapons
+                + ", PlaceholderAPI=" + papiBridge.isAvailable()
+                + ", WorldEdit=" + worldEditBridge.isAvailable()
+                + ", FAWE=" + worldEditBridge.isFawe()
+                + ", BetterModel=" + betterModelBridge.isAvailable()
+                + ", ItemsAdder=" + itemsAdderBridge.isAvailable() + ").");
     }
 
     @Override
     public void onDisable() {
+        if (weaponTriggerListener != null) weaponTriggerListener.stopHoldTask();
+        if (betterModelBridge != null) betterModelBridge.shutdown();
+        if (weaponCooldownManager != null) weaponCooldownManager.clearAll();
         if (projectileEngine != null) projectileEngine.shutdown();
         if (chainMissileEngine != null) chainMissileEngine.shutdown();
         if (guiManager != null) guiManager.shutdown();
@@ -150,7 +183,25 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         this.raytraceEngine.reload(pluginConfig);
         this.worldEditLimiter.reload(pluginConfig);
         this.aiAndBossEngine.reload(pluginConfig);
+        this.weaponSkillEngine.setActionBarHudEnabled(pluginConfig.isWeaponActionBarHud());
+        loadWeapons();
+        if (pluginConfig.isWeaponsEnabled()) {
+            this.weaponTriggerListener.startHoldTask();
+        } else {
+            this.weaponTriggerListener.stopHoldTask();
+        }
         this.guiManager.reload(pluginConfig);
+    }
+
+    private int loadWeapons() {
+        if (!pluginConfig.isWeaponsEnabled()) {
+            return 0;
+        }
+        return weaponRegistry.loadFromDirectory(
+                getDataFolder().toPath().resolve(pluginConfig.getWeaponsDirectory()),
+                pluginConfig.getDoubleShiftWindowMillis(),
+                pluginConfig.getHoldShiftTicks()
+        );
     }
 
     @EventHandler
@@ -176,6 +227,8 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
     public ComponentRegistry getComponentRegistry() { return componentRegistry; }
     public PlaceholderApiBridge getPapiBridge() { return papiBridge; }
     public WorldEditBridge getWorldEditBridge() { return worldEditBridge; }
+    public BetterModelBridge getBetterModelBridge() { return betterModelBridge; }
+    public ItemsAdderBridge getItemsAdderBridge() { return itemsAdderBridge; }
     public ExpressionEngine getExpressionEngine() { return expressionEngine; }
     public VariableStore getVariableStore() { return variableStore; }
     public VariableResolver getVariableResolver() { return variableResolver; }
@@ -190,5 +243,8 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
     public RaytraceEngine getRaytraceEngine() { return raytraceEngine; }
     public WorldEditOperationLimiter getWorldEditLimiter() { return worldEditLimiter; }
     public AiAndBossEngine getAiAndBossEngine() { return aiAndBossEngine; }
+    public WeaponRegistry getWeaponRegistry() { return weaponRegistry; }
+    public WeaponCooldownManager getWeaponCooldownManager() { return weaponCooldownManager; }
+    public WeaponSkillEngine getWeaponSkillEngine() { return weaponSkillEngine; }
     public GuiManager getGuiManager() { return guiManager; }
 }

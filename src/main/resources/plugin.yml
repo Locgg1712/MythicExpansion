@@ -11,11 +11,13 @@ softdepend:
   - PlaceholderAPI
   - WorldEdit
   - FastAsyncWorldEdit
+  - BetterModel
+  - ItemsAdder
 
 commands:
   mx:
     description: MythicExpansion management and GUI editor command
-    usage: /mx <menu|mobs|items|spawners|reload|debug|version>
+    usage: /mx <menu|mobs|items|spawners|weapon|reload|debug|version>
     aliases:
       - mythicexpansion
     permission: mythicexpansion.use
@@ -29,6 +31,7 @@ permissions:
       mythicexpansion.admin: true
       mythicexpansion.reload: true
       mythicexpansion.debug: true
+      mythicexpansion.weapon.give: true
       mythicexpansion.gui.menu: true
       mythicexpansion.gui.mobs.browse: true
       mythicexpansion.gui.mobs.edit: true
@@ -47,6 +50,9 @@ permissions:
     default: op
   mythicexpansion.debug:
     description: Allows toggling debug diagnostics and inspecting component status
+    default: op
+  mythicexpansion.weapon.give:
+    description: Allows listing and giving registered RPG class weapons via /mx weapon
     default: op
   mythicexpansion.gui.menu:
     description: Allows opening the /mx main GUI menu

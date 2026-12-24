@@ -20,6 +20,9 @@ import dev.mythicexpansion.modules.skill.MxSkillMechanic;
 import dev.mythicexpansion.modules.targeter.MxBoundTargeter;
 import dev.mythicexpansion.modules.targeter.MxFilteredEntityTargeter;
 import dev.mythicexpansion.modules.targeter.MxFilteredLocationTargeter;
+import dev.mythicexpansion.modules.weapon.MxDashMechanic;
+import dev.mythicexpansion.modules.weapon.MxFormMechanic;
+import dev.mythicexpansion.modules.weapon.MxVfxMechanic;
 import dev.mythicexpansion.modules.worldedit.MxWorldEditMechanics;
 import io.lumine.mythic.bukkit.events.MythicConditionLoadEvent;
 import io.lumine.mythic.bukkit.events.MythicDropLoadEvent;
@@ -154,6 +157,30 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 List.of("AiConditionAndBossPhaseTest")
         ));
         registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.MECHANIC, "mxDash", List.of("mxLeap", "mxVelocity"),
+                "weapon-engine", CompatibilityLevel.FULL,
+                "Directional dash, backdash, and aerial leap mechanic with math expression velocity and fall reset",
+                "Player RPG class weapon mobility extension",
+                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("WeaponEngineAndDashTest")
+        ));
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.MECHANIC, "mxForm", List.of("mxSwitchForm", "mxStance"),
+                "weapon-engine", CompatibilityLevel.HIGH,
+                "Multi-form weapon stance switcher with automatic item_model / ItemsAdder visual swapping and HUD notification",
+                "Player RPG class weapon twin-form extension",
+                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("WeaponEngineAndDashTest")
+        ));
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.MECHANIC, "mxVfx", List.of("mxBetterModel", "mxModelVfx"),
+                "bettermodel-integration", CompatibilityLevel.HIGH,
+                "Spawns animated 3D BetterModel DummyTracker VFX with scaling, glow color, follow mode, and graceful particle fallback",
+                "Requires BetterModel at runtime for 3D models; degrades gracefully to particles when absent",
+                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("WeaponEngineAndDashTest")
+        ));
+        registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.CONDITION, "mxCapable", List.of("mxPremium"),
                 "skill-engine", CompatibilityLevel.HIGH,
                 "Reports MythicExpansion module availability without altering MythicMobs licensing", "",
@@ -166,6 +193,13 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "Evaluates mathematical comparison expressions", "",
                 "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("MythicMobsIntegrationContractTest")
+        ));
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.CONDITION, "mxForm", List.of("mxStance"),
+                "weapon-engine", CompatibilityLevel.FULL,
+                "Checks the active weapon form/stance stored for the caster or target", "",
+                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("WeaponEngineAndDashTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.TARGETER, "mxEntitiesInRadius", List.of("mxFiltered", "mxEIR"),
@@ -259,6 +293,12 @@ public final class MythicMobsComponentRegistrar implements Listener {
                     event.register(new AiAndBossEngine.MxBossPhaseMechanic(plugin.getAiAndBossEngine(), cfg));
             case "mxbossthreat", "mxthreat" ->
                     event.register(new AiAndBossEngine.MxBossThreatMechanic(plugin.getAiAndBossEngine(), plugin.getVariableResolver(), cfg));
+            case "mxdash", "mxleap", "mxvelocity" ->
+                    event.register(new MxDashMechanic(plugin.getVariableResolver(), cfg));
+            case "mxform", "mxswitchform", "mxstance" ->
+                    event.register(new MxFormMechanic(plugin.getWeaponRegistry(), plugin.getWeaponSkillEngine(), cfg));
+            case "mxvfx", "mxbettermodel", "mxmodelvfx" ->
+                    event.register(new MxVfxMechanic(plugin.getBetterModelBridge(), plugin.getVariableResolver(), cfg));
             default -> {}
         }
     }
@@ -272,6 +312,8 @@ public final class MythicMobsComponentRegistrar implements Listener {
                     event.register(new MxCapableCondition(plugin.getComponentRegistry(), cfg));
             case "mxexpr", "mxmathcond" ->
                     event.register(new MxExprCondition(plugin.getVariableResolver(), cfg));
+            case "mxform", "mxstance" ->
+                    event.register(new MxFormMechanic.MxFormCondition(plugin.getWeaponSkillEngine(), cfg));
             default -> {}
         }
     }
@@ -308,8 +350,14 @@ public final class MythicMobsComponentRegistrar implements Listener {
 
     @EventHandler
     public void onPlaceholdersLoad(MythicPlaceholdersLoadEvent event) {
-        new MxPlaceholderRegistrar(plugin.getVariableResolver(), plugin.getAiAndBossEngine(), plugin.getDamageEngine())
-                .registerAll(event.getManager());
+        new MxPlaceholderRegistrar(
+                plugin.getVariableResolver(),
+                plugin.getAiAndBossEngine(),
+                plugin.getDamageEngine(),
+                plugin.getWeaponRegistry(),
+                plugin.getWeaponSkillEngine(),
+                plugin.getWeaponCooldownManager()
+        ).registerAll(event.getManager());
     }
 
     @EventHandler

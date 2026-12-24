@@ -1,0 +1,154 @@
+# MythicExpansion RPG Class Weapon Definitions — Amethyst Spear
+# Copy into plugins/MythicExpansion/weapons/amethyst_spear.yml
+
+weapons:
+  AmethystSpear:
+    displayName: "&d&lAmethyst Spear &7[&bTwin Form&7]"
+    fallbackMaterial: NETHERITE_SWORD
+    mythicItems:
+      - AmethystSpear
+      - LOSTASSETS_Amethyst_Spear
+    itemsAdderItems:
+      - amethyst_spear:amethyst_spear_melee
+      - amethyst_spear:amethyst_spear_ranged
+    forms:
+      - MELEE
+      - RANGED
+    defaultForm: MELEE
+    formVariable: amethyst_form
+    formItemModels:
+      MELEE: amethyst_spear:amethyst_spear_melee
+      RANGED: amethyst_spear:amethyst_spear_ranged
+    formItemsAdderIds:
+      MELEE: amethyst_spear:amethyst_spear_melee
+      RANGED: amethyst_spear:amethyst_spear_ranged
+    doubleShiftWindowMillis: 350
+    holdShiftTicks: 20
+    noCooldown: false
+    actionBar: true
+    triggers:
+      HOLD_SHIFT:
+        skill: AmethystSpear_TwinForm
+        cooldown: 1.0
+        displayName: "Twin Form"
+        cancelInteract: false
+      LEFT_CLICK:
+        displayName: "Amethyst Strike"
+        cancelInteract: true
+        forms:
+          MELEE:
+            skill: AmethystSpear_Strike_Melee
+            cooldown: 0.45
+          RANGED:
+            skill: AmethystSpear_Strike_Ranged
+            cooldown: 0.55
+      RIGHT_CLICK:
+        displayName: "Crystal Lance"
+        cancelInteract: true
+        forms:
+          MELEE:
+            skill: AmethystSpear_CrystalLance_Melee
+            cooldown: 4.0
+          RANGED:
+            skill: AmethystSpear_CrystalLance_Ranged
+            cooldown: 4.5
+      DOUBLE_SHIFT:
+        displayName: "Violet Tempest"
+        cancelInteract: false
+        forms:
+          MELEE:
+            skill: AmethystSpear_VioletTempest_Melee
+            cooldown: 6.0
+          RANGED:
+            skill: AmethystSpear_VioletTempest_Ranged
+            cooldown: 6.5
+      SHIFT_LEFT_CLICK:
+        displayName: "Shard Breaker"
+        cancelInteract: true
+        forms:
+          MELEE:
+            skill: AmethystSpear_ShardBreaker_Melee
+            cooldown: 7.0
+          RANGED:
+            skill: AmethystSpear_ShardBreaker_Ranged
+            cooldown: 7.5
+      SHIFT_RIGHT_CLICK:
+        skill: AmethystSpear_Judgment
+        cooldown: 18.0
+        displayName: "Amethyst Judgment"
+        cancelInteract: true
+
+  AmethystSpear_NoCool:
+    displayName: "&d&lAmethyst Spear &8(&eNo Cooldown Test&8)"
+    fallbackMaterial: NETHERITE_SWORD
+    mythicItems:
+      - AmethystSpear_NoCool
+      - LOSTASSETS_Amethyst_Spear_nocool
+    itemsAdderItems:
+      - amethyst_spear:amethyst_spear_nocool
+    forms:
+      - MELEE
+      - RANGED
+    defaultForm: MELEE
+    formVariable: amethyst_form
+    formItemModels:
+      MELEE: amethyst_spear:amethyst_spear_melee
+      RANGED: amethyst_spear:amethyst_spear_ranged
+    formItemsAdderIds:
+      MELEE: amethyst_spear:amethyst_spear_melee
+      RANGED: amethyst_spear:amethyst_spear_ranged
+    doubleShiftWindowMillis: 350
+    holdShiftTicks: 20
+    noCooldown: true
+    actionBar: true
+    triggers:
+      HOLD_SHIFT:
+        skill: AmethystSpear_TwinForm
+        cooldown: 0.0
+        displayName: "Twin Form"
+        cancelInteract: false
+      LEFT_CLICK:
+        displayName: "Amethyst Strike"
+        cancelInteract: true
+        forms:
+          MELEE:
+            skill: AmethystSpear_Strike_Melee
+            cooldown: 0.0
+          RANGED:
+            skill: AmethystSpear_Strike_Ranged
+            cooldown: 0.0
+      RIGHT_CLICK:
+        displayName: "Crystal Lance"
+        cancelInteract: true
+        forms:
+          MELEE:
+            skill: AmethystSpear_CrystalLance_Melee
+            cooldown: 0.0
+          RANGED:
+            skill: AmethystSpear_CrystalLance_Ranged
+            cooldown: 0.0
+      DOUBLE_SHIFT:
+        displayName: "Violet Tempest"
+        cancelInteract: false
+        forms:
+          MELEE:
+            skill: AmethystSpear_VioletTempest_Melee
+            cooldown: 0.0
+          RANGED:
+            skill: AmethystSpear_VioletTempest_Ranged
+            cooldown: 0.0
+      SHIFT_LEFT_CLICK:
+        displayName: "Shard Breaker"
+        cancelInteract: true
+        forms:
+          MELEE:
+            skill: AmethystSpear_ShardBreaker_Melee
+            cooldown: 0.0
+          RANGED:
+            skill: AmethystSpear_ShardBreaker_Ranged
+            cooldown: 0.0
+      SHIFT_RIGHT_CLICK:
+        skill: AmethystSpear_Judgment
+        cooldown: 0.0
+        displayName: "Amethyst Judgment"
+        cancelInteract: true

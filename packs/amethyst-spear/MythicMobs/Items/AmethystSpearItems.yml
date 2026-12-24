@@ -1,0 +1,43 @@
+# MythicMobs Free Items — Amethyst Spear Class Pack
+# Copy into plugins/MythicMobs/Items/AmethystSpearItems.yml
+# Works with Vanilla Paper 1.21.4+/26.3 resource pack OR ItemsAdder (no MMOItems/MythicLib required!)
+
+AmethystSpear:
+  Id: NETHERITE_SWORD
+  Display: '&d&lAmethyst Spear &7[&bTwin Form&7]'
+  Lore:
+    - '&7A living amethyst spear that shifts between forms at will.'
+    - '&8'
+    - '&d✦ Twin Form &8(Hold Shift 1s)&7: Toggle Melee / Ranged Form'
+    - '&b✦ Amethyst Strike &8(LMB)&7: Slash forward / Throw spear'
+    - '&b✦ Crystal Lance &8(RMB)&7: Dash slash / Homing spear + rain'
+    - '&b✦ Violet Tempest &8(2x Shift)&7: Rapid flurry / Backdash bomb'
+    - '&b✦ Shard Breaker &8(Shift+LMB)&7: Leap cleave / 3+1 Blade waves'
+    - '&5✦ Amethyst Judgment &8(Shift+RMB)&7: Domain + colossal spear'
+  Options:
+    ItemModel: amethyst_spear:amethyst_spear_melee
+    Unbreakable: true
+    HideFlags: true
+  Attributes:
+    MainHand:
+      Damage: 10
+      AttackSpeed: -2.2
+  MythicExpansion:
+    Attributes:
+      MainHand:
+        MovementSpeed: "0.04 MULTIPLY"
+
+AmethystSpear_NoCool:
+  Id: NETHERITE_SWORD
+  Display: '&d&lAmethyst Spear &8(&eNo Cooldown Test&8)'
+  Lore:
+    - '&eNo-cooldown showcase version for testing all 6 skills.'
+    - '&d✦ Hold Shift 1s&7: Toggle Melee ↔ Ranged Form'
+  Options:
+    ItemModel: amethyst_spear:amethyst_spear_melee
+    Unbreakable: true
+    HideFlags: true
+  Attributes:
+    MainHand:
+      Damage: 12
+      AttackSpeed: -2.0

@@ -1,0 +1,317 @@
+package dev.mythicexpansion.modules.weapon;
+
+import dev.mythicexpansion.core.integration.ItemsAdderBridge;
+import io.lumine.mythic.bukkit.MythicBukkit;
+import org.bukkit.NamespacedKey;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.Plugin;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.logging.Logger;
+import java.util.stream.Stream;
+
+/**
+ * Loads and indexes MythicExpansion weapon class definitions from YAML files.
+ */
+public final class WeaponRegistry {
+
+    public static final String WEAPON_PDC_KEY = "weapon_id";
+
+    private final NamespacedKey weaponIdKey;
+    private final ItemsAdderBridge itemsAdderBridge;
+    private final Logger logger;
+
+    private final Map<String, WeaponDefinition> byId = new LinkedHashMap<>();
+    private final Map<String, WeaponDefinition> byMythicItem = new LinkedHashMap<>();
+    private final Map<String, WeaponDefinition> byItemsAdderId = new LinkedHashMap<>();
+
+    public WeaponRegistry(Plugin plugin, Logger logger) {
+        this(plugin, ItemsAdderBridge.disabled(logger), logger);
+    }
+
+    public WeaponRegistry(Plugin plugin, ItemsAdderBridge itemsAdderBridge, Logger logger) {
+        this.weaponIdKey = plugin != null ? new NamespacedKey(plugin, WEAPON_PDC_KEY) : null;
+        this.itemsAdderBridge = itemsAdderBridge != null ? itemsAdderBridge : ItemsAdderBridge.disabled(logger);
+        this.logger = logger;
+    }
+
+    public NamespacedKey getWeaponIdKey() {
+        return weaponIdKey;
+    }
+
+    public synchronized int loadFromDirectory(Path directory, long defaultDoubleShiftMs, int defaultHoldShiftTicks) {
+        byId.clear();
+        byMythicItem.clear();
+        byItemsAdderId.clear();
+        if (directory == null) {
+            return 0;
+        }
+        try {
+            if (!Files.exists(directory)) {
+                Files.createDirectories(directory);
+                return 0;
+            }
+            try (Stream<Path> stream = Files.list(directory)) {
+                List<Path> files = stream
+                        .filter(p -> Files.isRegularFile(p))
+                        .filter(p -> {
+                            String n = p.getFileName().toString().toLowerCase(Locale.ROOT);
+                            return n.endsWith(".yml") || n.endsWith(".yaml");
+                        })
+                        .sorted()
+                        .toList();
+                for (Path file : files) {
+                    loadFromFile(file, defaultDoubleShiftMs, defaultHoldShiftTicks);
+                }
+            }
+        } catch (IOException ex) {
+            if (logger != null) {
+                logger.warning("Failed to scan weapons directory " + directory + ": " + ex.getMessage());
+            }
+        }
+        return byId.size();
+    }
+
+    public synchronized int loadFromFile(Path file, long defaultDoubleShiftMs, int defaultHoldShiftTicks) {
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file.toFile());
+        return loadFromConfiguration(yaml, defaultDoubleShiftMs, defaultHoldShiftTicks);
+    }
+
+    public synchronized int loadFromConfiguration(
+            ConfigurationSection root,
+            long defaultDoubleShiftMs,
+            int defaultHoldShiftTicks
+    ) {
+        if (root == null) {
+            return 0;
+        }
+        ConfigurationSection weaponsSec = root.getConfigurationSection("weapons");
+        if (weaponsSec == null) {
+            return 0;
+        }
+        int loaded = 0;
+        for (String id : weaponsSec.getKeys(false)) {
+            ConfigurationSection sec = weaponsSec.getConfigurationSection(id);
+            if (sec == null) {
+                continue;
+            }
+            WeaponDefinition def = parseDefinition(id, sec, defaultDoubleShiftMs, defaultHoldShiftTicks);
+            register(def);
+            loaded++;
+        }
+        return loaded;
+    }
+
+    public synchronized void register(WeaponDefinition definition) {
+        byId.put(definition.id().toLowerCase(Locale.ROOT), definition);
+        for (String itemId : definition.mythicItemIds()) {
+            byMythicItem.put(itemId.toLowerCase(Locale.ROOT), definition);
+        }
+        for (String iaId : definition.itemsAdderIds()) {
+            byItemsAdderId.put(iaId.toLowerCase(Locale.ROOT), definition);
+        }
+        for (String iaFormId : definition.formItemsAdderIds().values()) {
+            if (iaFormId != null && !iaFormId.isBlank()) {
+                byItemsAdderId.put(iaFormId.toLowerCase(Locale.ROOT), definition);
+            }
+        }
+    }
+
+    public synchronized Optional<WeaponDefinition> getById(String id) {
+        if (id == null || id.isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(byId.get(id.trim().toLowerCase(Locale.ROOT)));
+    }
+
+    public synchronized Optional<WeaponDefinition> resolveByMythicType(String mythicType) {
+        if (mythicType == null || mythicType.isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(byMythicItem.get(mythicType.trim().toLowerCase(Locale.ROOT)));
+    }
+
+    public synchronized Optional<WeaponDefinition> resolveByItemsAdderId(String namespacedId) {
+        if (namespacedId == null || namespacedId.isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(byItemsAdderId.get(namespacedId.trim().toLowerCase(Locale.ROOT)));
+    }
+
+    public Optional<WeaponDefinition> resolveItem(ItemStack item) {
+        if (item == null || item.getType().isAir()) {
+            return Optional.empty();
+        }
+        // 1. Direct MythicExpansion PDC tag (works even without MythicItem or ItemsAdder template)
+        if (weaponIdKey != null) {
+            ItemMeta meta = item.getItemMeta();
+            if (meta != null) {
+                String taggedId = meta.getPersistentDataContainer().get(weaponIdKey, PersistentDataType.STRING);
+                if (taggedId != null && !taggedId.isBlank()) {
+                    Optional<WeaponDefinition> found = getById(taggedId);
+                    if (found.isPresent()) {
+                        return found;
+                    }
+                }
+            }
+        }
+        // 2. Optional ItemsAdder CustomStack namespaced ID lookup
+        if (itemsAdderBridge.isAvailable()) {
+            Optional<String> iaId = itemsAdderBridge.getNamespacedId(item);
+            if (iaId.isPresent()) {
+                Optional<WeaponDefinition> found = resolveByItemsAdderId(iaId.get());
+                if (found.isPresent()) {
+                    return found;
+                }
+            }
+        }
+        // 3. Official MythicMobs 5.14.0 ItemExecutor lookup
+        try {
+            if (MythicBukkit.inst() != null && MythicBukkit.inst().getItemManager() != null) {
+                String mythicType = MythicBukkit.inst().getItemManager().getMythicTypeFromItem(item);
+                if (mythicType != null && !mythicType.isBlank()) {
+                    return resolveByMythicType(mythicType);
+                }
+            }
+        } catch (Throwable ignored) {
+            // Safe fallback when MythicMobs isn't active in tests
+        }
+        return Optional.empty();
+    }
+
+    public synchronized Collection<WeaponDefinition> listAll() {
+        return Collections.unmodifiableList(new ArrayList<>(byId.values()));
+    }
+
+    private static WeaponDefinition parseDefinition(
+            String id,
+            ConfigurationSection sec,
+            long defaultDoubleShiftMs,
+            int defaultHoldShiftTicks
+    ) {
+        Set<String> mythicItemIds = new LinkedHashSet<>();
+        if (sec.isList("mythicItems")) {
+            mythicItemIds.addAll(sec.getStringList("mythicItems"));
+        } else if (sec.isString("mythicItem")) {
+            mythicItemIds.add(sec.getString("mythicItem", id));
+        } else {
+            mythicItemIds.add(id);
+        }
+
+        Set<String> itemsAdderIds = new LinkedHashSet<>();
+        if (sec.isList("itemsAdderItems")) {
+            itemsAdderIds.addAll(sec.getStringList("itemsAdderItems"));
+        } else if (sec.isString("itemsAdderItem")) {
+            itemsAdderIds.add(sec.getString("itemsAdderItem", ""));
+        }
+
+        String displayName = sec.getString("displayName", id);
+        String fallbackMaterial = sec.getString("fallbackMaterial", "NETHERITE_SWORD");
+        List<String> forms = sec.getStringList("forms");
+        if (forms.isEmpty()) {
+            forms = List.of("DEFAULT");
+        }
+        String defaultForm = sec.getString("defaultForm", forms.get(0));
+        String formVar = sec.getString("formVariable", "weapon_form");
+
+        Map<String, String> formItemModels = new LinkedHashMap<>();
+        ConfigurationSection modelSec = sec.getConfigurationSection("formItemModels");
+        if (modelSec != null) {
+            for (String k : modelSec.getKeys(false)) {
+                formItemModels.put(k, modelSec.getString(k, ""));
+            }
+        }
+
+        Map<String, String> formItemsAdderIds = new LinkedHashMap<>();
+        ConfigurationSection iaModelSec = sec.getConfigurationSection("formItemsAdderIds");
+        if (iaModelSec != null) {
+            for (String k : iaModelSec.getKeys(false)) {
+                formItemsAdderIds.put(k, iaModelSec.getString(k, ""));
+            }
+        }
+
+        long doubleShiftMs = sec.getLong("doubleShiftWindowMillis", defaultDoubleShiftMs);
+        int holdShiftTicks = sec.getInt("holdShiftTicks", defaultHoldShiftTicks);
+        boolean noCooldown = sec.getBoolean("noCooldown", false);
+        boolean actionBar = sec.getBoolean("actionBar", true);
+
+        Map<WeaponTriggerType, WeaponSkillBinding> bindings = new EnumMap<>(WeaponTriggerType.class);
+        ConfigurationSection trigSec = sec.getConfigurationSection("triggers");
+        if (trigSec != null) {
+            for (String key : trigSec.getKeys(false)) {
+                Optional<WeaponTriggerType> trigOpt = WeaponTriggerType.parse(key);
+                if (trigOpt.isEmpty()) {
+                    continue;
+                }
+                ConfigurationSection t = trigSec.getConfigurationSection(key);
+                if (t == null) {
+                    continue;
+                }
+                String defaultSkill = t.getString("skill", "");
+                double baseCooldown = t.getDouble("cooldown", 0.0);
+                String tDisplay = t.getString("displayName", defaultSkill);
+                boolean cancelInteract = t.getBoolean("cancelInteract", true);
+
+                Map<String, String> formSkills = new LinkedHashMap<>();
+                Map<String, Double> formCooldowns = new LinkedHashMap<>();
+                ConfigurationSection formsSec = t.getConfigurationSection("forms");
+                if (formsSec != null) {
+                    for (String fKey : formsSec.getKeys(false)) {
+                        if (formsSec.isString(fKey)) {
+                            formSkills.put(fKey, formsSec.getString(fKey, ""));
+                        } else {
+                            ConfigurationSection fs = formsSec.getConfigurationSection(fKey);
+                            if (fs != null) {
+                                String sk = fs.getString("skill", "");
+                                if (!sk.isBlank()) {
+                                    formSkills.put(fKey, sk);
+                                }
+                                if (fs.contains("cooldown")) {
+                                    formCooldowns.put(fKey, fs.getDouble("cooldown", baseCooldown));
+                                }
+                            }
+                        }
+                    }
+                }
+                bindings.put(trigOpt.get(), new WeaponSkillBinding(
+                        defaultSkill, formSkills, baseCooldown, formCooldowns, tDisplay, cancelInteract
+                ));
+            }
+        }
+
+        return new WeaponDefinition(
+                id,
+                mythicItemIds,
+                itemsAdderIds,
+                displayName,
+                fallbackMaterial,
+                defaultForm,
+                forms,
+                formVar,
+                formItemModels,
+                formItemsAdderIds,
+                doubleShiftMs,
+                holdShiftTicks,
+                noCooldown,
+                actionBar,
+                bindings
+        );
+    }
+}

@@ -47,12 +47,62 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
             case "mobs" -> handleMobs(sender, args);
             case "items" -> handleItems(sender, args);
             case "spawners" -> handleSpawners(sender, args);
+            case "weapon", "weapons" -> handleWeapon(sender, args);
             case "reload" -> handleReload(sender);
             case "debug" -> handleDebug(sender, args);
             case "version" -> handleVersion(sender);
             default -> sendUsage(sender);
         }
         return true;
+    }
+
+    private void handleWeapon(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("mythicexpansion.weapon.give")) {
+            sender.sendMessage(Component.text("You lack permission: mythicexpansion.weapon.give", NamedTextColor.RED));
+            return;
+        }
+        if (args.length < 2 || args[1].equalsIgnoreCase("list")) {
+            var all = plugin.getWeaponRegistry().listAll();
+            sender.sendMessage(Component.text("=== Registered Class Weapons (" + all.size() + ") ===", NamedTextColor.LIGHT_PURPLE));
+            for (var def : all) {
+                sender.sendMessage(Component.text(
+                        "- " + def.id() + " forms=" + def.forms() + " noCooldown=" + def.noCooldown(),
+                        NamedTextColor.GRAY
+                ));
+            }
+            return;
+        }
+        if (args[1].equalsIgnoreCase("give") && args.length >= 3) {
+            String weaponId = args[2];
+            Player target;
+            if (args.length >= 4) {
+                target = org.bukkit.Bukkit.getPlayerExact(args[3]);
+                if (target == null) {
+                    sender.sendMessage(Component.text("Player not found: " + args[3], NamedTextColor.RED));
+                    return;
+                }
+            } else if (sender instanceof Player p) {
+                target = p;
+            } else {
+                sender.sendMessage(Component.text("Console must specify a player: /mx weapon give <weaponId> <player>", NamedTextColor.YELLOW));
+                return;
+            }
+            var stackOpt = plugin.getWeaponSkillEngine().createWeaponStack(weaponId);
+            if (stackOpt.isEmpty()) {
+                sender.sendMessage(Component.text("Unknown weapon ID: " + weaponId + " (use /mx weapon list)", NamedTextColor.RED));
+                return;
+            }
+            var leftovers = target.getInventory().addItem(stackOpt.get());
+            for (var drop : leftovers.values()) {
+                target.getWorld().dropItemNaturally(target.getLocation(), drop);
+            }
+            sender.sendMessage(Component.text(
+                    "[MythicExpansion] Gave weapon '" + weaponId + "' to " + target.getName() + ".",
+                    NamedTextColor.GREEN
+            ));
+            return;
+        }
+        sender.sendMessage(Component.text("Usage: /mx weapon <list | give <weaponId> [player]>", NamedTextColor.YELLOW));
     }
 
     private void handleMobs(CommandSender sender, String[] args) {
@@ -135,6 +185,10 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(Component.text("PlaceholderAPI: " + plugin.getPapiBridge().isAvailable(), NamedTextColor.GRAY));
         sender.sendMessage(Component.text("WorldEdit: " + plugin.getWorldEditBridge().isAvailable()
                 + " (FAWE=" + plugin.getWorldEditBridge().isFawe() + ")", NamedTextColor.GRAY));
+        sender.sendMessage(Component.text("BetterModel: " + plugin.getBetterModelBridge().isAvailable()
+                + " (activeVfx=" + plugin.getBetterModelBridge().getActiveTrackerCount() + ")", NamedTextColor.GRAY));
+        sender.sendMessage(Component.text("ItemsAdder: " + plugin.getItemsAdderBridge().isAvailable(), NamedTextColor.GRAY));
+        sender.sendMessage(Component.text("Registered Weapons: " + plugin.getWeaponRegistry().listAll().size(), NamedTextColor.GRAY));
         sender.sendMessage(Component.text("Math AST Cache Entries: " + plugin.getExpressionEngine().cacheSize(), NamedTextColor.GRAY));
         sender.sendMessage(Component.text("Active Projectiles: " + plugin.getProjectileEngine().activeCount(), NamedTextColor.GRAY));
         sender.sendMessage(Component.text("Active Damage Auras: " + plugin.getDamageEngine().totalActiveAuraCount(), NamedTextColor.GRAY));
@@ -149,7 +203,7 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
 
     private void sendUsage(CommandSender sender) {
         sender.sendMessage(Component.text(
-                "Usage: /mx <menu | mobs browse|edit | items browse|edit | spawners browse|edit | reload | debug [registry] | version>",
+                "Usage: /mx <menu | mobs browse|edit | items browse|edit | spawners browse|edit | weapon list|give | reload | debug [registry] | version>",
                 NamedTextColor.YELLOW
         ));
     }
@@ -157,13 +211,28 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
-            return filterPrefix(List.of("menu", "mobs", "items", "spawners", "reload", "debug", "version"), args[0]);
+            return filterPrefix(List.of("menu", "mobs", "items", "spawners", "weapon", "reload", "debug", "version"), args[0]);
         }
         if (args.length == 2 && (args[0].equalsIgnoreCase("mobs") || args[0].equalsIgnoreCase("items") || args[0].equalsIgnoreCase("spawners"))) {
             return filterPrefix(List.of("browse", "edit"), args[1]);
         }
+        if (args.length == 2 && (args[0].equalsIgnoreCase("weapon") || args[0].equalsIgnoreCase("weapons"))) {
+            return filterPrefix(List.of("list", "give"), args[1]);
+        }
         if (args.length == 2 && args[0].equalsIgnoreCase("debug")) {
             return filterPrefix(List.of("registry"), args[1]);
+        }
+        if (args.length == 3 && (args[0].equalsIgnoreCase("weapon") || args[0].equalsIgnoreCase("weapons")) && args[1].equalsIgnoreCase("give")) {
+            List<String> weaponIds = plugin.getWeaponRegistry().listAll().stream()
+                    .map(d -> d.id())
+                    .toList();
+            return filterPrefix(weaponIds, args[2]);
+        }
+        if (args.length == 4 && (args[0].equalsIgnoreCase("weapon") || args[0].equalsIgnoreCase("weapons")) && args[1].equalsIgnoreCase("give")) {
+            List<String> players = org.bukkit.Bukkit.getOnlinePlayers().stream()
+                    .map(Player::getName)
+                    .toList();
+            return filterPrefix(players, args[3]);
         }
         if (args.length == 3 && args[1].equalsIgnoreCase("edit")) {
             if (args[0].equalsIgnoreCase("mobs")) {

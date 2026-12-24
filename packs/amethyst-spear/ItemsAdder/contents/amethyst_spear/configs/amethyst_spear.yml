@@ -1,0 +1,59 @@
+info:
+  namespace: amethyst_spear
+items:
+  amethyst_spear_melee:
+    display_name: "&d&lAmethyst Spear &7[&bMelee Form&7]"
+    permission: amethyst_spear.use
+    lore:
+      - "&7Ngọn giáo thạch anh sống có khả năng đổi dạng."
+      - "&dGiữ Shift (1s): &fTwin Form &7(Cận chiến ↔ Tầm xa)"
+      - "&bLMB: &fAmethyst Strike &8| &bRMB: &fCrystal Lance"
+      - "&b2x Shift: &fViolet Tempest &8| &bShift+LMB: &fShard Breaker"
+      - "&5Shift+RMB: &fAmethyst Judgment &7(Ultimate)"
+    resource:
+      material: NETHERITE_SWORD
+      generate: false
+      model_path: item/amethyst_spear_melee
+    durability:
+      unbreakable: true
+    attribute_modifiers:
+      mainhand:
+        attackDamage: 10.0
+        attackSpeed: 1.8
+
+  amethyst_spear_ranged:
+    display_name: "&d&lAmethyst Spear &7[&dRanged Form&7]"
+    permission: amethyst_spear.use
+    lore:
+      - "&7Dạng tầm xa — lõi năng lượng thạch anh thức tỉnh."
+      - "&dGiữ Shift (1s): &fTwin Form &7(Tầm xa ↔ Cận chiến)"
+      - "&dLMB: &fThrow Spear &8| &dRMB: &fLance + Crystal Rain"
+      - "&d2x Shift: &fBackdash Explosive Throw"
+      - "&dShift+LMB: &f3+1 Blade Waves &8| &5Shift+RMB: &fJudgment"
+    resource:
+      material: NETHERITE_SWORD
+      generate: false
+      model_path: item/amethyst_spear_ranged
+    durability:
+      unbreakable: true
+    attribute_modifiers:
+      mainhand:
+        attackDamage: 8.0
+        attackSpeed: 2.0
+
+  amethyst_spear_nocool:
+    display_name: "&d&lAmethyst Spear &8(&eNo Cooldown Test&8)"
+    permission: amethyst_spear.admin
+    lore:
+      - "&ePhiên bản test không hồi chiêu."
+      - "&dHỗ trợ đầy đủ 6 kỹ năng & đổi dạng Melee/Ranged."
+    resource:
+      material: NETHERITE_SWORD
+      generate: false
+      model_path: item/amethyst_spear_melee
+    durability:
+      unbreakable: true
+    attribute_modifiers:
+      mainhand:
+        attackDamage: 12.0
+        attackSpeed: 2.2

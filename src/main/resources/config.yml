@@ -31,6 +31,7 @@ damage:
     - HOLY
     - SHADOW
     - POISON
+    - AMETHYST
   # Default elemental modifiers applied when a mob has no explicit profile
   default-resistances: {}
   # Per-MythicMob-type elemental profiles
@@ -87,3 +88,10 @@ gui:
   backup-directory: "backups"
   max-backups-per-file: 10
   items-per-page: 45
+
+weapons:
+  enabled: true
+  directory: "weapons"
+  actionbar-hud: true
+  double-shift-window-ms: 350
+  hold-shift-ticks: 20

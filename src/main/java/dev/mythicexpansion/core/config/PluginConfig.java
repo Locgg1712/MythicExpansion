@@ -75,6 +75,13 @@ public final class PluginConfig {
     private final int maxBackupsPerFile;
     private final int guiItemsPerPage;
 
+    // Weapons
+    private final boolean weaponsEnabled;
+    private final String weaponsDirectory;
+    private final boolean weaponActionBarHud;
+    private final long doubleShiftWindowMillis;
+    private final int holdShiftTicks;
+
     public record MobDamageProfileConfig(
             Map<String, Double> resistances,
             Set<String> immunities,
@@ -126,7 +133,12 @@ public final class PluginConfig {
             double maxAiDetectionRange,
             String backupDirectory,
             int maxBackupsPerFile,
-            int guiItemsPerPage
+            int guiItemsPerPage,
+            boolean weaponsEnabled,
+            String weaponsDirectory,
+            boolean weaponActionBarHud,
+            long doubleShiftWindowMillis,
+            int holdShiftTicks
     ) {
         this.debug = debug;
         this.enableFallbackAliases = enableFallbackAliases;
@@ -168,11 +180,16 @@ public final class PluginConfig {
         this.backupDirectory = backupDirectory;
         this.maxBackupsPerFile = maxBackupsPerFile;
         this.guiItemsPerPage = guiItemsPerPage;
+        this.weaponsEnabled = weaponsEnabled;
+        this.weaponsDirectory = weaponsDirectory;
+        this.weaponActionBarHud = weaponActionBarHud;
+        this.doubleShiftWindowMillis = doubleShiftWindowMillis;
+        this.holdShiftTicks = holdShiftTicks;
     }
 
     public static PluginConfig defaults() {
         Set<String> elems = new LinkedHashSet<>(List.of(
-                "FIRE", "ICE", "WATER", "LIGHTNING", "EARTH", "WIND", "VOID", "PHYSICAL"
+                "FIRE", "ICE", "WATER", "LIGHTNING", "EARTH", "WIND", "VOID", "PHYSICAL", "AMETHYST"
         ));
         return new PluginConfig(
                 false, true,
@@ -184,7 +201,8 @@ public final class PluginConfig {
                 128.0, 64, 0.25,
                 true, 50_000, 32, 1000L, "plugins/WorldEdit/schematics", true,
                 2, 64.0,
-                "backups", 10, 45
+                "backups", 10, 45,
+                true, "weapons", true, 350L, 20
         );
     }
 
@@ -281,6 +299,12 @@ public final class PluginConfig {
         int maxBackups = clampInt(cfg.getInt("gui.max-backups-per-file", 10), 1, 100, "gui.max-backups-per-file", warnings);
         int itemsPerPage = clampInt(cfg.getInt("gui.items-per-page", 45), 9, 45, "gui.items-per-page", warnings);
 
+        boolean weaponsEnabled = cfg.getBoolean("weapons.enabled", true);
+        String weaponsDir = nonBlank(cfg.getString("weapons.directory"), "weapons");
+        boolean weaponHud = cfg.getBoolean("weapons.actionbar-hud", true);
+        long doubleShiftMs = Math.max(120L, Math.min(1000L, cfg.getLong("weapons.double-shift-window-ms", 350L)));
+        int holdShiftTicks = clampInt(cfg.getInt("weapons.hold-shift-ticks", 20), 4, 100, "weapons.hold-shift-ticks", warnings);
+
         if (logger != null) {
             for (String warning : warnings) {
                 logger.warning("[Config] " + warning);
@@ -296,7 +320,8 @@ public final class PluginConfig {
                 maxRayRange, maxRayTargets, defaultRayStep,
                 weEnabled, maxBlocks, maxWeRadius, minWeCd, schemDir, allowFaweAsync,
                 aiTick, maxAiRange,
-                backupDir, maxBackups, itemsPerPage
+                backupDir, maxBackups, itemsPerPage,
+                weaponsEnabled, weaponsDir, weaponHud, doubleShiftMs, holdShiftTicks
         );
     }
 
@@ -386,4 +411,9 @@ public final class PluginConfig {
     public String getBackupDirectory() { return backupDirectory; }
     public int getMaxBackupsPerFile() { return maxBackupsPerFile; }
     public int getGuiItemsPerPage() { return guiItemsPerPage; }
+    public boolean isWeaponsEnabled() { return weaponsEnabled; }
+    public String getWeaponsDirectory() { return weaponsDirectory; }
+    public boolean isWeaponActionBarHud() { return weaponActionBarHud; }
+    public long getDoubleShiftWindowMillis() { return doubleShiftWindowMillis; }
+    public int getHoldShiftTicks() { return holdShiftTicks; }
 }

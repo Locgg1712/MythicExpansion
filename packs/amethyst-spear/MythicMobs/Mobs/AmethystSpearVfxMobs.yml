@@ -1,0 +1,23 @@
+# Bonus Boss Showcase using BetterModel + MythicExpansion + MythicMobs Free
+# Copy into plugins/MythicMobs/Mobs/AmethystSpearVfxMobs.yml
+
+AmethystValkyrie:
+  Type: WITHER_SKELETON
+  Display: '&d&lAmethyst Valkyrie &8[&5Boss&8]'
+  Health: 450
+  Damage: 14
+  Options:
+    MovementSpeed: 0.30
+    KnockbackResistance: 0.7
+    PreventOtherDrops: true
+    FollowRange: 32
+  Skills:
+    - model{mid=amethyst_vfx_domain;s=1.0} @self ~onSpawn
+    - state{mid=amethyst_vfx_domain;s=domain_expand} @self ~onSpawn
+    - glow{mid=amethyst_vfx_domain;g=true;c=#C77DFF} @self ~onSpawn
+    - mxSkill{skill=AmethystSpear_CrystalLance_Melee} @target ~onTimer:90
+    - mxSkill{skill=AmethystSpear_ShardBreaker_Ranged} @target ~onTimer:140
+    - mxSkill{skill=AmethystSpear_Judgment} @self ~onDamaged =50%
+    - mxBossPhase{phase=PHASE_2;threshold=0.5} @self ~onDamaged <50%
+  Drops:
+    - mxDrop{item=AmethystSpear;amount="1";chance=0.25}

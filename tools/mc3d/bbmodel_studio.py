@@ -315,7 +315,7 @@ def look_at_matrix(eye, target, up=(0.0, 1.0, 0.0)):
     return m
 
 
-def render_model_image(model, view="iso", anim_name=None, anim_time=0.0, size=512, label=None):
+def render_model_image(model, view="iso", anim_name=None, anim_time=0.0, size=512, label=None, clay=False, no_grid=False):
     tex, _ = load_embedded_texture(model)
     th, tw = tex.shape[:2]
     res_w = float(model.get("resolution", {}).get("width", tw) or tw)
@@ -323,6 +323,19 @@ def render_model_image(model, view="iso", anim_name=None, anim_time=0.0, size=51
     sx_uv, sy_uv = tw / res_w, th / res_h
 
     world_mats, group_defs, group_of_elem = build_group_world_matrices(model, anim_name, anim_time)
+
+    # For hero45 comparison view, tilt weapon -45 deg around Z (pommel bottom-left -> tip top-right)
+    hero_rot = mat_identity()
+    if view == "hero45":
+        # Rotate around center of bounds after computing rest center
+        pts0 = []
+        for el in model.get("elements", []):
+            if el.get("type", "cube") == "cube":
+                pts0.extend([el["from"], el["to"]])
+        if pts0:
+            arr0 = np.array(pts0, dtype=np.float64)
+            c0 = (arr0.min(axis=0) + arr0.max(axis=0)) * 0.5
+            hero_rot = mat_around_pivot(c0, (0.0, 0.0, -40.0))
 
     # Collect transformed triangles & compute bounding box
     tris = []
@@ -333,17 +346,19 @@ def render_model_image(model, view="iso", anim_name=None, anim_time=0.0, size=51
         uid = elem.get("uuid")
         g_uid = group_of_elem.get(uid)
         g_name = group_defs[g_uid]["name"] if g_uid in group_defs else ""
-        is_glow = g_name.startswith("glow_") or "glow" in elem.get("name", "").lower() or "core" in elem.get("name", "").lower()
+        is_glow = (not clay) and (g_name.startswith("glow_") or "glow" in elem.get("name", "").lower() or "core" in elem.get("name", "").lower())
         g_mat = world_mats.get(g_uid, mat_identity())
         e_mat = mat_around_pivot(elem.get("origin", [0, 0, 0]), elem.get("rotation", [0, 0, 0]))
-        m = g_mat @ e_mat
+        m = hero_rot @ g_mat @ e_mat
         for fname, verts, uvs in element_quads(elem):
             w_verts = []
             for vx, vy, vz in verts:
                 p = m @ np.array([vx, vy, vz, 1.0], dtype=np.float64)
                 w_verts.append(p[:3])
                 all_pts.append(p[:3])
-            shade = 1.12 if is_glow else FACE_SHADE.get(fname, 0.85)
+            shade = 1.0 if (view == "hero45" and not clay) else (1.06 if is_glow else FACE_SHADE.get(fname, 0.85))
+            if clay:
+                shade = FACE_SHADE.get(fname, 0.85)
             tris.append((w_verts[0], w_verts[1], w_verts[2], uvs[0], uvs[1], uvs[2], shade, is_glow))
             tris.append((w_verts[0], w_verts[2], w_verts[3], uvs[0], uvs[2], uvs[3], shade, is_glow))
 
@@ -351,13 +366,18 @@ def render_model_image(model, view="iso", anim_name=None, anim_time=0.0, size=51
     yy, xx = np.mgrid[0:size, 0:size]
     grad = yy / float(max(1, size - 1))
     bg = np.zeros((size, size, 3), dtype=np.float32)
-    bg[:, :, 0] = 16.0 + 18.0 * grad
-    bg[:, :, 1] = 14.0 + 16.0 * grad
-    bg[:, :, 2] = 28.0 + 26.0 * grad
+    if view == "hero45":
+        bg[:, :, 0] = 28.0 + 10.0 * grad
+        bg[:, :, 1] = 27.0 + 10.0 * grad
+        bg[:, :, 2] = 32.0 + 12.0 * grad
+    else:
+        bg[:, :, 0] = 16.0 + 18.0 * grad
+        bg[:, :, 1] = 14.0 + 16.0 * grad
+        bg[:, :, 2] = 28.0 + 26.0 * grad
     # Subtle radial vignette spotlight
     cx, cy = size * 0.5, size * 0.48
     dist = np.sqrt((xx - cx) ** 2 + (yy - cy) ** 2) / (size * 0.72)
-    spot = np.clip(1.0 - dist * 0.55, 0.55, 1.18)
+    spot = np.clip(1.0 - dist * 0.45, 0.65, 1.15)
     bg = np.clip(bg * spot[:, :, None], 0, 255)
     color_buf = bg.astype(np.uint8)
     z_buf = np.full((size, size), np.inf, dtype=np.float64)
@@ -371,13 +391,14 @@ def render_model_image(model, view="iso", anim_name=None, anim_time=0.0, size=51
     bmax = pts_arr.max(axis=0)
     center = (bmin + bmax) * 0.5
     span = np.max(bmax - bmin)
-    radius = max(span * 0.62, 6.0)
+    radius = max(span * (0.56 if view == "hero45" else 0.62), 6.0)
 
     view_dirs = {
-        "front": np.array([0.0, 0.14, -1.0]),
-        "back": np.array([0.0, 0.14, 1.0]),
-        "right": np.array([1.0, 0.14, 0.0]),
-        "left": np.array([-1.0, 0.14, 0.0]),
+        "front": np.array([0.0, 0.08, -1.0]),
+        "hero45": np.array([0.0, 0.0, 1.0]),
+        "back": np.array([0.0, 0.08, 1.0]),
+        "right": np.array([1.0, 0.08, 0.0]),
+        "left": np.array([-1.0, 0.08, 0.0]),
         "top": np.array([0.0, 1.0, -0.05]),
         "iso": np.array([0.72, 0.42, -0.78]),
     }
@@ -387,7 +408,7 @@ def render_model_image(model, view="iso", anim_name=None, anim_time=0.0, size=51
     view_mat = look_at_matrix(eye, center)
 
     # Orthographic projection fits full silhouette cleanly without extreme perspective distortion
-    ortho_half = radius * 1.15
+    ortho_half = radius * (1.06 if view == "hero45" else 1.15)
     half_px = size * 0.5
 
     def project(p):
@@ -398,18 +419,21 @@ def render_model_image(model, view="iso", anim_name=None, anim_time=0.0, size=51
         return sx, sy, depth
 
     # Subtle floor reference grid at y = min(0, bmin[1])
-    floor_y = 0.0 if bmin[1] >= -1.0 else bmin[1]
-    grid_img = Image.fromarray(color_buf, "RGB")
-    draw = ImageDraw.Draw(grid_img, "RGBA")
-    g_range = int(max(16, min(48, math.ceil(radius / 8.0) * 8)))
-    step = 8
-    for g in range(-g_range, g_range + 1, step):
-        col = (120, 95, 165, 58) if g == 0 else (90, 82, 128, 30)
-        p1, p2 = project((g, floor_y, -g_range)), project((g, floor_y, g_range))
-        draw.line([(p1[0], p1[1]), (p2[0], p2[1])], fill=col, width=1)
-        q1, q2 = project((-g_range, floor_y, g)), project((g_range, floor_y, g))
-        draw.line([(q1[0], q1[1]), (q2[0], q2[1])], fill=col, width=1)
-    color_buf = np.array(grid_img, dtype=np.uint8)
+    if not no_grid and view != "hero45":
+        floor_y = 0.0 if bmin[1] >= -1.0 else bmin[1]
+        grid_img = Image.fromarray(color_buf, "RGB")
+        draw = ImageDraw.Draw(grid_img, "RGBA")
+        g_range = int(max(16, min(48, math.ceil(radius / 8.0) * 8)))
+        step = 8
+        for g in range(-g_range, g_range + 1, step):
+            col = (120, 95, 165, 58) if g == 0 else (90, 82, 128, 30)
+            p1, p2 = project((g, floor_y, -g_range)), project((g, floor_y, g_range))
+            draw.line([(p1[0], p1[1]), (p2[0], p2[1])], fill=col, width=1)
+            q1, q2 = project((-g_range, floor_y, g)), project((g_range, floor_y, g))
+            draw.line([(q1[0], q1[1]), (q2[0], q2[1])], fill=col, width=1)
+        color_buf = np.array(grid_img, dtype=np.uint8)
+
+    clay_base = np.array([186.0, 174.0, 206.0], dtype=np.float32)
 
     # Rasterize triangles with Z-buffer & nearest-neighbor UV sampling
     for p0, p1, p2, uv0, uv1, uv2, shade, is_glow in tris:
@@ -458,10 +482,13 @@ def render_model_image(model, view="iso", anim_name=None, anim_time=0.0, size=51
 
         z_slice[final_mask] = z[final_mask]
         c_slice = color_buf[min_y:max_y + 1, min_x:max_x + 1]
-        rgb = rgba[final_mask, :3].astype(np.float32) * shade
-        if is_glow:
-            rgb = rgb + np.array([18.0, 6.0, 26.0], dtype=np.float32)
-        c_slice[final_mask] = np.clip(rgb, 0, 255).astype(np.uint8)
+        if clay:
+            c_slice[final_mask] = np.clip(clay_base * shade, 0, 255).astype(np.uint8)
+        else:
+            rgb = rgba[final_mask, :3].astype(np.float32) * shade
+            if is_glow:
+                rgb = rgb + np.array([10.0, 4.0, 14.0], dtype=np.float32)
+            c_slice[final_mask] = np.clip(rgb, 0, 255).astype(np.uint8)
 
     img = Image.fromarray(color_buf, "RGB")
     if label:
@@ -772,10 +799,12 @@ def main():
     p_ren = sub.add_parser("render")
     p_ren.add_argument("file")
     p_ren.add_argument("--out", required=True)
-    p_ren.add_argument("--view", default="iso", choices=["front", "right", "left", "back", "iso", "top"])
+    p_ren.add_argument("--view", default="iso", choices=["front", "hero45", "right", "left", "back", "iso", "top"])
     p_ren.add_argument("--anim", default=None)
     p_ren.add_argument("--time", type=float, default=0.0)
     p_ren.add_argument("--size", type=int, default=512)
+    p_ren.add_argument("--clay", action="store_true")
+    p_ren.add_argument("--no-grid", action="store_true")
 
     p_cs = sub.add_parser("contact-sheet")
     p_cs.add_argument("file")
@@ -821,7 +850,10 @@ def main():
 
     elif args.cmd == "render":
         model = json.load(open(args.file, encoding="utf-8"))
-        im = render_model_image(model, view=args.view, anim_name=args.anim, anim_time=args.time, size=args.size)
+        im = render_model_image(
+            model, view=args.view, anim_name=args.anim, anim_time=args.time,
+            size=args.size, clay=args.clay, no_grid=args.no_grid,
+        )
         os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
         im.save(args.out)
         print(f"rendered {args.out}")

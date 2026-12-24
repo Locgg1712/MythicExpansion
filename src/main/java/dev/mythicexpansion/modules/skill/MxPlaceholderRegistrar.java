@@ -2,7 +2,9 @@ package dev.mythicexpansion.modules.skill;
 
 import dev.mythicexpansion.core.integration.MythicMobsContextBuilder;
 import dev.mythicexpansion.modules.ai.AiAndBossEngine;
+import dev.mythicexpansion.modules.aura.AuraEngine;
 import dev.mythicexpansion.modules.damage.DamageEngine;
+import dev.mythicexpansion.modules.math.VectorMathEngine;
 import dev.mythicexpansion.modules.variable.VariableContext;
 import dev.mythicexpansion.modules.variable.VariableResolver;
 import dev.mythicexpansion.modules.weapon.WeaponCooldownManager;
@@ -14,6 +16,7 @@ import io.lumine.mythic.api.skills.SkillMetadata;
 import io.lumine.mythic.api.skills.placeholders.PlaceholderManager;
 import io.lumine.mythic.core.skills.placeholders.Placeholder;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 
@@ -37,6 +40,8 @@ import java.util.function.Function;
  *     <li>{@code <mx.damage.crit>} — returns whether last hit on entity was a critical hit</li>
  *     <li>{@code <mx.weapon.form>} — returns active form for player's held class weapon</li>
  *     <li>{@code <mx.weapon.cooldown.<trigger>>} — returns remaining cooldown seconds for trigger</li>
+ *     <li>{@code <mx.aura.stacks.<name>>} / {@code <mx.aura.remaining.<name>>} — terminable aura queries</li>
+ *     <li>{@code <mx.vec.forward|right|up|rotate.*>} / {@code <mx.angle.yaw|pitch>} / {@code <mx.bool.*>}</li>
  * </ul>
  */
 public final class MxPlaceholderRegistrar {
@@ -48,6 +53,7 @@ public final class MxPlaceholderRegistrar {
     private final WeaponRegistry weaponRegistry;
     private final WeaponSkillEngine weaponSkillEngine;
     private final WeaponCooldownManager weaponCooldownManager;
+    private final AuraEngine auraEngine;
 
     public MxPlaceholderRegistrar(VariableResolver variableResolver, Function<UUID, String> bossPhaseLookup) {
         this.variableResolver = variableResolver;
@@ -57,6 +63,7 @@ public final class MxPlaceholderRegistrar {
         this.weaponRegistry = null;
         this.weaponSkillEngine = null;
         this.weaponCooldownManager = null;
+        this.auraEngine = null;
     }
 
     public MxPlaceholderRegistrar(
@@ -64,7 +71,7 @@ public final class MxPlaceholderRegistrar {
             AiAndBossEngine aiAndBossEngine,
             DamageEngine damageEngine
     ) {
-        this(variableResolver, aiAndBossEngine, damageEngine, null, null, null);
+        this(variableResolver, aiAndBossEngine, damageEngine, null, null, null, null);
     }
 
     public MxPlaceholderRegistrar(
@@ -75,6 +82,18 @@ public final class MxPlaceholderRegistrar {
             WeaponSkillEngine weaponSkillEngine,
             WeaponCooldownManager weaponCooldownManager
     ) {
+        this(variableResolver, aiAndBossEngine, damageEngine, weaponRegistry, weaponSkillEngine, weaponCooldownManager, null);
+    }
+
+    public MxPlaceholderRegistrar(
+            VariableResolver variableResolver,
+            AiAndBossEngine aiAndBossEngine,
+            DamageEngine damageEngine,
+            WeaponRegistry weaponRegistry,
+            WeaponSkillEngine weaponSkillEngine,
+            WeaponCooldownManager weaponCooldownManager,
+            AuraEngine auraEngine
+    ) {
         this.variableResolver = variableResolver;
         this.aiAndBossEngine = aiAndBossEngine;
         this.bossPhaseLookup = aiAndBossEngine != null ? aiAndBossEngine::getCurrentPhase : id -> "none";
@@ -82,6 +101,7 @@ public final class MxPlaceholderRegistrar {
         this.weaponRegistry = weaponRegistry;
         this.weaponSkillEngine = weaponSkillEngine;
         this.weaponCooldownManager = weaponCooldownManager;
+        this.auraEngine = auraEngine;
     }
 
     @SuppressWarnings("removal")
@@ -203,6 +223,65 @@ public final class MxPlaceholderRegistrar {
             int decimals = parts.length > 1 ? Math.max(0, Math.min(10, variableResolver.resolveInt(parts[1].trim(), ctx, 0))) : 0;
             double scale = Math.pow(10.0, decimals);
             return formatNumber(Math.round(val * scale) / scale);
+        }));
+
+        manager.register("mx.aura.stacks", Placeholder.entity((entity, arg) -> {
+            if (entity == null || auraEngine == null || arg == null || arg.isBlank()) return "0";
+            return Integer.toString(auraEngine.getStacks(entity.getUniqueId(), arg.trim()));
+        }));
+
+        manager.register("mx.aura.remaining", Placeholder.entity((entity, arg) -> {
+            if (entity == null || auraEngine == null || arg == null || arg.isBlank()) return "0";
+            return String.format(Locale.ROOT, "%.1f", auraEngine.getRemainingSeconds(entity.getUniqueId(), arg.trim()));
+        }));
+
+        manager.register("mx.vec.forward", Placeholder.entity((entity, arg) -> {
+            if (entity == null || entity.getBukkitEntity() == null) return "0,0,1";
+            Location loc = entity.getBukkitEntity().getLocation();
+            return VectorMathEngine.forward(loc.getYaw(), loc.getPitch()).format();
+        }));
+
+        manager.register("mx.vec.right", Placeholder.entity((entity, arg) -> {
+            if (entity == null || entity.getBukkitEntity() == null) return "1,0,0";
+            Location loc = entity.getBukkitEntity().getLocation();
+            return VectorMathEngine.right(loc.getYaw()).format();
+        }));
+
+        manager.register("mx.vec.up", Placeholder.entity((entity, arg) -> {
+            if (entity == null || entity.getBukkitEntity() == null) return "0,1,0";
+            Location loc = entity.getBukkitEntity().getLocation();
+            return VectorMathEngine.up(loc.getYaw(), loc.getPitch()).format();
+        }));
+
+        manager.register("mx.vec.rotate", Placeholder.meta((meta, arg) -> {
+            if (arg == null || arg.isBlank()) return "0,0,0";
+            SkillMetadata skillMeta = meta instanceof SkillMetadata sm ? sm : null;
+            VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(skillMeta, null);
+            String[] parts = arg.split(",");
+            if (parts.length != 4) return "0,0,0";
+            double x = variableResolver.resolveDouble(parts[0].trim(), ctx, 0.0);
+            double y = variableResolver.resolveDouble(parts[1].trim(), ctx, 0.0);
+            double z = variableResolver.resolveDouble(parts[2].trim(), ctx, 0.0);
+            double deg = variableResolver.resolveDouble(parts[3].trim(), ctx, 0.0);
+            return VectorMathEngine.rotateY(x, y, z, deg).format();
+        }));
+
+        manager.register("mx.angle.yaw", Placeholder.entity((entity, arg) -> {
+            if (entity == null || entity.getBukkitEntity() == null) return "0";
+            return VectorMathEngine.formatDouble(VectorMathEngine.normalizeAngle(entity.getBukkitEntity().getLocation().getYaw()));
+        }));
+
+        manager.register("mx.angle.pitch", Placeholder.entity((entity, arg) -> {
+            if (entity == null || entity.getBukkitEntity() == null) return "0";
+            return VectorMathEngine.formatDouble(entity.getBukkitEntity().getLocation().getPitch());
+        }));
+
+        manager.register("mx.bool", Placeholder.meta((meta, arg) -> {
+            if (arg == null || arg.isBlank()) return "false";
+            SkillMetadata skillMeta = meta instanceof SkillMetadata sm ? sm : null;
+            VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(skillMeta, null);
+            double val = variableResolver.resolveDouble(arg.trim(), ctx, 0.0);
+            return Math.abs(val) > 1e-9 ? "true" : "false";
         }));
     }
 

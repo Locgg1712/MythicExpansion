@@ -49,11 +49,40 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
             case "spawners" -> handleSpawners(sender, args);
             case "weapon", "weapons" -> handleWeapon(sender, args);
             case "reload" -> handleReload(sender);
+            case "convert" -> handleConvert(sender, args);
             case "debug" -> handleDebug(sender, args);
             case "version" -> handleVersion(sender);
             default -> sendUsage(sender);
         }
         return true;
+    }
+
+    private void handleConvert(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("mythicexpansion.admin")) {
+            sender.sendMessage(Component.text("You lack permission: mythicexpansion.admin", NamedTextColor.RED));
+            return;
+        }
+        if (args.length < 2) {
+            sender.sendMessage(Component.text("Usage: /mx convert <packPath>", NamedTextColor.YELLOW));
+            return;
+        }
+        java.nio.file.Path source = java.nio.file.Path.of(args[1]);
+        if (!source.isAbsolute()) {
+            source = plugin.getDataFolder().toPath().resolve(source).normalize();
+        }
+        java.nio.file.Path output = source.resolveSibling(source.getFileName().toString() + "_mx_converted");
+        try {
+            var summary = plugin.getPackConverterEngine().convertDirectory(source, output);
+            sender.sendMessage(Component.text(
+                    "[MythicExpansion] Converted " + summary.filesWritten() + "/" + summary.filesScanned()
+                            + " YAML files (" + summary.linesConverted() + " lines updated, "
+                            + summary.manualReviewCount() + " manual review items) -> " + summary.outputDir(),
+                    NamedTextColor.GREEN
+            ));
+            sender.sendMessage(Component.text("Report: " + summary.reportPath(), NamedTextColor.GRAY));
+        } catch (java.io.IOException ex) {
+            sender.sendMessage(Component.text("[MythicExpansion] Convert failed: " + ex.getMessage(), NamedTextColor.RED));
+        }
     }
 
     private void handleWeapon(CommandSender sender, String[] args) {
@@ -192,6 +221,7 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(Component.text("Math AST Cache Entries: " + plugin.getExpressionEngine().cacheSize(), NamedTextColor.GRAY));
         sender.sendMessage(Component.text("Active Projectiles: " + plugin.getProjectileEngine().activeCount(), NamedTextColor.GRAY));
         sender.sendMessage(Component.text("Active Damage Auras: " + plugin.getDamageEngine().totalActiveAuraCount(), NamedTextColor.GRAY));
+        sender.sendMessage(Component.text("Active Terminable Auras: " + plugin.getAuraEngine().getActiveCount(), NamedTextColor.GRAY));
         Map<ComponentDescriptor.ComponentType, Integer> counts = plugin.getComponentRegistry().countsByType();
         sender.sendMessage(Component.text("Registered Components: " + counts + " (use '/mx debug registry' for details)", NamedTextColor.GRAY));
     }
@@ -203,7 +233,7 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
 
     private void sendUsage(CommandSender sender) {
         sender.sendMessage(Component.text(
-                "Usage: /mx <menu | mobs browse|edit | items browse|edit | spawners browse|edit | weapon list|give | reload | debug [registry] | version>",
+                "Usage: /mx <menu | mobs browse|edit | items browse|edit | spawners browse|edit | weapon list|give | convert <packPath> | reload | debug [registry] | version>",
                 NamedTextColor.YELLOW
         ));
     }
@@ -211,7 +241,7 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
-            return filterPrefix(List.of("menu", "mobs", "items", "spawners", "weapon", "reload", "debug", "version"), args[0]);
+            return filterPrefix(List.of("menu", "mobs", "items", "spawners", "weapon", "convert", "reload", "debug", "version"), args[0]);
         }
         if (args.length == 2 && (args[0].equalsIgnoreCase("mobs") || args[0].equalsIgnoreCase("items") || args[0].equalsIgnoreCase("spawners"))) {
             return filterPrefix(List.of("browse", "edit"), args[1]);

@@ -27,7 +27,15 @@ repositories {
     maven("https://repo.helpch.at/releases/") {
         name = "helpchat"
     }
+    flatDir {
+        dirs("libs")
+    }
     mavenCentral()
+}
+
+val localLibs by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
 }
 
 dependencies {
@@ -35,6 +43,7 @@ dependencies {
     compileOnly("io.lumine:Mythic-Dist:5.14.0")
     compileOnly("com.sk89q.worldedit:worldedit-bukkit:7.4.6")
     compileOnly("me.clip:placeholderapi:2.11.6")
+    localLibs(fileTree("libs") { include("*.jar") })
 
     testImplementation("io.papermc.paper:paper-api:26.3.build.277-stable")
     testImplementation("io.lumine:Mythic-Dist:5.14.0")
@@ -47,6 +56,7 @@ dependencies {
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
     options.release.set(25)
+    classpath = classpath + localLibs
 }
 
 tasks.processResources {

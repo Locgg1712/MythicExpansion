@@ -1,0 +1,207 @@
+package dev.mythicexpansion.modules.converter;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+/**
+ * Non-destructive YAML pack converter translating MythicMobs Premium + ModelEngine skill/mob lines
+ * into MythicMobs Free + MythicExpansion ({@code mx*}) + BetterModel equivalents, emitting a
+ * detailed {@code MIGRATION_REPORT.md} without ever modifying source files.
+ */
+public final class PackConverterEngine {
+
+    public record LineConversionResult(String convertedLine, boolean changed, String note) {}
+
+    public record DirectoryConversionSummary(
+            Path sourceDir,
+            Path outputDir,
+            int filesScanned,
+            int filesWritten,
+            int linesConverted,
+            int manualReviewCount,
+            Path reportPath
+    ) {}
+
+    private static final Pattern SKILL_LINE_PATTERN = Pattern.compile("^(\\s*-\\s*)([A-Za-z0-9_]+)(\\{[^}]*\\})?(.*)$");
+    private static final Pattern EIR_COND_PATTERN = Pattern.compile(
+            "@(?:EIR|EntitiesInRadius)\\{([^}]*?)conditions=\\[([^\\]]+)]([^}]*)}", Pattern.CASE_INSENSITIVE
+    );
+    private static final Pattern INLINE_MATH_PATTERN = Pattern.compile("(\\$\\[[^]]+]|<[^>]+>\\s*[*/+\\-]|\\b(?:sin|cos|tan|sqrt|floor|ceil|round|clamp)\\()", Pattern.CASE_INSENSITIVE);
+    private static final Pattern MODEL_MID_PATTERN = Pattern.compile("\\b(?:mid|model)=([A-Za-z0-9_\\-:]+)", Pattern.CASE_INSENSITIVE);
+
+    /**
+     * Converts a single MythicMobs YAML line safely, preserving indentation and comments.
+     */
+    public static LineConversionResult convertLine(String rawLine) {
+        if (rawLine == null || rawLine.isBlank()) {
+            return new LineConversionResult(rawLine == null ? "" : rawLine, false, null);
+        }
+        String trimmed = rawLine.trim();
+        if (trimmed.startsWith("#")) {
+            return new LineConversionResult(rawLine, false, null);
+        }
+
+        String line = rawLine;
+        boolean changed = false;
+        List<String> notes = new ArrayList<>();
+
+        // 1. Inline targeter conditions (@EIR / @EntitiesInRadius)
+        Matcher eir = EIR_COND_PATTERN.matcher(line);
+        if (eir.find()) {
+            String before = eir.group(1).trim();
+            String cond = eir.group(2).trim().replace(";", " AND ");
+            String after = eir.group(3).trim();
+            String joined = String.join(";", Stream.of(before, "conditions=\"" + cond + "\"", after)
+                    .filter(s -> !s.isBlank())
+                    .map(s -> s.replaceAll("^;+|;+$", ""))
+                    .toList());
+            line = eir.replaceFirst(Matcher.quoteReplacement("@mxEntitiesInRadius{" + joined + "}"));
+            changed = true;
+            notes.add("targeter @EIR conditions -> @mxEntitiesInRadius");
+        }
+
+        // 2. Skill mechanic line rewrites
+        Matcher m = SKILL_LINE_PATTERN.matcher(line);
+        if (m.matches()) {
+            String prefix = m.group(1);
+            String mech = m.group(2);
+            String args = m.group(3) != null ? m.group(3) : "";
+            String tail = m.group(4) != null ? m.group(4) : "";
+            String lowerMech = mech.toLowerCase(Locale.ROOT);
+            String lowerArgs = args.toLowerCase(Locale.ROOT);
+
+            String replacedMech = null;
+            if (lowerMech.equals("chainmissile") || lowerMech.equals("cmi")) {
+                replacedMech = "mxChainMissile";
+            } else if (lowerMech.equals("raytraceto")) {
+                replacedMech = "mxRaytraceTo";
+            } else if (lowerMech.equals("raytrace")) {
+                replacedMech = "mxRaytrace";
+            } else if (lowerMech.equals("wepaste") || lowerMech.equals("pasteschematic") || lowerMech.equals("fawepaste")) {
+                replacedMech = "mxPasteSchematic";
+            } else if (lowerMech.equals("wereplace") || lowerMech.equals("worldeditreplace")) {
+                replacedMech = "mxWeReplace";
+            } else if (lowerMech.equals("orbital") && (lowerArgs.contains("stopconditions") || lowerArgs.contains("hitconditions"))) {
+                replacedMech = "mxOrbital";
+            } else if (lowerMech.equals("missile") && hasPremiumProjectileArg(lowerArgs)) {
+                replacedMech = "mxMissile";
+            } else if (lowerMech.equals("projectile") && hasPremiumProjectileArg(lowerArgs)) {
+                replacedMech = "mxProjectile";
+            } else if (lowerMech.equals("damage") && (lowerArgs.contains("element=") || lowerArgs.contains("type=") || hasInlineMath(args))) {
+                replacedMech = "mxDamage";
+            } else if (lowerMech.equals("ondamaged") && (lowerArgs.contains("element=") || lowerArgs.contains("multiplier=") || lowerArgs.contains("modifier="))) {
+                replacedMech = "mxOnDamaged";
+            } else if (lowerMech.equals("model")) {
+                Matcher mid = MODEL_MID_PATTERN.matcher(args);
+                String modelId = mid.find() ? mid.group(1) : "unknown_model";
+                notes.add("MANUAL REVIEW: ModelEngine model{" + modelId + "} -> verify BetterModel bone/anim name");
+                return new LineConversionResult(prefix + "mxVfx{model=" + modelId + ";duration=40}" + tail, true,
+                        String.join("; ", notes));
+            } else if (lowerMech.equals("state")) {
+                notes.add("MANUAL REVIEW: ModelEngine state{} animation call -> bind to mxVfx{model=...;anim=...}");
+                return new LineConversionResult(line, changed, String.join("; ", notes));
+            } else if (!lowerMech.startsWith("mx") && (lowerArgs.contains("origin=@") || hasInlineMath(args))) {
+                String inner = (mech + args).replace("\"", "\\\"");
+                notes.add("wrapped built-in mechanic with inline math/origin into mxExec");
+                return new LineConversionResult(prefix + "mxExec{line=\"" + inner + "\"}" + tail, true,
+                        String.join("; ", notes));
+            }
+
+            if (replacedMech != null) {
+                line = prefix + replacedMech + args + tail;
+                changed = true;
+                notes.add(mech + " -> " + replacedMech);
+            }
+        }
+
+        return new LineConversionResult(line, changed, notes.isEmpty() ? null : String.join("; ", notes));
+    }
+
+    /**
+     * Converts all {@code .yml} / {@code .yaml} files in {@code sourceDir} into {@code outputDir}
+     * non-destructively and generates {@code MIGRATION_REPORT.md}.
+     */
+    public DirectoryConversionSummary convertDirectory(Path sourceDir, Path outputDir) throws IOException {
+        if (sourceDir == null || !Files.isDirectory(sourceDir)) {
+            throw new IOException("Source directory does not exist: " + sourceDir);
+        }
+        Files.createDirectories(outputDir);
+        int filesScanned = 0;
+        int filesWritten = 0;
+        int linesConverted = 0;
+        int manualReview = 0;
+        List<String> reportLines = new ArrayList<>();
+        reportLines.add("# MythicExpansion Pack Migration Report");
+        reportLines.add("");
+        reportLines.add("- **Source:** `" + sourceDir.toAbsolutePath() + "`");
+        reportLines.add("- **Output:** `" + outputDir.toAbsolutePath() + "`");
+        reportLines.add("");
+        reportLines.add("| File | Line | Action |");
+        reportLines.add("| :--- | ---: | :--- |");
+
+        try (Stream<Path> walk = Files.walk(sourceDir)) {
+            List<Path> yamlFiles = walk
+                    .filter(Files::isRegularFile)
+                    .filter(p -> {
+                        String n = p.getFileName().toString().toLowerCase(Locale.ROOT);
+                        return n.endsWith(".yml") || n.endsWith(".yaml");
+                    })
+                    .sorted()
+                    .toList();
+
+            for (Path src : yamlFiles) {
+                filesScanned++;
+                Path rel = sourceDir.relativize(src);
+                Path dst = outputDir.resolve(rel);
+                Files.createDirectories(dst.getParent());
+
+                List<String> inLines = Files.readAllLines(src, StandardCharsets.UTF_8);
+                List<String> outLines = new ArrayList<>(inLines.size());
+                for (int i = 0; i < inLines.size(); i++) {
+                    LineConversionResult res = convertLine(inLines.get(i));
+                    outLines.add(res.convertedLine());
+                    if (res.changed()) {
+                        linesConverted++;
+                    }
+                    if (res.note() != null) {
+                        if (res.note().contains("MANUAL REVIEW")) {
+                            manualReview++;
+                        }
+                        reportLines.add("| `" + rel + "` | " + (i + 1) + " | " + res.note() + " |");
+                    }
+                }
+                Files.write(dst, outLines, StandardCharsets.UTF_8);
+                filesWritten++;
+            }
+        }
+
+        reportLines.add("");
+        reportLines.add("## Summary");
+        reportLines.add("- Files scanned: **" + filesScanned + "**");
+        reportLines.add("- Files written: **" + filesWritten + "**");
+        reportLines.add("- Lines converted: **" + linesConverted + "**");
+        reportLines.add("- Manual review items: **" + manualReview + "**");
+
+        Path reportPath = outputDir.resolve("MIGRATION_REPORT.md");
+        Files.write(reportPath, reportLines, StandardCharsets.UTF_8);
+        return new DirectoryConversionSummary(sourceDir, outputDir, filesScanned, filesWritten, linesConverted, manualReview, reportPath);
+    }
+
+    private static boolean hasPremiumProjectileArg(String lowerArgs) {
+        return lowerArgs.contains("bounce=") || lowerArgs.contains("bounces=")
+                || lowerArgs.contains("hitconditions=") || lowerArgs.contains("stopconditions=")
+                || lowerArgs.contains("blockconditions=") || lowerArgs.contains("onbounce=");
+    }
+
+    private static boolean hasInlineMath(String text) {
+        return text != null && INLINE_MATH_PATTERN.matcher(text).find();
+    }
+}

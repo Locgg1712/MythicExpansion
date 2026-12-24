@@ -331,8 +331,21 @@ public final class AiAndBossEngine {
         Bukkit.getMobGoals().addGoal(mob, priority, goal);
     }
 
+    public void attachMoveTowardsConditional(
+            Mob mob, int priority, double range, double stopDistance, double speed,
+            ConditionExpressionParser.ConditionNode targetCond, ConditionExpressionParser.ConditionNode selfCond
+    ) {
+        warnIfUnsupportedAi(mob, "moveTowardsConditional");
+        double clampedRange = Math.min(range, config.getMaxAiDetectionRange());
+        MoveTowardsConditionalGoal goal = new MoveTowardsConditionalGoal(
+                plugin, mob, clampedRange, stopDistance, speed, targetCond, selfCond, evaluator, config.getAiGoalTickInterval()
+        );
+        Bukkit.getMobGoals().removeGoal(mob, goal.getKey());
+        Bukkit.getMobGoals().addGoal(mob, priority, goal);
+    }
+
     /**
-     * Mechanic ({@code mxAiGoal}, {@code mxDoNothing}, {@code mxFleeIf}, {@code mxNearestIf}) attaching Paper AI goals.
+     * Mechanic ({@code mxAiGoal}, {@code mxDoNothing}, {@code mxFleeIf}, {@code mxMoveIf}, {@code mxNearestIf}) attaching Paper AI goals.
      */
     public static final class MxAiGoalMechanic implements ITargetedEntitySkill, INoTargetSkill {
 
@@ -342,6 +355,7 @@ public final class AiAndBossEngine {
         private final int durationTicks;
         private final double range;
         private final double fleeDistance;
+        private final double stopDistance;
         private final double speed;
         private final ConditionExpressionParser.ConditionNode conditions;
         private final ConditionExpressionParser.ConditionNode selfConditions;
@@ -360,6 +374,7 @@ public final class AiAndBossEngine {
             this.durationTicks = config.getInteger(new String[]{"duration", "ticks", "d"}, 0);
             this.range = config.getDouble(new String[]{"range", "radius", "r"}, 16.0);
             this.fleeDistance = config.getDouble(new String[]{"distance", "fleeDistance", "fd"}, 10.0);
+            this.stopDistance = config.getDouble(new String[]{"stopDistance", "sd"}, 2.5);
             this.speed = config.getDouble(new String[]{"speed", "s"}, 1.2);
             this.conditions = ConditionExpressionParser.parse(config.getString(new String[]{"conditions", "cond", "c"}, "isLiving"));
             String selfRaw = config.getString(new String[]{"selfConditions", "selfCond"}, "");
@@ -393,6 +408,8 @@ public final class AiAndBossEngine {
                         engine.attachDoNothing(mob, priority, durationTicks, conditions, blockedTypes);
                 case "fleeconditional", "fleeif" ->
                         engine.attachFleeConditional(mob, priority, range, fleeDistance, speed, conditions, selfConditions);
+                case "movetowardsconditional", "moveif" ->
+                        engine.attachMoveTowardsConditional(mob, priority, range, stopDistance, speed, conditions, selfConditions);
                 case "nearestconditionaltarget", "nearestif" ->
                         engine.attachNearestConditionalTarget(mob, priority, range, conditions, priorityMode, targetSwitch, ignoreSameFaction, blacklist);
                 default -> {

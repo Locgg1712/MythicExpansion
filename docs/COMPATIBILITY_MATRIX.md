@@ -83,3 +83,17 @@ The following features are **MythicExpansion product extensions** and are explic
 - Central runtime registry: [`ComponentRegistry`](../src/main/java/dev/mythicexpansion/core/registry/ComponentRegistry.java) with full metadata (`id`, `type`, `aliases`, `introducedIn`, `requiresPremium`, `minMinecraft`, `maxMinecraft`, `platforms`, `status`, `tests`, `notes`), inspectable in-game via `/mx debug registry` and exportable via `ComponentRegistry.toYamlString()`.
 - Automated test matrix baseline: **MythicMobs Free 5.14.0 + Paper 26.3 (`26.3.build.277-stable`) + OpenJDK 25**.
 - Folia support is **not** claimed until dedicated region-scheduler verification is completed; Paper main-thread safety is enforced across all Bukkit API calls.
+
+---
+
+## 6. v2.0 Premium-Parity Power-Up & `/libs` Classpath
+
+- **Local `/libs` Classpath:** `build.gradle.kts` appends `libs/*.jar` (including `libs/target.jar`, MythicMobs 5.3.3 Premium reference) strictly **after** `io.lumine:Mythic-Dist:5.14.0` via a dedicated non-packaged `localLibs` configuration on `JavaCompile`. Nothing from `libs/` is shaded or redistributed into `MythicExpansion-*.jar`.
+- **New v2.0 Independent Engines (all via official MythicMobs 5.14.0 & Paper 26.3 APIs):**
+  - `mxAura` (`mxTerminable`, `mxChannel`, `mxBuff`), `mxRemoveAura`, `mxHasAura` — terminable aura/channel engine with `duration`, `interval`, `maxStacks`, `charges`, `terminateConditions`, `onTerminateSkill`, and cancel hooks (`cancelOnDeath`, `cancelOnDamage`, `cancelOnMove`).
+  - `mxOrbital` (`mxOrbit`) — 3D multi-point orbital engine with `stopConditions`, `hitConditions`, and optional `BetterModelBridge` VFX attachment.
+  - `mxMissile` (`mxHomingMissile`) — curving homing missile with `inertia`, `bounces`, `hitConditions`, `stopConditions`, and `blockConditions`.
+  - `VectorMathEngine` + `mxExec` (`mxRun`, `mxDynamic`) — directional vector/angle/boolean tokens (`<mx.vec.forward|right|up|rotate.*>`, `<mx.angle.yaw|pitch>`, `<mx.bool.*>`) and universal dynamic mechanic dispatcher with `origin=@targeter` and inline `conditions`.
+  - `mxMoveIf` (`mxMoveTowardsConditional`) + `MobAiAttachListener` — 4th zero-NMS Paper `MobGoals` goal and automatic attachment from `MythicExpansion.AIGoals` inside mob YAML files.
+  - `/mx convert <packPath>` (`PackConverterEngine`) — non-destructive Premium/ModelEngine YAML converter generating `<packPath>_mx_converted/` and `MIGRATION_REPORT.md`.
+

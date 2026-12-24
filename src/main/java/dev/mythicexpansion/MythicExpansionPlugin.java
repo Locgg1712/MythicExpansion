@@ -8,6 +8,9 @@ import dev.mythicexpansion.core.integration.PlaceholderApiBridge;
 import dev.mythicexpansion.core.integration.WorldEditBridge;
 import dev.mythicexpansion.core.registry.ComponentRegistry;
 import dev.mythicexpansion.modules.ai.AiAndBossEngine;
+import dev.mythicexpansion.modules.ai.MobAiAttachListener;
+import dev.mythicexpansion.modules.aura.AuraEngine;
+import dev.mythicexpansion.modules.converter.PackConverterEngine;
 import dev.mythicexpansion.modules.damage.DamageEngine;
 import dev.mythicexpansion.modules.damage.MythicDamageListener;
 import dev.mythicexpansion.modules.drop.DropAmountEngine;
@@ -16,7 +19,10 @@ import dev.mythicexpansion.modules.gui.MxCommand;
 import dev.mythicexpansion.modules.item.ItemAttributeEngine;
 import dev.mythicexpansion.modules.item.MythicItemGenerateListener;
 import dev.mythicexpansion.modules.math.ExpressionEngine;
+import dev.mythicexpansion.modules.math.VectorMathEngine;
 import dev.mythicexpansion.modules.projectile.ChainMissileEngine;
+import dev.mythicexpansion.modules.projectile.MissileEngine;
+import dev.mythicexpansion.modules.projectile.OrbitalEngine;
 import dev.mythicexpansion.modules.projectile.ProjectileEngine;
 import dev.mythicexpansion.modules.raytrace.RaytraceEngine;
 import dev.mythicexpansion.modules.scaling.MobScalingListener;
@@ -36,7 +42,9 @@ import io.lumine.mythic.bukkit.events.MythicMobDespawnEvent;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
@@ -53,6 +61,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
     private ItemsAdderBridge itemsAdderBridge;
 
     private ExpressionEngine expressionEngine;
+    private VectorMathEngine vectorMathEngine;
     private VariableStore variableStore;
     private VariableResolver variableResolver;
     private MetaSkillParameterService parameterService;
@@ -61,11 +70,15 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
     private ScalingEngine scalingEngine;
     private ItemAttributeEngine itemAttributeEngine;
     private DropAmountEngine dropAmountEngine;
+    private AuraEngine auraEngine;
     private ProjectileEngine projectileEngine;
+    private OrbitalEngine orbitalEngine;
+    private MissileEngine missileEngine;
     private ChainMissileEngine chainMissileEngine;
     private RaytraceEngine raytraceEngine;
     private WorldEditOperationLimiter worldEditLimiter;
     private AiAndBossEngine aiAndBossEngine;
+    private PackConverterEngine packConverterEngine;
     private WeaponRegistry weaponRegistry;
     private WeaponCooldownManager weaponCooldownManager;
     private WeaponSkillEngine weaponSkillEngine;
@@ -90,6 +103,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
                 pluginConfig.getMaxAstDepth(),
                 pluginConfig.getDivisionByZeroFallback()
         );
+        this.vectorMathEngine = new VectorMathEngine();
         this.variableStore = new VariableStore();
         this.variableResolver = new VariableResolver(expressionEngine, variableStore, papiBridge);
         this.parameterService = new MetaSkillParameterService(variableResolver);
@@ -98,11 +112,15 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         this.scalingEngine = new ScalingEngine(expressionEngine, pluginConfig);
         this.itemAttributeEngine = new ItemAttributeEngine(variableResolver);
         this.dropAmountEngine = new DropAmountEngine(variableResolver);
+        this.auraEngine = new AuraEngine(this, targeterConditionEvaluator, parameterService);
         this.projectileEngine = new ProjectileEngine(this, pluginConfig, damageEngine, targeterConditionEvaluator, parameterService);
+        this.orbitalEngine = new OrbitalEngine(this, betterModelBridge, targeterConditionEvaluator, parameterService);
+        this.missileEngine = new MissileEngine(this, targeterConditionEvaluator, parameterService);
         this.chainMissileEngine = new ChainMissileEngine(this, pluginConfig, damageEngine, targeterConditionEvaluator, parameterService);
         this.raytraceEngine = new RaytraceEngine(pluginConfig, damageEngine, targeterConditionEvaluator, parameterService);
         this.worldEditLimiter = new WorldEditOperationLimiter(pluginConfig);
         this.aiAndBossEngine = new AiAndBossEngine(this, pluginConfig, targeterConditionEvaluator, parameterService);
+        this.packConverterEngine = new PackConverterEngine();
         this.weaponRegistry = new WeaponRegistry(this, itemsAdderBridge, getLogger());
         this.weaponCooldownManager = new WeaponCooldownManager();
         this.weaponSkillEngine = new WeaponSkillEngine(
@@ -119,6 +137,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         pm.registerEvents(registrar, this);
         pm.registerEvents(new MythicDamageListener(damageEngine, parameterService), this);
         pm.registerEvents(new MobScalingListener(scalingEngine), this);
+        pm.registerEvents(new MobAiAttachListener(aiAndBossEngine, getLogger()), this);
         pm.registerEvents(new MythicItemGenerateListener(this, itemAttributeEngine), this);
         pm.registerEvents(weaponTriggerListener, this);
         pm.registerEvents(guiManager, this);
@@ -132,7 +151,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
             if (MythicBukkit.inst() != null && MythicBukkit.inst().getPlaceholderManager() != null) {
                 new MxPlaceholderRegistrar(
                         variableResolver, aiAndBossEngine, damageEngine,
-                        weaponRegistry, weaponSkillEngine, weaponCooldownManager
+                        weaponRegistry, weaponSkillEngine, weaponCooldownManager, auraEngine
                 ).registerAll(MythicBukkit.inst().getPlaceholderManager());
             }
         } catch (Throwable ex) {
@@ -160,6 +179,9 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         if (weaponTriggerListener != null) weaponTriggerListener.stopHoldTask();
         if (betterModelBridge != null) betterModelBridge.shutdown();
         if (weaponCooldownManager != null) weaponCooldownManager.clearAll();
+        if (auraEngine != null) auraEngine.shutdown();
+        if (orbitalEngine != null) orbitalEngine.shutdown();
+        if (missileEngine != null) missileEngine.shutdown();
         if (projectileEngine != null) projectileEngine.shutdown();
         if (chainMissileEngine != null) chainMissileEngine.shutdown();
         if (guiManager != null) guiManager.shutdown();
@@ -209,6 +231,20 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         cleanupEntityState(event.getEntity().getUniqueId());
     }
 
+    @EventHandler(ignoreCancelled = true)
+    public void onEntityDamage(EntityDamageEvent event) {
+        if (auraEngine != null) {
+            auraEngine.onEntityDamaged(event.getEntity().getUniqueId());
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onPlayerMove(PlayerMoveEvent event) {
+        if (auraEngine != null && event.hasChangedPosition()) {
+            auraEngine.onEntityMoved(event.getPlayer().getUniqueId(), event.getTo());
+        }
+    }
+
     @EventHandler
     public void onMythicMobDespawn(MythicMobDespawnEvent event) {
         if (event.getEntity() != null) {
@@ -218,6 +254,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
 
     private void cleanupEntityState(java.util.UUID id) {
         if (id == null) return;
+        if (auraEngine != null) auraEngine.clearEntity(id);
         variableStore.clearEntity(id);
         damageEngine.clearEntity(id);
         aiAndBossEngine.clearEntity(id);
@@ -230,6 +267,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
     public BetterModelBridge getBetterModelBridge() { return betterModelBridge; }
     public ItemsAdderBridge getItemsAdderBridge() { return itemsAdderBridge; }
     public ExpressionEngine getExpressionEngine() { return expressionEngine; }
+    public VectorMathEngine getVectorMathEngine() { return vectorMathEngine; }
     public VariableStore getVariableStore() { return variableStore; }
     public VariableResolver getVariableResolver() { return variableResolver; }
     public MetaSkillParameterService getParameterService() { return parameterService; }
@@ -238,11 +276,15 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
     public ScalingEngine getScalingEngine() { return scalingEngine; }
     public ItemAttributeEngine getItemAttributeEngine() { return itemAttributeEngine; }
     public DropAmountEngine getDropAmountEngine() { return dropAmountEngine; }
+    public AuraEngine getAuraEngine() { return auraEngine; }
     public ProjectileEngine getProjectileEngine() { return projectileEngine; }
+    public OrbitalEngine getOrbitalEngine() { return orbitalEngine; }
+    public MissileEngine getMissileEngine() { return missileEngine; }
     public ChainMissileEngine getChainMissileEngine() { return chainMissileEngine; }
     public RaytraceEngine getRaytraceEngine() { return raytraceEngine; }
     public WorldEditOperationLimiter getWorldEditLimiter() { return worldEditLimiter; }
     public AiAndBossEngine getAiAndBossEngine() { return aiAndBossEngine; }
+    public PackConverterEngine getPackConverterEngine() { return packConverterEngine; }
     public WeaponRegistry getWeaponRegistry() { return weaponRegistry; }
     public WeaponCooldownManager getWeaponCooldownManager() { return weaponCooldownManager; }
     public WeaponSkillEngine getWeaponSkillEngine() { return weaponSkillEngine; }

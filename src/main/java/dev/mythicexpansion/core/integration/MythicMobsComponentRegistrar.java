@@ -6,13 +6,17 @@ import dev.mythicexpansion.core.registry.ComponentDescriptor;
 import dev.mythicexpansion.core.registry.ComponentRegistry;
 import dev.mythicexpansion.core.registry.ImplementationStatus;
 import dev.mythicexpansion.modules.ai.AiAndBossEngine;
+import dev.mythicexpansion.modules.aura.MxAuraMechanic;
 import dev.mythicexpansion.modules.damage.MxDamageMechanic;
 import dev.mythicexpansion.modules.damage.MxOnDamagedMechanic;
 import dev.mythicexpansion.modules.drop.MxMathDrop;
 import dev.mythicexpansion.modules.projectile.ChainMissileEngine;
+import dev.mythicexpansion.modules.projectile.MissileEngine;
 import dev.mythicexpansion.modules.projectile.MxProjectileMechanic;
+import dev.mythicexpansion.modules.projectile.OrbitalEngine;
 import dev.mythicexpansion.modules.raytrace.RaytraceEngine;
 import dev.mythicexpansion.modules.skill.MxCapableCondition;
+import dev.mythicexpansion.modules.skill.MxExecMechanic;
 import dev.mythicexpansion.modules.skill.MxExprCondition;
 import dev.mythicexpansion.modules.skill.MxMathMechanic;
 import dev.mythicexpansion.modules.skill.MxPlaceholderRegistrar;
@@ -181,6 +185,52 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 List.of("WeaponEngineAndDashTest")
         ));
         registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.MECHANIC, "mxAura", List.of("mxTerminable", "mxChannel", "mxBuff"),
+                "aura-engine", CompatibilityLevel.HIGH,
+                "Terminable aura/channel/buff engine with duration, interval, maxStacks, charges, terminateConditions, onTerminateSkill, and cancel hooks",
+                "Independent equivalent of MythicMobs 5.14.0 TerminableMechanic",
+                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("AuraOrbitalMissileTest")
+        ));
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.MECHANIC, "mxRemoveAura", List.of("mxEndAura"),
+                "aura-engine", CompatibilityLevel.FULL,
+                "Removes or terminates an active mxAura on an entity", "",
+                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("AuraOrbitalMissileTest")
+        ));
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.MECHANIC, "mxOrbital", List.of("mxOrbit"),
+                "projectile-engine", CompatibilityLevel.HIGH,
+                "3D multi-point orbital projectile/VFX engine with stopConditions, hitConditions, and BetterModel VFX points",
+                "Independent equivalent of MythicMobs 5.14.0 OrbitalMechanic stopConditions",
+                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("AuraOrbitalMissileTest")
+        ));
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.MECHANIC, "mxMissile", List.of("mxHomingMissile"),
+                "projectile-engine", CompatibilityLevel.HIGH,
+                "Curving homing missile with smooth inertia steering, bounce, hitConditions, stopConditions, and blockConditions",
+                "Independent equivalent of MythicMobs 5.14.0 MissileMechanic Premium parameters",
+                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("AuraOrbitalMissileTest")
+        ));
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.MECHANIC, "mxExec", List.of("mxRun", "mxDynamic"),
+                "skill-engine", CompatibilityLevel.HIGH,
+                "Universal wrapper resolving $[...] math, vector/angle/boolean tokens, inline conditions, and origin=@targeter before executing built-in MythicMobs mechanics",
+                "Bridges Premium inline math/origin/condition workflows onto MythicMobs Free",
+                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("VectorExecAndConverterTest")
+        ));
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.CONDITION, "mxHasAura", List.of("mxAuraActive", "mxAuraStacks"),
+                "aura-engine", CompatibilityLevel.FULL,
+                "Checks whether an entity currently has an active mxAura with at least minStacks", "",
+                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("AuraOrbitalMissileTest")
+        ));
+        registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.CONDITION, "mxCapable", List.of("mxPremium"),
                 "skill-engine", CompatibilityLevel.HIGH,
                 "Reports MythicExpansion module availability without altering MythicMobs licensing", "",
@@ -256,6 +306,8 @@ public final class MythicMobsComponentRegistrar implements Listener {
         switch (name) {
             case "mxskill", "mxmetaskill" ->
                     event.register(new MxSkillMechanic(plugin.getParameterService(), plugin.getVariableResolver(), cfg));
+            case "mxexec", "mxrun", "mxdynamic" ->
+                    event.register(new MxExecMechanic(plugin.getVariableResolver(), plugin.getTargeterConditionEvaluator(), cfg));
             case "mxmath", "mxexprvar" ->
                     event.register(new MxMathMechanic(plugin.getVariableResolver(), plugin.getVariableStore(), cfg));
             case "mxorigin", "mxsetorigin" ->
@@ -265,8 +317,16 @@ public final class MythicMobsComponentRegistrar implements Listener {
             case "mxondamaged", "mxdamagemodifier", "mxelementshield" ->
                     event.register(new MxOnDamagedMechanic(
                             plugin.getDamageEngine(), plugin.getVariableResolver(), cfg));
+            case "mxaura", "mxterminable", "mxchannel", "mxbuff" ->
+                    event.register(new MxAuraMechanic(plugin.getAuraEngine(), cfg));
+            case "mxremoveaura", "mxendaura" ->
+                    event.register(new MxAuraMechanic.MxRemoveAuraMechanic(plugin.getAuraEngine(), cfg));
             case "mxprojectile", "mxbounceprojectile" ->
                     event.register(new MxProjectileMechanic(plugin.getProjectileEngine(), plugin.getVariableResolver(), cfg));
+            case "mxorbital", "mxorbit" ->
+                    event.register(new OrbitalEngine.MxOrbitalMechanic(plugin.getOrbitalEngine(), cfg));
+            case "mxmissile", "mxhomingmissile" ->
+                    event.register(new MissileEngine.MxMissileMechanic(plugin.getMissileEngine(), cfg));
             case "mxchainmissile", "mxchain", "mxcmi" ->
                     event.register(new ChainMissileEngine.MxChainMissileMechanic(plugin.getChainMissileEngine(), plugin.getVariableResolver(), cfg));
             case "mxraytrace" ->
@@ -287,6 +347,8 @@ public final class MythicMobsComponentRegistrar implements Listener {
                     event.register(new AiAndBossEngine.MxAiGoalMechanic(plugin.getAiAndBossEngine(), "doNothing", cfg));
             case "mxfleeif", "mxfleeconditional" ->
                     event.register(new AiAndBossEngine.MxAiGoalMechanic(plugin.getAiAndBossEngine(), "fleeConditional", cfg));
+            case "mxmoveif", "mxmovetowardsconditional" ->
+                    event.register(new AiAndBossEngine.MxAiGoalMechanic(plugin.getAiAndBossEngine(), "moveTowardsConditional", cfg));
             case "mxnearestif", "mxnearestconditionaltarget" ->
                     event.register(new AiAndBossEngine.MxAiGoalMechanic(plugin.getAiAndBossEngine(), "nearestConditionalTarget", cfg));
             case "mxbossphase", "mxphase" ->
@@ -314,6 +376,8 @@ public final class MythicMobsComponentRegistrar implements Listener {
                     event.register(new MxExprCondition(plugin.getVariableResolver(), cfg));
             case "mxform", "mxstance" ->
                     event.register(new MxFormMechanic.MxFormCondition(plugin.getWeaponSkillEngine(), cfg));
+            case "mxhasaura", "mxauraactive", "mxaurastacks" ->
+                    event.register(new MxAuraMechanic.MxHasAuraCondition(plugin.getAuraEngine(), cfg));
             default -> {}
         }
     }
@@ -356,7 +420,8 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 plugin.getDamageEngine(),
                 plugin.getWeaponRegistry(),
                 plugin.getWeaponSkillEngine(),
-                plugin.getWeaponCooldownManager()
+                plugin.getWeaponCooldownManager(),
+                plugin.getAuraEngine()
         ).registerAll(event.getManager());
     }
 

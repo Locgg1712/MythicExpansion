@@ -57,14 +57,14 @@ Status taxonomy (Section 1.2 of `MythicExpansion_Premium_Parity_Gap_Analysis.md`
 | Section | Area | Scope / Decision | Status | Notes |
 | --- | --- | --- | --- | --- |
 | **4.1** | Pack Loading (`PackOverrides`, `FileOverrides`, `Hidden: true`) | Managed natively by MythicMobs 5.14.0 core | `NOT_APPLICABLE` | MythicExpansion does not replace MythicMobs pack loading |
-| **4.2** | Menus | MythicMobs native menus remain untouched; MythicExpansion provides separate `/mx` GUI | `IMPLEMENTED` | `/mx` GUI is clearly separated as MythicExpansion product scope |
-| **4.3** | Mechanics (`OnDamaged` aura, damage changes, etc.) | Covered by `mxOnDamaged`, `mxDamage`, `mxSkill`, `mxOrigin`, `mxProjectile`, `mxChainMissile`, `mxRaytrace`, `mxWeReplace`, `mxPasteSchematic` | `IMPLEMENTED` (`PARTIAL` for optional WorldEdit) | WorldEdit/FAWE mechanics degrade gracefully when optional plugin is absent |
-| **4.4** | Conditions | `mxCapable`, `mxExpr`, inline composite boolean targeter/hit/AI conditions | `IMPLEMENTED` | Full parser + runtime AST tests |
+| **4.2** | Menus | MythicMobs native menus remain untouched; MythicExpansion provides both `/mx` GUI editor and user-declared YAML custom menus (`mxOpenMenu`, `/mx menu <id>`) | `IMPLEMENTED` | Supports placeholders, view/click conditions, skill callbacks, commands, and `closeOnClick` |
+| **4.3** | Mechanics (`OnDamaged` aura, damage changes, etc.) | Covered by `mxOnDamaged`, `mxDamage` (`bonusDamage`/`bonusDamageModifiers`/`tags`), `mxVarSkill`, `mxSkill`, `mxOrigin`, `mxProjectile` (`stopConditions`/`blockConditions`), `mxChainMissile`, `mxRaytrace`, `mxWeReplace`, `mxPasteSchematic` | `IMPLEMENTED` (`PARTIAL` for optional WorldEdit) | WorldEdit/FAWE mechanics degrade gracefully when optional plugin is absent |
+| **4.4** | Conditions | `mxCapable`, `mxExpr`, `mxHasAura`, `mxDamageHasTag`, `mxForm`, inline composite boolean targeter/hit/stop/block/AI conditions | `IMPLEMENTED` | Full parser + runtime AST tests |
 | **4.5** | Targeters (`bound`) | `@mxBound` (`@mxBounds`) | `IMPLEMENTED` | Cuboid, sphere, cylinder shapes, inclusive boundary check, world-mismatch guard, inline conditions |
-| **4.6** | Mobs & Conditional AI | Paper `MobGoals` conditional AI (`mxDoNothing`, `mxFleeIf`, `mxNearestIf`) + despawn cleanup | `IMPLEMENTED` | Zero NMS; compatible with Paper 26.3 |
+| **4.6** | Mobs & Conditional AI | Paper `MobGoals` conditional AI (5 goals: `mxDoNothing`, `mxFleeIf`, `mxMoveIf`, `mxNearestIf`, `mxGoToIf`) + YAML auto-attach (`MythicExpansion.AIGoals`) + despawn cleanup | `IMPLEMENTED` | Zero NMS; compatible with Paper 26.3 |
 | **4.7** | Triggers & Bounds | Geometric bounds (`cuboid`/`sphere`/`cylinder`, `x1/y1/z1`, `x2/y2/z2`) in `@mxBound`; native mob triggers remain in MythicMobs 5.14.0 core | `PARTIAL` | Bounds targeter implemented; native server triggers (`onTotemPop`, `onLeash`, etc.) belong to MythicMobs core |
-| **4.8** | Dialogs | Managed by MythicMobs 5.14.0 DialogManager | `NOT_APPLICABLE` | Explicitly out of MythicExpansion parity scope |
-| **4.9** | Placeholders | `<mx.math.*>`, `<mx.param.*>`, `<mx.var.*>`, `<mx.skill.power>`, `<mx.damage.post>`, `<mx.random.uuid>`, `<mx.round.*>`, `<item.droplevel>`, `<key\|default>` | `IMPLEMENTED` | Registered via `MythicPlaceholdersLoadEvent` + immediate startup fallback |
+| **4.8** | Dialogs | `DialogEngine` (`mxDialog`, `/mx dialog show`) via Paper/Minecraft 26.3 native Dialog API (`NOTICE`, `CONFIRMATION`, `MULTI_ACTION`) | `IMPLEMENTED` | Supports inputs (`TEXT`, `BOOLEAN`, `NUMBER_RANGE`), buttons, skill/command callbacks, and chat fallback |
+| **4.9** | Placeholders | `<mx.math.*>`, `<mx.param.*>`, `<mx.var.*>`, `<mx.skill.power>`, `<mx.damage.post|tags>`, `<mx.random.uuid>`, `<mx.round.*>`, `<mx.if.*>`, `<mx.duration.*>`, `<mx.color.*>`, `<mx.iter.index|count>`, `<item.droplevel>`, `<key\|default>` | `IMPLEMENTED` | Registered via `MythicPlaceholdersLoadEvent` + immediate startup fallback |
 | **4.10** | Items & Components (MC 26.3) | Dynamic math/placeholder item attributes via `MythicMobItemGenerateEvent` | `IMPLEMENTED` | Native MC 26.3 item components (`UseEffects`, `SwingAnimation`, etc.) handled by MythicMobs 5.14.0 core without version-unsafe serialization |
 
 ---
@@ -86,14 +86,20 @@ The following features are **MythicExpansion product extensions** and are explic
 
 ---
 
-## 6. v2.0 Premium-Parity Power-Up & `/libs` Classpath
+## 6. v2.0.0 Full Premium-Parity Upgrade & `/libs` Classpath
 
-- **Local `/libs` Classpath:** `build.gradle.kts` appends `libs/*.jar` (including `libs/target.jar`, MythicMobs 5.3.3 Premium reference) strictly **after** `io.lumine:Mythic-Dist:5.14.0` via a dedicated non-packaged `localLibs` configuration on `JavaCompile`. Nothing from `libs/` is shaded or redistributed into `MythicExpansion-*.jar`.
-- **New v2.0 Independent Engines (all via official MythicMobs 5.14.0 & Paper 26.3 APIs):**
-  - `mxAura` (`mxTerminable`, `mxChannel`, `mxBuff`), `mxRemoveAura`, `mxHasAura` — terminable aura/channel engine with `duration`, `interval`, `maxStacks`, `charges`, `terminateConditions`, `onTerminateSkill`, and cancel hooks (`cancelOnDeath`, `cancelOnDamage`, `cancelOnMove`).
-  - `mxOrbital` (`mxOrbit`) — 3D multi-point orbital engine with `stopConditions`, `hitConditions`, and optional `BetterModelBridge` VFX attachment.
-  - `mxMissile` (`mxHomingMissile`) — curving homing missile with `inertia`, `bounces`, `hitConditions`, `stopConditions`, and `blockConditions`.
-  - `VectorMathEngine` + `mxExec` (`mxRun`, `mxDynamic`) — directional vector/angle/boolean tokens (`<mx.vec.forward|right|up|rotate.*>`, `<mx.angle.yaw|pitch>`, `<mx.bool.*>`) and universal dynamic mechanic dispatcher with `origin=@targeter` and inline `conditions`.
-  - `mxMoveIf` (`mxMoveTowardsConditional`) + `MobAiAttachListener` — 4th zero-NMS Paper `MobGoals` goal and automatic attachment from `MythicExpansion.AIGoals` inside mob YAML files.
-  - `/mx convert <packPath>` (`PackConverterEngine`) — non-destructive Premium/ModelEngine YAML converter generating `<packPath>_mx_converted/` and `MIGRATION_REPORT.md`.
+- **Local `/libs` Classpath:** `build.gradle.kts` appends `libs/**/*.jar` (excluding `MythicExpansion-*.jar`) in deterministic alphabetical order — `libs/MythicMobs-5.13.1-community.1.jar` (MythicMobs 5.13.1 reference from `target3.zip`) before `libs/target.jar` (MythicMobs 5.3.3 Premium reference) — strictly **after** `io.lumine:Mythic-Dist:5.14.0` on both `JavaCompile` and `test` classpaths via a dedicated non-packaged `localLibs` configuration. Nothing from `libs/` is shaded or redistributed into `MythicExpansion-*.jar`.
+- **v2.0.0 Independent Engines (all via official MythicMobs 5.14.0 & Paper 26.3 APIs):**
+  - `mxOpenMenu` (`mxCustomMenu`, `mxMenu`) + `/mx menu <list|<id>> [player]` — user-declared YAML custom menus with placeholders, view/click conditions, skill callbacks, commands, and `closeOnClick`.
+  - `mxDialog` (`mxShowDialog`) + `/mx dialog <list|show <id> [player]>` — native Paper/Minecraft 26.3 Dialog API (`NOTICE`, `CONFIRMATION`, `MULTI_ACTION`) with `TEXT`/`BOOLEAN`/`NUMBER_RANGE` inputs, callbacks, and chat fallback.
+  - `mxCommandSkill` (`CommandSkillEngine`) + `/mx cmdskill <list|reload>` — dynamic slash commands registered via Paper `CommandMap` mapped directly to MythicSkills with permissions, cooldowns, named params, and tab completion.
+  - `mxDamage` v2 (`bonusDamage`, `bonusDamageModifiers`, `tags`) + `mxDamageHasTag` (`mxHasDamageTag`) condition + `<mx.damage.tags>`.
+  - `mxProjectile` v2 (`stopConditions`, `blockConditions`) in `ProjectileEngine` & `MxProjectileMechanic`.
+  - `mxGoToIf` (`GoToLocationConditionalGoal`) — 5th zero-NMS Paper `MobGoals` goal (absolute or relative coordinates with arrival radius and `stopOnArrival`), auto-attached via `MythicExpansion.AIGoals`.
+  - Per-world & multi-stat `WorldScaling` (`scaling.worlds.<world>` with `health-equation`, `damage-equation`, `armor-equation`, `speed-equation`; precedence `mob > world > global`).
+  - `mxVarSkill` (`mxMetaVarSkill`) + placeholders `<mx.if.*>`, `<mx.duration.*>`, `<mx.color.*>`, `<mx.iter.index>`, `<mx.iter.count>`.
+  - `mxAura` (`mxTerminable`, `mxChannel`, `mxBuff`), `mxRemoveAura`, `mxHasAura` — extended with `onAttackSkill`, `onShootSkill`, `onDeathSkill`, and `rebound` projectile reflection.
+  - `mxOrbital` (`mxOrbit`), `mxMissile` (`mxHomingMissile`), `VectorMathEngine`, `mxExec` (`mxRun`, `mxDynamic`), `mxMoveIf` (`mxMoveTowardsConditional`).
+  - `/mx convert <packPath>` (`PackConverterEngine`) — expanded non-destructive converter covering `showDialog`, `openCustomMenu`, `aura`/`terminable`, `metavariableskill`, `goToLocationConditional`, `@bound`, parameterized `skill`/`metaskill`, and `bonusDamage`/`tags`.
+
 

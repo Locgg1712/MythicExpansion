@@ -344,8 +344,21 @@ public final class AiAndBossEngine {
         Bukkit.getMobGoals().addGoal(mob, priority, goal);
     }
 
+    public void attachGoToLocationConditional(
+            Mob mob, int priority, double x, double y, double z, boolean relative,
+            double arrivalRadius, double speed, boolean stopOnArrival,
+            ConditionExpressionParser.ConditionNode selfCond
+    ) {
+        warnIfUnsupportedAi(mob, "goToLocationConditional");
+        GoToLocationConditionalGoal goal = new GoToLocationConditionalGoal(
+                plugin, mob, x, y, z, relative, arrivalRadius, speed, stopOnArrival, selfCond, evaluator, config.getAiGoalTickInterval()
+        );
+        Bukkit.getMobGoals().removeGoal(mob, goal.getKey());
+        Bukkit.getMobGoals().addGoal(mob, priority, goal);
+    }
+
     /**
-     * Mechanic ({@code mxAiGoal}, {@code mxDoNothing}, {@code mxFleeIf}, {@code mxMoveIf}, {@code mxNearestIf}) attaching Paper AI goals.
+     * Mechanic ({@code mxAiGoal}, {@code mxDoNothing}, {@code mxFleeIf}, {@code mxMoveIf}, {@code mxNearestIf}, {@code mxGoToIf}) attaching Paper AI goals.
      */
     public static final class MxAiGoalMechanic implements ITargetedEntitySkill, INoTargetSkill {
 
@@ -357,6 +370,12 @@ public final class AiAndBossEngine {
         private final double fleeDistance;
         private final double stopDistance;
         private final double speed;
+        private final double destX;
+        private final double destY;
+        private final double destZ;
+        private final boolean relative;
+        private final double arrivalRadius;
+        private final boolean stopOnArrival;
         private final ConditionExpressionParser.ConditionNode conditions;
         private final ConditionExpressionParser.ConditionNode selfConditions;
         private final NearestConditionalTargetGoal.PriorityMode priorityMode;
@@ -376,6 +395,12 @@ public final class AiAndBossEngine {
             this.fleeDistance = config.getDouble(new String[]{"distance", "fleeDistance", "fd"}, 10.0);
             this.stopDistance = config.getDouble(new String[]{"stopDistance", "sd"}, 2.5);
             this.speed = config.getDouble(new String[]{"speed", "s"}, 1.2);
+            this.destX = config.getDouble(new String[]{"x"}, 0.0);
+            this.destY = config.getDouble(new String[]{"y"}, 0.0);
+            this.destZ = config.getDouble(new String[]{"z"}, 0.0);
+            this.relative = config.getBoolean(new String[]{"relative", "rel"}, false);
+            this.arrivalRadius = config.getDouble(new String[]{"arrivalRadius", "arrival", "radius", "r"}, 1.5);
+            this.stopOnArrival = config.getBoolean(new String[]{"stopOnArrival", "once"}, true);
             this.conditions = ConditionExpressionParser.parse(config.getString(new String[]{"conditions", "cond", "c"}, "isLiving"));
             String selfRaw = config.getString(new String[]{"selfConditions", "selfCond"}, "");
             this.selfConditions = selfRaw.isBlank() ? null : ConditionExpressionParser.parse(selfRaw);
@@ -412,6 +437,9 @@ public final class AiAndBossEngine {
                         engine.attachMoveTowardsConditional(mob, priority, range, stopDistance, speed, conditions, selfConditions);
                 case "nearestconditionaltarget", "nearestif" ->
                         engine.attachNearestConditionalTarget(mob, priority, range, conditions, priorityMode, targetSwitch, ignoreSameFaction, blacklist);
+                case "gotolocationconditional", "gotoif", "mxgotoif" ->
+                        engine.attachGoToLocationConditional(mob, priority, destX, destY, destZ, relative, arrivalRadius, speed, stopOnArrival,
+                                selfConditions != null ? selfConditions : conditions);
                 default -> {
                     return SkillResult.INVALID_CONFIG;
                 }

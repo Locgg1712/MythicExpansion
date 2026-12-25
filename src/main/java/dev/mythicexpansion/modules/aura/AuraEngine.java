@@ -45,7 +45,11 @@ public final class AuraEngine {
             String onTerminateSkill,
             boolean cancelOnDeath,
             boolean cancelOnDamage,
-            boolean cancelOnMove
+            boolean cancelOnMove,
+            String onAttackSkill,
+            String onShootSkill,
+            String onDeathSkill,
+            boolean reboundProjectiles
     ) {
         public AuraConfig {
             name = (name == null || name.isBlank()) ? "mx_aura" : name.trim().toLowerCase(Locale.ROOT);
@@ -58,6 +62,30 @@ public final class AuraEngine {
             onEndSkill = onEndSkill == null ? "" : onEndSkill.trim();
             terminateConditionsRaw = terminateConditionsRaw == null ? "" : terminateConditionsRaw.trim();
             onTerminateSkill = onTerminateSkill == null ? "" : onTerminateSkill.trim();
+            onAttackSkill = onAttackSkill == null ? "" : onAttackSkill.trim();
+            onShootSkill = onShootSkill == null ? "" : onShootSkill.trim();
+            onDeathSkill = onDeathSkill == null ? "" : onDeathSkill.trim();
+        }
+
+        public AuraConfig(
+                String name,
+                int durationTicks,
+                int intervalTicks,
+                int maxStacks,
+                int charges,
+                String onStartSkill,
+                String onTickSkill,
+                String onEndSkill,
+                String terminateConditionsRaw,
+                String onTerminateSkill,
+                boolean cancelOnDeath,
+                boolean cancelOnDamage,
+                boolean cancelOnMove
+        ) {
+            this(name, durationTicks, intervalTicks, maxStacks, charges,
+                    onStartSkill, onTickSkill, onEndSkill, terminateConditionsRaw, onTerminateSkill,
+                    cancelOnDeath, cancelOnDamage, cancelOnMove,
+                    "", "", "", false);
         }
     }
 
@@ -263,6 +291,112 @@ public final class AuraEngine {
         for (String name : toTerminate) {
             removeAura(entityId, name, true);
         }
+    }
+
+    /**
+     * Triggers {@code onAttackSkill} for active auras on an attacker. Returns the list of triggered skill names.
+     */
+    public List<String> onEntityAttack(UUID attackerId, Entity victim) {
+        if (attackerId == null) return List.of();
+        Map<String, ActiveAura> map = activeByEntity.get(attackerId);
+        if (map == null || map.isEmpty()) return List.of();
+        long now = clockMillis.getAsLong();
+        List<String> triggered = new ArrayList<>();
+        for (ActiveAura aura : new ArrayList<>(map.values())) {
+            if (now >= aura.expiresAtMillis) continue;
+            if (!aura.config.onAttackSkill().isBlank()) {
+                triggered.add(aura.config.onAttackSkill());
+                Entity target = victim != null ? victim : safeGetEntity(attackerId);
+                if (target != null) {
+                    fireSkill(aura, aura.config.onAttackSkill(), target);
+                }
+            }
+        }
+        return triggered;
+    }
+
+    /**
+     * Triggers {@code onShootSkill} for active auras on a projectile shooter. Returns the list of triggered skill names.
+     */
+    public List<String> onEntityShoot(UUID shooterId, Entity projectile) {
+        if (shooterId == null) return List.of();
+        Map<String, ActiveAura> map = activeByEntity.get(shooterId);
+        if (map == null || map.isEmpty()) return List.of();
+        long now = clockMillis.getAsLong();
+        List<String> triggered = new ArrayList<>();
+        for (ActiveAura aura : new ArrayList<>(map.values())) {
+            if (now >= aura.expiresAtMillis) continue;
+            if (!aura.config.onShootSkill().isBlank()) {
+                triggered.add(aura.config.onShootSkill());
+                Entity shooter = safeGetEntity(shooterId);
+                if (shooter != null) {
+                    fireSkill(aura, aura.config.onShootSkill(), shooter);
+                }
+            }
+        }
+        return triggered;
+    }
+
+    /**
+     * Triggers {@code onDeathSkill} for active auras on a dying entity before {@link #clearEntity(UUID)}.
+     */
+    public List<String> onEntityDeath(UUID entityId) {
+        if (entityId == null) return List.of();
+        Map<String, ActiveAura> map = activeByEntity.get(entityId);
+        if (map == null || map.isEmpty()) return List.of();
+        long now = clockMillis.getAsLong();
+        List<String> triggered = new ArrayList<>();
+        for (ActiveAura aura : new ArrayList<>(map.values())) {
+            if (now >= aura.expiresAtMillis) continue;
+            if (!aura.config.onDeathSkill().isBlank()) {
+                triggered.add(aura.config.onDeathSkill());
+                fireSkill(aura, aura.config.onDeathSkill());
+            }
+        }
+        return triggered;
+    }
+
+    /**
+     * Pure testable helper reversing an incoming projectile velocity for {@code ProjectileReboundAuraComponent}.
+     */
+    public static org.bukkit.util.Vector computeReboundVelocity(org.bukkit.util.Vector incoming) {
+        if (incoming == null) {
+            return new org.bukkit.util.Vector(0, 0, 0);
+        }
+        return incoming.clone().multiply(-1.0);
+    }
+
+    /**
+     * Reflects an incoming Bukkit projectile back along its inverse vector if the victim has an active
+     * rebound aura. Consumes one charge when the aura is charge-limited.
+     */
+    public boolean tryReboundProjectile(UUID victimId, org.bukkit.entity.Projectile projectile) {
+        if (victimId == null || projectile == null) return false;
+        Map<String, ActiveAura> map = activeByEntity.get(victimId);
+        if (map == null || map.isEmpty()) return false;
+        long now = clockMillis.getAsLong();
+        for (ActiveAura aura : new ArrayList<>(map.values())) {
+            if (now >= aura.expiresAtMillis || !aura.config.reboundProjectiles()) continue;
+            projectile.setVelocity(computeReboundVelocity(projectile.getVelocity()));
+            if (aura.config.charges() > 0) {
+                consumeCharge(victimId, aura.config.name());
+            }
+            return true;
+        }
+        return false;
+    }
+
+    public boolean hasReboundAura(UUID entityId) {
+        if (entityId == null) return false;
+        Map<String, ActiveAura> map = activeByEntity.get(entityId);
+        if (map == null || map.isEmpty()) return false;
+        long now = clockMillis.getAsLong();
+        for (ActiveAura aura : map.values()) {
+            if (now < aura.expiresAtMillis && aura.config.reboundProjectiles()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public void clearEntity(UUID entityId) {

@@ -33,7 +33,7 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (args.length == 0 || args[0].equalsIgnoreCase("menu")) {
+        if (args.length == 0) {
             if (!(sender instanceof Player player)) {
                 sender.sendMessage(Component.text("GUI menu can only be opened in-game.", NamedTextColor.RED));
                 return true;
@@ -44,6 +44,9 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
 
         String sub = args[0].toLowerCase(Locale.ROOT);
         switch (sub) {
+            case "menu" -> handleMenu(sender, args);
+            case "dialog", "dialogs" -> handleDialog(sender, args);
+            case "cmdskill", "cmdskills", "commands" -> handleCmdSkill(sender, args);
             case "mobs" -> handleMobs(sender, args);
             case "items" -> handleItems(sender, args);
             case "spawners" -> handleSpawners(sender, args);
@@ -57,9 +60,100 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
         return true;
     }
 
+    private void handleMenu(CommandSender sender, String[] args) {
+        if (args.length < 2) {
+            if (!(sender instanceof Player player)) {
+                sender.sendMessage(Component.text("GUI menu can only be opened in-game.", NamedTextColor.RED));
+                return;
+            }
+            guiManager.openMainMenu(player);
+            return;
+        }
+        if (args[1].equalsIgnoreCase("list")) {
+            var ids = plugin.getCustomMenuEngine().listMenuIds();
+            sender.sendMessage(Component.text("=== Custom YAML Menus (" + ids.size() + ") ===", NamedTextColor.GOLD));
+            sender.sendMessage(Component.text(ids.isEmpty() ? "(none)" : String.join(", ", ids), NamedTextColor.GRAY));
+            return;
+        }
+        if (!sender.hasPermission("mythicexpansion.gui.custommenu") && !sender.hasPermission("mythicexpansion.admin")) {
+            sender.sendMessage(Component.text("You lack permission: mythicexpansion.gui.custommenu", NamedTextColor.RED));
+            return;
+        }
+        String menuId = args[1];
+        Player target;
+        if (args.length >= 3) {
+            target = org.bukkit.Bukkit.getPlayerExact(args[2]);
+            if (target == null) {
+                sender.sendMessage(Component.text("Player not found: " + args[2], NamedTextColor.RED));
+                return;
+            }
+        } else if (sender instanceof Player p) {
+            target = p;
+        } else {
+            sender.sendMessage(Component.text("Console must specify a player: /mx menu <menuId> <player>", NamedTextColor.YELLOW));
+            return;
+        }
+        if (!plugin.getCustomMenuEngine().openMenu(target, menuId, null)) {
+            sender.sendMessage(Component.text("Unknown custom menu: " + menuId + " (use /mx menu list)", NamedTextColor.RED));
+        }
+    }
+
+    private void handleDialog(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("mythicexpansion.dialog") && !sender.hasPermission("mythicexpansion.admin")) {
+            sender.sendMessage(Component.text("You lack permission: mythicexpansion.dialog", NamedTextColor.RED));
+            return;
+        }
+        if (args.length < 2 || args[1].equalsIgnoreCase("list")) {
+            var ids = plugin.getDialogEngine().listDialogIds();
+            sender.sendMessage(Component.text("=== Registered Dialogs (" + ids.size() + ") ===", NamedTextColor.AQUA));
+            sender.sendMessage(Component.text(ids.isEmpty() ? "(none)" : String.join(", ", ids), NamedTextColor.GRAY));
+            return;
+        }
+        if (args[1].equalsIgnoreCase("show") && args.length >= 3) {
+            String dialogId = args[2];
+            Player target;
+            if (args.length >= 4) {
+                target = org.bukkit.Bukkit.getPlayerExact(args[3]);
+                if (target == null) {
+                    sender.sendMessage(Component.text("Player not found: " + args[3], NamedTextColor.RED));
+                    return;
+                }
+            } else if (sender instanceof Player p) {
+                target = p;
+            } else {
+                sender.sendMessage(Component.text("Console must specify a player: /mx dialog show <dialogId> <player>", NamedTextColor.YELLOW));
+                return;
+            }
+            if (!plugin.getDialogEngine().showDialog(target, dialogId, null)) {
+                sender.sendMessage(Component.text("Unknown dialog: " + dialogId + " (use /mx dialog list)", NamedTextColor.RED));
+            }
+            return;
+        }
+        sender.sendMessage(Component.text("Usage: /mx dialog <list | show <dialogId> [player]>", NamedTextColor.YELLOW));
+    }
+
+    private void handleCmdSkill(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("mythicexpansion.cmdskill") && !sender.hasPermission("mythicexpansion.admin")) {
+            sender.sendMessage(Component.text("You lack permission: mythicexpansion.cmdskill", NamedTextColor.RED));
+            return;
+        }
+        if (args.length >= 2 && args[1].equalsIgnoreCase("reload")) {
+            int loaded = plugin.loadCommandSkills(false);
+            sender.sendMessage(Component.text("[MythicExpansion] Reloaded " + loaded + " CommandSkill(s).", NamedTextColor.GREEN));
+            return;
+        }
+        var ids = plugin.getCommandSkillEngine().listIds();
+        sender.sendMessage(Component.text("=== Registered CommandSkills (" + ids.size() + ") ===", NamedTextColor.LIGHT_PURPLE));
+        for (String id : ids) {
+            plugin.getCommandSkillEngine().getDefinition(id).ifPresent(def ->
+                    sender.sendMessage(Component.text("- /" + def.commandName() + " -> " + def.skill()
+                            + " (cd=" + (def.cooldownMillis() / 1000.0) + "s)", NamedTextColor.GRAY)));
+        }
+    }
+
     private void handleConvert(CommandSender sender, String[] args) {
-        if (!sender.hasPermission("mythicexpansion.admin")) {
-            sender.sendMessage(Component.text("You lack permission: mythicexpansion.admin", NamedTextColor.RED));
+        if (!sender.hasPermission("mythicexpansion.convert") && !sender.hasPermission("mythicexpansion.admin")) {
+            sender.sendMessage(Component.text("You lack permission: mythicexpansion.convert", NamedTextColor.RED));
             return;
         }
         if (args.length < 2) {
@@ -218,6 +312,9 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
                 + " (activeVfx=" + plugin.getBetterModelBridge().getActiveTrackerCount() + ")", NamedTextColor.GRAY));
         sender.sendMessage(Component.text("ItemsAdder: " + plugin.getItemsAdderBridge().isAvailable(), NamedTextColor.GRAY));
         sender.sendMessage(Component.text("Registered Weapons: " + plugin.getWeaponRegistry().listAll().size(), NamedTextColor.GRAY));
+        sender.sendMessage(Component.text("Custom Menus: " + plugin.getCustomMenuEngine().listMenuIds().size(), NamedTextColor.GRAY));
+        sender.sendMessage(Component.text("Dialogs: " + plugin.getDialogEngine().listDialogIds().size(), NamedTextColor.GRAY));
+        sender.sendMessage(Component.text("CommandSkills: " + plugin.getCommandSkillEngine().count(), NamedTextColor.GRAY));
         sender.sendMessage(Component.text("Math AST Cache Entries: " + plugin.getExpressionEngine().cacheSize(), NamedTextColor.GRAY));
         sender.sendMessage(Component.text("Active Projectiles: " + plugin.getProjectileEngine().activeCount(), NamedTextColor.GRAY));
         sender.sendMessage(Component.text("Active Damage Auras: " + plugin.getDamageEngine().totalActiveAuraCount(), NamedTextColor.GRAY));
@@ -233,7 +330,7 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
 
     private void sendUsage(CommandSender sender) {
         sender.sendMessage(Component.text(
-                "Usage: /mx <menu | mobs browse|edit | items browse|edit | spawners browse|edit | weapon list|give | convert <packPath> | reload | debug [registry] | version>",
+                "Usage: /mx <menu [list|<id>] | dialog <list|show <id>> | cmdskill <list|reload> | mobs browse|edit | items browse|edit | spawners browse|edit | weapon list|give | convert <packPath> | reload | debug [registry] | version>",
                 NamedTextColor.YELLOW
         ));
     }
@@ -241,7 +338,22 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
-            return filterPrefix(List.of("menu", "mobs", "items", "spawners", "weapon", "convert", "reload", "debug", "version"), args[0]);
+            return filterPrefix(List.of("menu", "dialog", "cmdskill", "mobs", "items", "spawners", "weapon", "convert", "reload", "debug", "version"), args[0]);
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("menu")) {
+            List<String> opts = new ArrayList<>();
+            opts.add("list");
+            opts.addAll(plugin.getCustomMenuEngine().listMenuIds());
+            return filterPrefix(opts, args[1]);
+        }
+        if (args.length == 2 && (args[0].equalsIgnoreCase("dialog") || args[0].equalsIgnoreCase("dialogs"))) {
+            return filterPrefix(List.of("list", "show"), args[1]);
+        }
+        if (args.length == 3 && (args[0].equalsIgnoreCase("dialog") || args[0].equalsIgnoreCase("dialogs")) && args[1].equalsIgnoreCase("show")) {
+            return filterPrefix(new ArrayList<>(plugin.getDialogEngine().listDialogIds()), args[2]);
+        }
+        if (args.length == 2 && (args[0].equalsIgnoreCase("cmdskill") || args[0].equalsIgnoreCase("cmdskills"))) {
+            return filterPrefix(List.of("list", "reload"), args[1]);
         }
         if (args.length == 2 && (args[0].equalsIgnoreCase("mobs") || args[0].equalsIgnoreCase("items") || args[0].equalsIgnoreCase("spawners"))) {
             return filterPrefix(List.of("browse", "edit"), args[1]);

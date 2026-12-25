@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "dev.mythicexpansion"
-version = "1.1.0"
+version = "2.0.0"
 
 java {
     toolchain {
@@ -43,7 +43,10 @@ dependencies {
     compileOnly("io.lumine:Mythic-Dist:5.14.0")
     compileOnly("com.sk89q.worldedit:worldedit-bukkit:7.4.6")
     compileOnly("me.clip:placeholderapi:2.11.6")
-    localLibs(fileTree("libs") { include("*.jar") })
+    localLibs(fileTree("libs") {
+        include("**/*.jar")
+        exclude("MythicExpansion-*.jar")
+    })
 
     testImplementation("io.papermc.paper:paper-api:26.3.build.277-stable")
     testImplementation("io.lumine:Mythic-Dist:5.14.0")
@@ -53,10 +56,12 @@ dependencies {
     testImplementation("org.mockito:mockito-junit-jupiter:5.15.2")
 }
 
+val orderedLocalLibs = files(provider { localLibs.files.sortedBy { it.name.lowercase() } })
+
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
     options.release.set(25)
-    classpath = classpath + localLibs
+    classpath = classpath + orderedLocalLibs
 }
 
 tasks.processResources {
@@ -72,6 +77,7 @@ tasks.processResources {
 
 tasks.test {
     useJUnitPlatform()
+    classpath = classpath + orderedLocalLibs
     testLogging {
         events("passed", "skipped", "failed")
     }

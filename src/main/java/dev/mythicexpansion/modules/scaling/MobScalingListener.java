@@ -36,6 +36,7 @@ public final class MobScalingListener implements Listener {
             return;
         }
 
+        String worldName = living.getWorld() != null ? living.getWorld().getName() : null;
         String mobType = activeMob.getMobType();
         double power = activeMob.getPower();
         double armor = activeMob.getArmor();
@@ -46,8 +47,16 @@ public final class MobScalingListener implements Listener {
         AttributeInstance damageAttr = living.getAttribute(Attribute.ATTACK_DAMAGE);
         double baseDamage = damageAttr != null ? damageAttr.getBaseValue() : activeMob.getDamage();
 
-        double scaledHealth = scalingEngine.computeScaledHealth(mobType, baseHealth, level, power, baseDamage, armor);
-        double scaledDamage = scalingEngine.computeScaledDamage(mobType, baseDamage, level, power, baseHealth, armor);
+        AttributeInstance armorAttr = living.getAttribute(Attribute.ARMOR);
+        double baseArmor = armorAttr != null ? armorAttr.getBaseValue() : armor;
+
+        AttributeInstance speedAttr = living.getAttribute(Attribute.MOVEMENT_SPEED);
+        double baseSpeed = speedAttr != null ? speedAttr.getBaseValue() : 0.25;
+
+        double scaledHealth = scalingEngine.computeScaledHealth(worldName, mobType, baseHealth, level, power, baseDamage, baseArmor);
+        double scaledDamage = scalingEngine.computeScaledDamage(worldName, mobType, baseDamage, level, power, baseHealth, baseArmor);
+        double scaledArmor = scalingEngine.computeScaledArmor(worldName, mobType, baseArmor, level, power, baseHealth, baseDamage);
+        double scaledSpeed = scalingEngine.computeScaledSpeed(worldName, mobType, baseSpeed, level, power, baseHealth, baseDamage);
 
         if (maxHealthAttr != null) {
             maxHealthAttr.setBaseValue(scaledHealth);
@@ -55,6 +64,12 @@ public final class MobScalingListener implements Listener {
         }
         if (damageAttr != null) {
             damageAttr.setBaseValue(scaledDamage);
+        }
+        if (armorAttr != null && Math.abs(scaledArmor - baseArmor) > 1e-6) {
+            armorAttr.setBaseValue(scaledArmor);
+        }
+        if (speedAttr != null && Math.abs(scaledSpeed - baseSpeed) > 1e-6) {
+            speedAttr.setBaseValue(scaledSpeed);
         }
     }
 }

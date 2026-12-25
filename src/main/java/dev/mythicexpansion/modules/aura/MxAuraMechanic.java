@@ -38,7 +38,11 @@ public final class MxAuraMechanic implements ITargetedEntitySkill, INoTargetSkil
                 mlc.getString(new String[]{"onTerminateSkill", "onTerminate", "oterm"}, ""),
                 mlc.getBoolean(new String[]{"cancelOnDeath", "cod"}, true),
                 mlc.getBoolean(new String[]{"cancelOnDamage", "codmg"}, false),
-                mlc.getBoolean(new String[]{"cancelOnMove", "com"}, false)
+                mlc.getBoolean(new String[]{"cancelOnMove", "com"}, false),
+                mlc.getString(new String[]{"onAttackSkill", "onAttack", "oa"}, ""),
+                mlc.getString(new String[]{"onShootSkill", "onShoot", "osh"}, ""),
+                mlc.getString(new String[]{"onDeathSkill", "onDeath", "od"}, ""),
+                mlc.getBoolean(new String[]{"rebound", "reboundProjectiles", "reflect"}, false)
         );
     }
 

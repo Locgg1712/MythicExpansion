@@ -9,7 +9,9 @@ import dev.mythicexpansion.modules.ai.AiAndBossEngine;
 import dev.mythicexpansion.modules.aura.MxAuraMechanic;
 import dev.mythicexpansion.modules.damage.MxDamageMechanic;
 import dev.mythicexpansion.modules.damage.MxOnDamagedMechanic;
+import dev.mythicexpansion.modules.dialog.MxDialogMechanic;
 import dev.mythicexpansion.modules.drop.MxMathDrop;
+import dev.mythicexpansion.modules.menu.MxOpenMenuMechanic;
 import dev.mythicexpansion.modules.projectile.ChainMissileEngine;
 import dev.mythicexpansion.modules.projectile.MissileEngine;
 import dev.mythicexpansion.modules.projectile.MxProjectileMechanic;
@@ -21,6 +23,7 @@ import dev.mythicexpansion.modules.skill.MxExprCondition;
 import dev.mythicexpansion.modules.skill.MxMathMechanic;
 import dev.mythicexpansion.modules.skill.MxPlaceholderRegistrar;
 import dev.mythicexpansion.modules.skill.MxSkillMechanic;
+import dev.mythicexpansion.modules.skill.MxVarSkillMechanic;
 import dev.mythicexpansion.modules.targeter.MxBoundTargeter;
 import dev.mythicexpansion.modules.targeter.MxFilteredEntityTargeter;
 import dev.mythicexpansion.modules.targeter.MxFilteredLocationTargeter;
@@ -224,6 +227,54 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 List.of("VectorExecAndConverterTest")
         ));
         registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.MECHANIC, "mxOpenMenu", List.of("mxCustomMenu", "mxMenu"),
+                "menu-engine", CompatibilityLevel.HIGH,
+                "Opens user-declared YAML custom menus with placeholders, inline view/click conditions, MythicSkill callbacks, and commands",
+                "Independent equivalent of MythicMobs 5.13.1/5.14.0 OpenCustomMenuMechanic",
+                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("CustomMenuAndDialogTest")
+        ));
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.MECHANIC, "mxDialog", List.of("mxShowDialog"),
+                "dialog-engine", CompatibilityLevel.HIGH,
+                "Displays native Paper/Minecraft 26.3 dialogs (NOTICE, CONFIRMATION, MULTI_ACTION) with inputs, buttons, callbacks, and chat fallback",
+                "Independent equivalent of MythicMobs 5.13.1/5.14.0 ShowDialogMechanic",
+                "5.14.0", true, "26.3", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("CustomMenuAndDialogTest")
+        ));
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.GUI_COMMAND, "mxCommandSkill", List.of("/mx cmdskill"),
+                "command-engine", CompatibilityLevel.HIGH,
+                "Registers custom slash commands from YAML bound directly to MythicMobs skills with permissions, cooldowns, params, and tab completion",
+                "Independent equivalent of MythicMobs Premium CommandSkillExecutor",
+                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("CommandSkillEngineTest")
+        ));
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.MECHANIC, "mxVarSkill", List.of("mxMetaVarSkill"),
+                "skill-engine", CompatibilityLevel.HIGH,
+                "Evaluates an expression/value, persists it into a scoped variable, and optionally triggers a callback skill",
+                "Independent equivalent of MythicMobs Premium MetaVariableSkillMechanic",
+                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("V2ParityUpgradeTest")
+        ));
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.MECHANIC, "mxGoToIf", List.of("mxGoToLocationIf"),
+                "ai-engine", CompatibilityLevel.HIGH,
+                "5th zero-NMS Paper MobGoals goal navigating a mob to coordinates (absolute or relative) while conditions match",
+                "Independent equivalent of MythicMobs 5.14.0 GoToLocationConditionalGoal",
+                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("V2ParityUpgradeTest")
+        ));
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.CONDITION, "mxDamageHasTag", List.of("mxHasDamageTag"),
+                "damage-engine", CompatibilityLevel.FULL,
+                "Checks whether an entity's most recent MythicExpansion damage hit carried a specific damage tag",
+                "Pairs with mxDamage tags / bonusDamage / bonusDamageModifiers",
+                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("V2ParityUpgradeTest")
+        ));
+        registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.CONDITION, "mxHasAura", List.of("mxAuraActive", "mxAuraStacks"),
                 "aura-engine", CompatibilityLevel.FULL,
                 "Checks whether an entity currently has an active mxAura with at least minStacks", "",
@@ -308,6 +359,12 @@ public final class MythicMobsComponentRegistrar implements Listener {
                     event.register(new MxSkillMechanic(plugin.getParameterService(), plugin.getVariableResolver(), cfg));
             case "mxexec", "mxrun", "mxdynamic" ->
                     event.register(new MxExecMechanic(plugin.getVariableResolver(), plugin.getTargeterConditionEvaluator(), cfg));
+            case "mxvarskill", "mxmetavarskill" ->
+                    event.register(new MxVarSkillMechanic(plugin.getVariableResolver(), plugin.getVariableStore(), plugin.getParameterService(), cfg));
+            case "mxopenmenu", "mxcustommenu", "mxmenu" ->
+                    event.register(new MxOpenMenuMechanic(plugin.getCustomMenuEngine(), plugin.getVariableResolver(), cfg));
+            case "mxdialog", "mxshowdialog" ->
+                    event.register(new MxDialogMechanic(plugin.getDialogEngine(), plugin.getVariableResolver(), cfg));
             case "mxmath", "mxexprvar" ->
                     event.register(new MxMathMechanic(plugin.getVariableResolver(), plugin.getVariableStore(), cfg));
             case "mxorigin", "mxsetorigin" ->
@@ -349,6 +406,8 @@ public final class MythicMobsComponentRegistrar implements Listener {
                     event.register(new AiAndBossEngine.MxAiGoalMechanic(plugin.getAiAndBossEngine(), "fleeConditional", cfg));
             case "mxmoveif", "mxmovetowardsconditional" ->
                     event.register(new AiAndBossEngine.MxAiGoalMechanic(plugin.getAiAndBossEngine(), "moveTowardsConditional", cfg));
+            case "mxgotoif", "mxgotolocationif", "mxgotolocationconditional" ->
+                    event.register(new AiAndBossEngine.MxAiGoalMechanic(plugin.getAiAndBossEngine(), "goToLocationConditional", cfg));
             case "mxnearestif", "mxnearestconditionaltarget" ->
                     event.register(new AiAndBossEngine.MxAiGoalMechanic(plugin.getAiAndBossEngine(), "nearestConditionalTarget", cfg));
             case "mxbossphase", "mxphase" ->
@@ -378,6 +437,8 @@ public final class MythicMobsComponentRegistrar implements Listener {
                     event.register(new MxFormMechanic.MxFormCondition(plugin.getWeaponSkillEngine(), cfg));
             case "mxhasaura", "mxauraactive", "mxaurastacks" ->
                     event.register(new MxAuraMechanic.MxHasAuraCondition(plugin.getAuraEngine(), cfg));
+            case "mxdamagehastag", "mxhasdamagetag" ->
+                    event.register(new MxDamageMechanic.MxDamageHasTagCondition(plugin.getDamageEngine(), cfg));
             default -> {}
         }
     }

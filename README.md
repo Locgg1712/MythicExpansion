@@ -1,6 +1,6 @@
 # MythicExpansion
 
-**MythicExpansion** is an independent, modular Paper server plugin that extends **MythicMobs Free** (`5.14.0`) with safe mathematical expressions, scoped variables, dynamic item attributes (`MythicMobItemGenerateEvent`), dynamic drop table amounts (`mxDrop`), isolated MetaSkill parameters with defaults & inheritance, targeter-derived execution origins (`origin=@targeter`), inline targeter conditions & `@mxBound` geometric targeters, elemental damage systems with ordered modifiers & `mxOnDamaged` auras, configurable mob scaling equations (`base`/`v`, `level`/`l`), bouncing/homing projectiles, chain missiles, raytracing, optional WorldEdit/FAWE cuboid mechanics, Paper-native custom AI goals, boss phase & threat controllers, and an async inventory-based GUI editor for Mobs, Items, and Spawners.
+**MythicExpansion v2.0.0** is an independent, modular Paper server plugin that extends **MythicMobs Free** (`5.14.0`) with safe mathematical expressions, scoped variables, dynamic item attributes (`MythicMobItemGenerateEvent`), dynamic drop table amounts (`mxDrop`), isolated MetaSkill parameters with defaults & inheritance, `mxVarSkill`, `mxExec`, targeter-derived execution origins (`origin=@targeter`), inline targeter conditions & `@mxBound` geometric targeters, elemental damage systems with `bonusDamage`/`bonusDamageModifiers`/`tags` & `mxOnDamaged` auras, per-world & multi-stat mob scaling equations (`scaling.worlds`), bouncing/homing projectiles (`stopConditions`/`blockConditions`), orbitals, curving missiles, chain missiles, raytracing, terminable auras (`onAttack`/`onShoot`/`onDeath`/`rebound`), optional WorldEdit/FAWE cuboid mechanics, 5 Paper-native conditional AI goals (`mxGoToIf` included), boss phase & threat controllers, **Custom YAML Menus (`mxOpenMenu`)**, **Native MC 26.3 Dialogs (`mxDialog`)**, **CommandSkills (`mxCommandSkill`)**, `/mx convert`, and an async inventory-based GUI editor for Mobs, Items, and Spawners.
 
 ## Verified Environment
 - **Minecraft / Paper**: `26.3` (`io.papermc.paper:paper-api:26.3.build.277-stable`)
@@ -19,7 +19,7 @@
 ```bash
 ./gradlew build
 ```
-Output JAR: `build/libs/MythicExpansion-1.1.0.jar`
+Output JAR: `build/libs/MythicExpansion-2.0.0.jar`
 
 ## Documentation & Examples
 - [Sổ Tay Wiki & Hướng Dẫn Tiếng Việt](docs/WIKI_HUONG_DAN_TIENG_VIET.md)

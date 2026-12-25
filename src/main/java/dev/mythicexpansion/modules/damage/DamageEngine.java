@@ -256,7 +256,8 @@ public final class DamageEngine {
         if (effectiveProfile.isImmune(element)) {
             return new DamageCalculationResult(
                     base, 0.0, 0.0, false, true, element,
-                    request.attackerId(), request.victimId(), request.sourceTag()
+                    request.attackerId(), request.victimId(), request.sourceTag(),
+                    Map.of(), request.tags()
             );
         }
 
@@ -304,9 +305,28 @@ public final class DamageEngine {
             }
         }
 
+        Map<DamageElement, Double> bonusBreakdown = new LinkedHashMap<>();
+        if (!request.bonusDamage().isEmpty()) {
+            for (Map.Entry<DamageElement, Double> entry : request.bonusDamage().entrySet()) {
+                DamageElement bonusElem = entry.getKey();
+                double bonusRaw = entry.getValue() == null ? 0.0 : entry.getValue();
+                if (bonusElem == null || bonusRaw <= 0.0 || effectiveProfile.isImmune(bonusElem)) {
+                    continue;
+                }
+                double bonusMod = Math.max(0.0, request.bonusDamageModifiers().getOrDefault(bonusElem, 1.0));
+                double bonusRes = effectiveProfile.resistanceMultiplier(bonusElem);
+                double bonusFinal = Math.max(0.0, bonusRaw * bonusMod * bonusRes);
+                if (bonusFinal > 0.0) {
+                    bonusBreakdown.merge(bonusElem, bonusFinal, Double::sum);
+                    finalDamage += bonusFinal;
+                }
+            }
+        }
+
         return new DamageCalculationResult(
                 base, finalDamage, absorbed, crit, false, element,
-                request.attackerId(), request.victimId(), request.sourceTag()
+                request.attackerId(), request.victimId(), request.sourceTag(),
+                bonusBreakdown, request.tags()
         );
     }
 
@@ -404,6 +424,22 @@ public final class DamageEngine {
 
     public Optional<DamageCalculationResult> getLastDamage(UUID victimId) {
         return victimId == null ? Optional.empty() : Optional.ofNullable(lastDamageByVictim.get(victimId));
+    }
+
+    public boolean lastDamageHasTag(UUID victimId, String tag) {
+        if (victimId == null || tag == null || tag.isBlank()) {
+            return false;
+        }
+        DamageCalculationResult res = lastDamageByVictim.get(victimId);
+        return res != null && res.tags().contains(tag.trim().toLowerCase(Locale.ROOT));
+    }
+
+    public java.util.Set<String> getLastDamageTags(UUID victimId) {
+        if (victimId == null) {
+            return java.util.Set.of();
+        }
+        DamageCalculationResult res = lastDamageByVictim.get(victimId);
+        return res != null ? res.tags() : java.util.Set.of();
     }
 
     public double getDefaultCritMultiplier() {

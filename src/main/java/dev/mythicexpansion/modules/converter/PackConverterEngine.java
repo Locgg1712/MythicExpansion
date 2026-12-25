@@ -68,6 +68,15 @@ public final class PackConverterEngine {
             notes.add("targeter @EIR conditions -> @mxEntitiesInRadius");
         }
 
+        // 1b. @bound / @bounds targeter -> @mxBound
+        Pattern boundPattern = Pattern.compile("@(?:bounds?|BOUND|BOUNDS)\\b(?=\\{|\\s|$)");
+        Matcher bm = boundPattern.matcher(line);
+        if (bm.find()) {
+            line = bm.replaceAll("@mxBound");
+            changed = true;
+            notes.add("targeter @bound -> @mxBound");
+        }
+
         // 2. Skill mechanic line rewrites
         Matcher m = SKILL_LINE_PATTERN.matcher(line);
         if (m.matches()) {
@@ -85,6 +94,19 @@ public final class PackConverterEngine {
                 replacedMech = "mxRaytraceTo";
             } else if (lowerMech.equals("raytrace")) {
                 replacedMech = "mxRaytrace";
+            } else if (lowerMech.equals("showdialog") || lowerMech.equals("dialog")) {
+                replacedMech = "mxDialog";
+            } else if (lowerMech.equals("opencustommenu") || lowerMech.equals("custommenu")) {
+                replacedMech = "mxOpenMenu";
+            } else if (lowerMech.equals("aura") || lowerMech.equals("terminable")) {
+                replacedMech = "mxAura";
+            } else if (lowerMech.equals("metavariableskill")) {
+                replacedMech = "mxVarSkill";
+            } else if (lowerMech.equals("gotolocationconditional")) {
+                replacedMech = "mxGoToIf";
+            } else if ((lowerMech.equals("skill") || lowerMech.equals("metaskill"))
+                    && (lowerArgs.contains("origin=@") || hasInlineMath(args))) {
+                replacedMech = "mxSkill";
             } else if (lowerMech.equals("wepaste") || lowerMech.equals("pasteschematic") || lowerMech.equals("fawepaste")) {
                 replacedMech = "mxPasteSchematic";
             } else if (lowerMech.equals("wereplace") || lowerMech.equals("worldeditreplace")) {
@@ -95,7 +117,8 @@ public final class PackConverterEngine {
                 replacedMech = "mxMissile";
             } else if (lowerMech.equals("projectile") && hasPremiumProjectileArg(lowerArgs)) {
                 replacedMech = "mxProjectile";
-            } else if (lowerMech.equals("damage") && (lowerArgs.contains("element=") || lowerArgs.contains("type=") || hasInlineMath(args))) {
+            } else if (lowerMech.equals("damage") && (lowerArgs.contains("element=") || lowerArgs.contains("type=")
+                    || lowerArgs.contains("bonusdamage=") || lowerArgs.contains("tags=") || hasInlineMath(args))) {
                 replacedMech = "mxDamage";
             } else if (lowerMech.equals("ondamaged") && (lowerArgs.contains("element=") || lowerArgs.contains("multiplier=") || lowerArgs.contains("modifier="))) {
                 replacedMech = "mxOnDamaged";

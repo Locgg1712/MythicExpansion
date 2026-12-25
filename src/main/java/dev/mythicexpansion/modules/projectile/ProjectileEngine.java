@@ -5,6 +5,7 @@ import dev.mythicexpansion.core.integration.MythicMobsContextBuilder;
 import dev.mythicexpansion.modules.damage.DamageCalculationRequest;
 import dev.mythicexpansion.modules.damage.DamageEngine;
 import dev.mythicexpansion.modules.skill.MetaSkillParameterService;
+import dev.mythicexpansion.modules.targeter.ConditionExpressionParser;
 import dev.mythicexpansion.modules.targeter.TargeterConditionEvaluator;
 import dev.mythicexpansion.modules.variable.VariableContext;
 import io.lumine.mythic.api.adapters.AbstractEntity;
@@ -130,7 +131,9 @@ public final class ProjectileEngine {
                 rawConfig.hitArmorStands(),
                 rawConfig.hitTargetOnly(),
                 rawConfig.hugSurface(),
-                Math.max(0, rawConfig.immuneDelayTicks())
+                Math.max(0, rawConfig.immuneDelayTicks()),
+                rawConfig.stopConditions(),
+                rawConfig.blockConditions()
         );
         Vector vel = direction.lengthSquared() < 1e-8
                 ? new Vector(0, 0, clamped.velocity())
@@ -138,6 +141,34 @@ public final class ProjectileEngine {
         active.add(new ActiveProjectile(data, clamped, start, vel, initialTarget));
         ensureTaskRunning();
         return true;
+    }
+
+    /**
+     * Pure testable helper checking MythicMobs {@code stopConditions} at the projectile's current location.
+     */
+    public static boolean shouldStopAtLocation(
+            ConditionExpressionParser.ConditionNode stopConditions,
+            Location loc,
+            TargeterConditionEvaluator eval
+    ) {
+        if (stopConditions == null || loc == null || eval == null) {
+            return false;
+        }
+        return eval.testLocation(stopConditions, new TargeterConditionEvaluator.LocationEvalContext(loc, loc, VariableContext.empty()));
+    }
+
+    /**
+     * Pure testable helper checking MythicMobs {@code blockConditions} before colliding/bouncing on a solid block.
+     */
+    public static boolean shouldCollideWithBlock(
+            ConditionExpressionParser.ConditionNode blockConditions,
+            Location blockLoc,
+            TargeterConditionEvaluator eval
+    ) {
+        if (blockConditions == null || blockLoc == null || eval == null) {
+            return true;
+        }
+        return eval.testLocation(blockConditions, new TargeterConditionEvaluator.LocationEvalContext(blockLoc, blockLoc, VariableContext.empty()));
     }
 
     /**
@@ -212,6 +243,9 @@ public final class ProjectileEngine {
         if (proj.ticksAlive > proj.config.maxLifetimeTicks() || proj.distanceTraveled >= proj.config.maxRange()) {
             return false;
         }
+        if (shouldStopAtLocation(proj.config.stopConditions(), proj.position, conditionEvaluator)) {
+            return false;
+        }
 
         // Apply homing steering
         if (proj.config.homing()) {
@@ -245,9 +279,10 @@ public final class ProjectileEngine {
             proj.position.add(subDelta);
             proj.distanceTraveled += subDelta.length();
 
-            // Block collision check
+            // Block collision check (honors blockConditions when configured)
             Block block = proj.position.getBlock();
-            if (proj.config.stopAtBlock() && block.getType().isSolid()) {
+            if (proj.config.stopAtBlock() && block.getType().isSolid()
+                    && shouldCollideWithBlock(proj.config.blockConditions(), block.getLocation(), conditionEvaluator)) {
                 if (proj.config.hugSurface() && !block.getRelative(0, 1, 0).getType().isSolid()) {
                     proj.position.setY(block.getY() + 1.05);
                     if (proj.velocity.getY() < 0.0) {

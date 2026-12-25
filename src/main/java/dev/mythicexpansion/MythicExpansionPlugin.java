@@ -10,9 +10,11 @@ import dev.mythicexpansion.core.registry.ComponentRegistry;
 import dev.mythicexpansion.modules.ai.AiAndBossEngine;
 import dev.mythicexpansion.modules.ai.MobAiAttachListener;
 import dev.mythicexpansion.modules.aura.AuraEngine;
+import dev.mythicexpansion.modules.command.CommandSkillEngine;
 import dev.mythicexpansion.modules.converter.PackConverterEngine;
 import dev.mythicexpansion.modules.damage.DamageEngine;
 import dev.mythicexpansion.modules.damage.MythicDamageListener;
+import dev.mythicexpansion.modules.dialog.DialogEngine;
 import dev.mythicexpansion.modules.drop.DropAmountEngine;
 import dev.mythicexpansion.modules.gui.GuiManager;
 import dev.mythicexpansion.modules.gui.MxCommand;
@@ -20,6 +22,7 @@ import dev.mythicexpansion.modules.item.ItemAttributeEngine;
 import dev.mythicexpansion.modules.item.MythicItemGenerateListener;
 import dev.mythicexpansion.modules.math.ExpressionEngine;
 import dev.mythicexpansion.modules.math.VectorMathEngine;
+import dev.mythicexpansion.modules.menu.CustomMenuEngine;
 import dev.mythicexpansion.modules.projectile.ChainMissileEngine;
 import dev.mythicexpansion.modules.projectile.MissileEngine;
 import dev.mythicexpansion.modules.projectile.OrbitalEngine;
@@ -40,10 +43,15 @@ import dev.mythicexpansion.modules.worldedit.WorldEditOperationLimiter;
 import io.lumine.mythic.bukkit.MythicBukkit;
 import io.lumine.mythic.bukkit.events.MythicMobDespawnEvent;
 import org.bukkit.command.PluginCommand;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.ProjectileHitEvent;
+import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -79,6 +87,9 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
     private WorldEditOperationLimiter worldEditLimiter;
     private AiAndBossEngine aiAndBossEngine;
     private PackConverterEngine packConverterEngine;
+    private CustomMenuEngine customMenuEngine;
+    private DialogEngine dialogEngine;
+    private CommandSkillEngine commandSkillEngine;
     private WeaponRegistry weaponRegistry;
     private WeaponCooldownManager weaponCooldownManager;
     private WeaponSkillEngine weaponSkillEngine;
@@ -121,6 +132,9 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         this.worldEditLimiter = new WorldEditOperationLimiter(pluginConfig);
         this.aiAndBossEngine = new AiAndBossEngine(this, pluginConfig, targeterConditionEvaluator, parameterService);
         this.packConverterEngine = new PackConverterEngine();
+        this.customMenuEngine = new CustomMenuEngine(variableResolver, targeterConditionEvaluator, parameterService, getLogger());
+        this.dialogEngine = new DialogEngine(this, variableResolver, parameterService, getLogger());
+        this.commandSkillEngine = new CommandSkillEngine(this, parameterService, variableResolver, getLogger());
         this.weaponRegistry = new WeaponRegistry(this, itemsAdderBridge, getLogger());
         this.weaponCooldownManager = new WeaponCooldownManager();
         this.weaponSkillEngine = new WeaponSkillEngine(
@@ -128,6 +142,9 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         );
         this.weaponTriggerListener = new WeaponTriggerListener(this, weaponRegistry, weaponCooldownManager, weaponSkillEngine);
         int loadedWeapons = loadWeapons();
+        int loadedMenus = loadMenus(true);
+        int loadedDialogs = loadDialogs(true);
+        int loadedCmds = loadCommandSkills(true);
         this.guiManager = new GuiManager(this, pluginConfig);
 
         this.registrar = new MythicMobsComponentRegistrar(this);
@@ -140,6 +157,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         pm.registerEvents(new MobAiAttachListener(aiAndBossEngine, getLogger()), this);
         pm.registerEvents(new MythicItemGenerateListener(this, itemAttributeEngine), this);
         pm.registerEvents(weaponTriggerListener, this);
+        pm.registerEvents(customMenuEngine, this);
         pm.registerEvents(guiManager, this);
         pm.registerEvents(this, this);
         if (pluginConfig.isWeaponsEnabled()) {
@@ -167,6 +185,9 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
 
         getLogger().info("MythicExpansion v" + getPluginMeta().getVersion() + " enabled ("
                 + componentRegistry.listAll().size() + " registered components; weapons=" + loadedWeapons
+                + ", menus=" + loadedMenus
+                + ", dialogs=" + loadedDialogs
+                + ", cmdSkills=" + loadedCmds
                 + ", PlaceholderAPI=" + papiBridge.isAvailable()
                 + ", WorldEdit=" + worldEditBridge.isAvailable()
                 + ", FAWE=" + worldEditBridge.isFawe()
@@ -179,6 +200,9 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         if (weaponTriggerListener != null) weaponTriggerListener.stopHoldTask();
         if (betterModelBridge != null) betterModelBridge.shutdown();
         if (weaponCooldownManager != null) weaponCooldownManager.clearAll();
+        if (commandSkillEngine != null) commandSkillEngine.clearAll();
+        if (customMenuEngine != null) customMenuEngine.clear();
+        if (dialogEngine != null) dialogEngine.clear();
         if (auraEngine != null) auraEngine.shutdown();
         if (orbitalEngine != null) orbitalEngine.shutdown();
         if (missileEngine != null) missileEngine.shutdown();
@@ -207,6 +231,9 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         this.aiAndBossEngine.reload(pluginConfig);
         this.weaponSkillEngine.setActionBarHudEnabled(pluginConfig.isWeaponActionBarHud());
         loadWeapons();
+        loadMenus(false);
+        loadDialogs(false);
+        loadCommandSkills(false);
         if (pluginConfig.isWeaponsEnabled()) {
             this.weaponTriggerListener.startHoldTask();
         } else {
@@ -226,15 +253,68 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         );
     }
 
+    private int loadMenus(boolean createExample) {
+        return customMenuEngine.loadFromDirectory(
+                getDataFolder().toPath().resolve(pluginConfig.getMenusDirectory()),
+                createExample
+        );
+    }
+
+    private int loadDialogs(boolean createExample) {
+        return dialogEngine.loadFromDirectory(
+                getDataFolder().toPath().resolve(pluginConfig.getDialogsDirectory()),
+                createExample
+        );
+    }
+
+    public int loadCommandSkills(boolean createExample) {
+        int loaded = commandSkillEngine.loadFromDirectory(
+                getDataFolder().toPath().resolve(pluginConfig.getCommandsDirectory()),
+                createExample
+        );
+        commandSkillEngine.registerAllOnServer();
+        return loaded;
+    }
+
     @EventHandler
     public void onEntityDeath(EntityDeathEvent event) {
-        cleanupEntityState(event.getEntity().getUniqueId());
+        java.util.UUID id = event.getEntity().getUniqueId();
+        if (auraEngine != null) {
+            auraEngine.onEntityDeath(id);
+        }
+        cleanupEntityState(id);
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onEntityDamage(EntityDamageEvent event) {
         if (auraEngine != null) {
             auraEngine.onEntityDamaged(event.getEntity().getUniqueId());
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onEntityDamageByEntity(EntityDamageByEntityEvent event) {
+        if (auraEngine == null) return;
+        Entity damager = event.getDamager();
+        if (damager instanceof Projectile proj && proj.getShooter() instanceof Entity shooter) {
+            damager = shooter;
+        }
+        auraEngine.onEntityAttack(damager.getUniqueId(), event.getEntity());
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onProjectileLaunch(ProjectileLaunchEvent event) {
+        if (auraEngine == null) return;
+        if (event.getEntity().getShooter() instanceof Entity shooter) {
+            auraEngine.onEntityShoot(shooter.getUniqueId(), event.getEntity());
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onProjectileHit(ProjectileHitEvent event) {
+        if (auraEngine == null || event.getHitEntity() == null) return;
+        if (auraEngine.tryReboundProjectile(event.getHitEntity().getUniqueId(), event.getEntity())) {
+            event.setCancelled(true);
         }
     }
 
@@ -285,6 +365,9 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
     public WorldEditOperationLimiter getWorldEditLimiter() { return worldEditLimiter; }
     public AiAndBossEngine getAiAndBossEngine() { return aiAndBossEngine; }
     public PackConverterEngine getPackConverterEngine() { return packConverterEngine; }
+    public CustomMenuEngine getCustomMenuEngine() { return customMenuEngine; }
+    public DialogEngine getDialogEngine() { return dialogEngine; }
+    public CommandSkillEngine getCommandSkillEngine() { return commandSkillEngine; }
     public WeaponRegistry getWeaponRegistry() { return weaponRegistry; }
     public WeaponCooldownManager getWeaponCooldownManager() { return weaponCooldownManager; }
     public WeaponSkillEngine getWeaponSkillEngine() { return weaponSkillEngine; }

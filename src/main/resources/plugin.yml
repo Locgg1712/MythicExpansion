@@ -16,8 +16,8 @@ softdepend:
 
 commands:
   mx:
-    description: MythicExpansion management and GUI editor command
-    usage: /mx <menu|mobs|items|spawners|weapon|reload|debug|version>
+    description: MythicExpansion management, custom menus, dialogs, command skills, and GUI editor command
+    usage: /mx <menu|dialog|cmdskill|mobs|items|spawners|weapon|convert|reload|debug|version>
     aliases:
       - mythicexpansion
     permission: mythicexpansion.use
@@ -31,8 +31,12 @@ permissions:
       mythicexpansion.admin: true
       mythicexpansion.reload: true
       mythicexpansion.debug: true
+      mythicexpansion.convert: true
+      mythicexpansion.dialog: true
+      mythicexpansion.cmdskill: true
       mythicexpansion.weapon.give: true
       mythicexpansion.gui.menu: true
+      mythicexpansion.gui.custommenu: true
       mythicexpansion.gui.mobs.browse: true
       mythicexpansion.gui.mobs.edit: true
       mythicexpansion.gui.items.browse: true
@@ -51,11 +55,23 @@ permissions:
   mythicexpansion.debug:
     description: Allows toggling debug diagnostics and inspecting component status
     default: op
+  mythicexpansion.convert:
+    description: Allows running /mx convert on MythicMobs YAML packs
+    default: op
+  mythicexpansion.dialog:
+    description: Allows listing and showing native dialogs via /mx dialog
+    default: op
+  mythicexpansion.cmdskill:
+    description: Allows listing and reloading CommandSkills via /mx cmdskill
+    default: op
   mythicexpansion.weapon.give:
     description: Allows listing and giving registered RPG class weapons via /mx weapon
     default: op
   mythicexpansion.gui.menu:
     description: Allows opening the /mx main GUI menu
+    default: op
+  mythicexpansion.gui.custommenu:
+    description: Allows opening custom YAML menus via /mx menu <id>
     default: op
   mythicexpansion.gui.mobs.browse:
     description: Allows browsing MythicMobs in the GUI

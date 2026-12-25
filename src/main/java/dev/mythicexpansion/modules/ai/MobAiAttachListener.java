@@ -102,6 +102,16 @@ public final class MobAiAttachListener implements Listener {
                     aiEngine.attachNearestConditionalTarget(mob, priority, range, cond,
                             NearestConditionalTargetGoal.PriorityMode.parse(params.getOrDefault("mode", "nearest")),
                             true, true, Set.of());
+            case "gotolocationconditional", "gotoif", "mxgotoif" -> {
+                double x = parseDouble(params.getOrDefault("x", "0"), 0.0);
+                double y = parseDouble(params.getOrDefault("y", "0"), 0.0);
+                double z = parseDouble(params.getOrDefault("z", "0"), 0.0);
+                boolean rel = Boolean.parseBoolean(params.getOrDefault("relative", params.getOrDefault("rel", "false")));
+                double arrival = parseDouble(params.getOrDefault("arrivalradius", params.getOrDefault("radius", "1.5")), 1.5);
+                boolean stopOnArrival = Boolean.parseBoolean(params.getOrDefault("stoponarrival", params.getOrDefault("once", "true")));
+                aiEngine.attachGoToLocationConditional(mob, priority, x, y, z, rel, arrival, speed, stopOnArrival,
+                        selfCond != null ? selfCond : cond);
+            }
             default -> {
                 return false;
             }

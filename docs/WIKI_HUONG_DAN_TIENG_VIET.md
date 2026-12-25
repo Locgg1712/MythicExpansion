@@ -38,10 +38,11 @@
 | WorldEdit / FAWE | `7.4.6+` | Tùy chọn |
 
 ### Cài đặt nhanh
-1. Đặt `MythicMobs` (bản Free `5.14.0`) và `MythicExpansion-1.1.0.jar` vào thư mục `plugins/`.
+1. Đặt `MythicMobs` (bản Free `5.14.0`) và `MythicExpansion-2.0.0.jar` vào thư mục `plugins/`.
 2. Khởi động lại server (không dùng `/reload`).
 3. Kiểm tra trạng thái hoạt động bằng lệnh `/mx version` và `/mx debug registry`.
 4. Chỉnh giới hạn an toàn và công thức scale trong `plugins/MythicExpansion/config.yml`, sau đó chạy `/mx reload`.
+5. Các thư mục nội dung mới của **v2.0.0** tự động sinh file mẫu ở lần khởi động đầu: `menus/`, `dialogs/`, `commands/`.
 
 ---
 
@@ -52,16 +53,22 @@ Alias lệnh chính: `/mx`, `/mythicexpansion`.
 | Lệnh | Quyền | Mô tả |
 |---|---|---|
 | `/mx` hoặc `/mx menu` | `mythicexpansion.gui.menu` | Mở menu GUI chính |
+| `/mx menu list` / `/mx menu <id> [player]` | `mythicexpansion.gui.custommenu` | Liệt kê / mở Custom Menu YAML (`mxOpenMenu`) |
+| `/mx dialog list` / `/mx dialog show <id> [player]` | `mythicexpansion.dialog` | Liệt kê / hiển thị Dialog native MC 26.3 (`mxDialog`) |
+| `/mx cmdskill list` / `/mx cmdskill reload` | `mythicexpansion.cmdskill` | Liệt kê / tải lại các CommandSkill (`mxCommandSkill`) |
+| `/mx convert <packPath>` | `mythicexpansion.convert` | Chuyển đổi pack YAML Premium sang `mx*` (không phá huỷ file gốc) |
 | `/mx mobs browse [từ_khóa]` | `mythicexpansion.gui.mobs.browse` | Duyệt, tìm kiếm, phân trang MythicMobs |
 | `/mx mobs edit <tên_mob>` | `mythicexpansion.gui.mobs.edit` | Mở trình chỉnh sửa YAML an toàn cho Mob |
 | `/mx items browse [từ_khóa]` | `mythicexpansion.gui.items.browse` | Duyệt, tìm kiếm MythicItems |
 | `/mx items edit <tên_item>` | `mythicexpansion.gui.items.edit` | Chỉnh sửa Display, Material, Lore từng dòng, Enchant, Attribute |
 | `/mx spawners browse [từ_khóa]` | `mythicexpansion.gui.spawners.browse` | Duyệt, tìm kiếm, dịch chuyển tới MythicSpawners |
 | `/mx spawners edit <tên_spawner>` | `mythicexpansion.gui.spawners.edit` | Chỉnh sửa thuộc tính spawner có kiểm tra hợp lệ |
-| `/mx reload` | `mythicexpansion.reload` | Tải lại và kiểm tra `config.yml` |
-| `/mx debug` | `mythicexpansion.debug` | Xem tích hợp, kích thước cache AST, số projectile/aura đang chạy |
+| `/mx reload` | `mythicexpansion.reload` | Tải lại và kiểm tra `config.yml`, weapons, menus, dialogs, cmdskills |
+| `/mx debug` | `mythicexpansion.debug` | Xem tích hợp, cache AST, menus, dialogs, cmdskills, projectile/aura |
 | `/mx debug registry` | `mythicexpansion.debug` | Liệt kê toàn bộ Compatibility Registry (trạng thái parity 5.14.0) |
 | `/mx version` | `mythicexpansion.use` | Xem phiên bản plugin và môi trường mục tiêu |
+
+> **Tính năng mới nổi bật v2.0.0:** `mxOpenMenu`, `mxDialog` (native MC 26.3), `mxCommandSkill`, `mxDamage` (`bonusDamage`, `bonusDamageModifiers`, `tags`) + `mxDamageHasTag`, `mxProjectile` (`stopConditions`, `blockConditions`), `mxGoToIf` (goal AI thứ 5), WorldScaling theo world & đa chỉ số (`armor-equation`, `speed-equation`), `mxVarSkill`, placeholder `<mx.if.*>`/`<mx.duration.*>`/`<mx.color.*>`/`<mx.iter.index|count>`/`<mx.damage.tags>`, và `mxAura` (`onAttackSkill`, `onShootSkill`, `onDeathSkill`, `rebound`).
 
 > Quyền tổng quản trị: `mythicexpansion.*` (mặc định: `op`).
 

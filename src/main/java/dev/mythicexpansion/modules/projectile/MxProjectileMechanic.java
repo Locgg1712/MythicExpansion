@@ -74,6 +74,8 @@ public final class MxProjectileMechanic implements ITargetedEntitySkill, ITarget
     private final double horizontalNoise;
     private final double verticalNoise;
     private final ConditionExpressionParser.ConditionNode hitConditions;
+    private final ConditionExpressionParser.ConditionNode stopConditions;
+    private final ConditionExpressionParser.ConditionNode blockConditions;
     private final String onBounceSkill;
     private final String onHitSkill;
     private final String onHitBlockSkill;
@@ -130,6 +132,10 @@ public final class MxProjectileMechanic implements ITargetedEntitySkill, ITarget
         this.hitConditions = ConditionExpressionParser.parse(
                 config.getString(new String[]{"hitConditions", "conditions", "cond", "c"}, "isLiving")
         );
+        String stopCondRaw = config.getString(new String[]{"stopConditions", "stopCond", "sc"}, "");
+        this.stopConditions = stopCondRaw.isBlank() ? null : ConditionExpressionParser.parse(stopCondRaw);
+        String blockCondRaw = config.getString(new String[]{"blockConditions", "blockCond", "bc"}, "");
+        this.blockConditions = blockCondRaw.isBlank() ? null : ConditionExpressionParser.parse(blockCondRaw);
         this.onBounceSkill = config.getString(new String[]{"onBounceSkill", "onBounce", "onbounce", "ob"}, "");
         this.onHitSkill = config.getString(new String[]{"onHitSkill", "onHit", "onhit", "oH", "oh"}, "");
         this.onHitBlockSkill = config.getString(new String[]{"onHitBlockSkill", "onBlockHit", "onBlock", "obh", "ohb"}, "");
@@ -246,7 +252,9 @@ public final class MxProjectileMechanic implements ITargetedEntitySkill, ITarget
                 hitArmorStands,
                 hitTargetOnly,
                 hugSurface,
-                immuneDelayTicks
+                immuneDelayTicks,
+                stopConditions,
+                blockConditions
         );
 
         boolean launched = projectileEngine.launch(data, start, direction, targetEntity, projCfg);

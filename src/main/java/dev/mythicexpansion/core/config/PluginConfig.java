@@ -44,6 +44,7 @@ public final class PluginConfig {
     private final double minDamage;
     private final double maxDamage;
     private final Map<String, MobScalingConfig> mobScalingOverrides;
+    private final Map<String, MobScalingConfig> worldScalingOverrides;
 
     // Projectiles
     private final int maxActiveProjectiles;
@@ -82,6 +83,11 @@ public final class PluginConfig {
     private final long doubleShiftWindowMillis;
     private final int holdShiftTicks;
 
+    // v2.0.0 content directories
+    private final String menusDirectory;
+    private final String dialogsDirectory;
+    private final String commandsDirectory;
+
     public record MobDamageProfileConfig(
             Map<String, Double> resistances,
             Set<String> immunities,
@@ -90,8 +96,14 @@ public final class PluginConfig {
 
     public record MobScalingConfig(
             String healthEquation,
-            String damageEquation
-    ) {}
+            String damageEquation,
+            String armorEquation,
+            String speedEquation
+    ) {
+        public MobScalingConfig(String healthEquation, String damageEquation) {
+            this(healthEquation, damageEquation, null, null);
+        }
+    }
 
     private PluginConfig(
             boolean debug,
@@ -114,6 +126,7 @@ public final class PluginConfig {
             double minDamage,
             double maxDamage,
             Map<String, MobScalingConfig> mobScalingOverrides,
+            Map<String, MobScalingConfig> worldScalingOverrides,
             int maxActiveProjectiles,
             int maxBouncesLimit,
             int maxProjectileLifetimeTicks,
@@ -138,7 +151,10 @@ public final class PluginConfig {
             String weaponsDirectory,
             boolean weaponActionBarHud,
             long doubleShiftWindowMillis,
-            int holdShiftTicks
+            int holdShiftTicks,
+            String menusDirectory,
+            String dialogsDirectory,
+            String commandsDirectory
     ) {
         this.debug = debug;
         this.enableFallbackAliases = enableFallbackAliases;
@@ -160,6 +176,7 @@ public final class PluginConfig {
         this.minDamage = minDamage;
         this.maxDamage = maxDamage;
         this.mobScalingOverrides = Collections.unmodifiableMap(mobScalingOverrides);
+        this.worldScalingOverrides = Collections.unmodifiableMap(worldScalingOverrides);
         this.maxActiveProjectiles = maxActiveProjectiles;
         this.maxBouncesLimit = maxBouncesLimit;
         this.maxProjectileLifetimeTicks = maxProjectileLifetimeTicks;
@@ -185,6 +202,9 @@ public final class PluginConfig {
         this.weaponActionBarHud = weaponActionBarHud;
         this.doubleShiftWindowMillis = doubleShiftWindowMillis;
         this.holdShiftTicks = holdShiftTicks;
+        this.menusDirectory = menusDirectory;
+        this.dialogsDirectory = dialogsDirectory;
+        this.commandsDirectory = commandsDirectory;
     }
 
     public static PluginConfig defaults() {
@@ -196,13 +216,14 @@ public final class PluginConfig {
                 2048, 512, 64, 0.0,
                 "PHYSICAL", 1.5, true, elems, Map.of(), Map.of(),
                 true, "base * (1 + (level - 1) * 0.15)", "base * (1 + (level - 1) * 0.10)",
-                1.0, 1_000_000.0, 0.0, 100_000.0, Map.of(),
+                1.0, 1_000_000.0, 0.0, 100_000.0, Map.of(), Map.of(),
                 256, 20, 400, 128.0, 32, 1,
                 128.0, 64, 0.25,
                 true, 50_000, 32, 1000L, "plugins/WorldEdit/schematics", true,
                 2, 64.0,
                 "backups", 10, 45,
-                true, "weapons", true, 350L, 20
+                true, "weapons", true, 350L, 20,
+                "menus", "dialogs", "commands"
         );
     }
 
@@ -268,9 +289,17 @@ public final class PluginConfig {
             for (String mobName : scalingMobs.getKeys(false)) {
                 ConfigurationSection ms = scalingMobs.getConfigurationSection(mobName);
                 if (ms == null) continue;
-                String heq = ms.getString("health-equation", null);
-                String deq = ms.getString("damage-equation", null);
-                mobScaling.put(mobName, new MobScalingConfig(heq, deq));
+                mobScaling.put(mobName, readScalingConfig(ms));
+            }
+        }
+
+        Map<String, MobScalingConfig> worldScaling = new HashMap<>();
+        ConfigurationSection scalingWorlds = cfg.getConfigurationSection("scaling.worlds");
+        if (scalingWorlds != null) {
+            for (String worldName : scalingWorlds.getKeys(false)) {
+                ConfigurationSection ws = scalingWorlds.getConfigurationSection(worldName);
+                if (ws == null) continue;
+                worldScaling.put(worldName, readScalingConfig(ws));
             }
         }
 
@@ -305,6 +334,10 @@ public final class PluginConfig {
         long doubleShiftMs = Math.max(120L, Math.min(1000L, cfg.getLong("weapons.double-shift-window-ms", 350L)));
         int holdShiftTicks = clampInt(cfg.getInt("weapons.hold-shift-ticks", 20), 4, 100, "weapons.hold-shift-ticks", warnings);
 
+        String menusDir = nonBlank(cfg.getString("menus.directory"), "menus");
+        String dialogsDir = nonBlank(cfg.getString("dialogs.directory"), "dialogs");
+        String commandsDir = nonBlank(cfg.getString("commands.directory"), "commands");
+
         if (logger != null) {
             for (String warning : warnings) {
                 logger.warning("[Config] " + warning);
@@ -315,13 +348,23 @@ public final class PluginConfig {
                 debug, enableFallbackAliases,
                 mathCacheMaxSize, maxExpressionLength, maxAstDepth, divZero,
                 defaultElement, critMult, preventRecursive, elements, defaultResistances, mobProfiles,
-                scalingEnabled, defaultHealthEq, defaultDamageEq, minHealth, maxHealth, minDamage, maxDamage, mobScaling,
+                scalingEnabled, defaultHealthEq, defaultDamageEq, minHealth, maxHealth, minDamage, maxDamage, mobScaling, worldScaling,
                 maxActiveProj, maxBounces, maxLifetime, maxProjRange, maxChain, projTick,
                 maxRayRange, maxRayTargets, defaultRayStep,
                 weEnabled, maxBlocks, maxWeRadius, minWeCd, schemDir, allowFaweAsync,
                 aiTick, maxAiRange,
                 backupDir, maxBackups, itemsPerPage,
-                weaponsEnabled, weaponsDir, weaponHud, doubleShiftMs, holdShiftTicks
+                weaponsEnabled, weaponsDir, weaponHud, doubleShiftMs, holdShiftTicks,
+                menusDir, dialogsDir, commandsDir
+        );
+    }
+
+    private static MobScalingConfig readScalingConfig(ConfigurationSection sec) {
+        return new MobScalingConfig(
+                sec.getString("health-equation", null),
+                sec.getString("damage-equation", null),
+                sec.getString("armor-equation", null),
+                sec.getString("speed-equation", null)
         );
     }
 
@@ -391,6 +434,7 @@ public final class PluginConfig {
     public double getMinDamage() { return minDamage; }
     public double getMaxDamage() { return maxDamage; }
     public Map<String, MobScalingConfig> getMobScalingOverrides() { return mobScalingOverrides; }
+    public Map<String, MobScalingConfig> getWorldScalingOverrides() { return worldScalingOverrides; }
     public int getMaxActiveProjectiles() { return maxActiveProjectiles; }
     public int getMaxBouncesLimit() { return maxBouncesLimit; }
     public int getMaxProjectileLifetimeTicks() { return maxProjectileLifetimeTicks; }
@@ -416,4 +460,7 @@ public final class PluginConfig {
     public boolean isWeaponActionBarHud() { return weaponActionBarHud; }
     public long getDoubleShiftWindowMillis() { return doubleShiftWindowMillis; }
     public int getHoldShiftTicks() { return holdShiftTicks; }
+    public String getMenusDirectory() { return menusDirectory; }
+    public String getDialogsDirectory() { return dialogsDirectory; }
+    public String getCommandsDirectory() { return commandsDirectory; }
 }

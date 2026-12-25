@@ -55,8 +55,10 @@ scaling:
   max-health: 1000000.0
   min-damage: 0.0
   max-damage: 100000.0
-  # Per-mob scaling overrides
+  # Per-mob scaling overrides (supports health-equation, damage-equation, armor-equation, speed-equation)
   mobs: {}
+  # Per-world scaling overrides (precedence: mob > world > global default)
+  worlds: {}
 
 projectiles:
   max-active-projectiles: 256
@@ -95,3 +97,12 @@ weapons:
   actionbar-hud: true
   double-shift-window-ms: 350
   hold-shift-ticks: 20
+
+menus:
+  directory: "menus"
+
+dialogs:
+  directory: "dialogs"
+
+commands:
+  directory: "commands"

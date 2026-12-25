@@ -43,11 +43,28 @@ Standard Minecraft swords are flat 16×16 extruded sprites. High-end 3D RPG weap
 
 > **Java Item JSON Rotation Constraint:** Standard vanilla Java item models (`models/item/*.json`) only allow element rotations of **`-45`, `-22.5`, `0`, `22.5`, `45`** on a **single axis** per element! (Minecraft 1.21.4+ / 26.x relaxed some limits, but sticking to `±22.5° / ±45°` single-axis rotations guarantees **100% compatibility** across every vanilla client and Oraxen pack compiler.)
 
-### Recommended `display` Block Starting Presets
-- **`thirdperson_righthand`:** `rotation: [0, -90, 55]` (or `[0, 0, 0]` if modeled standing vertical along `+Y`), `translation: [0, 3.5, 1.0]`, `scale: [1.1, 1.1, 1.1]` (use `1.25–1.4` for colossal boss weapons).
-- **`firstperson_righthand`:** `rotation: [0, -90, 25]`, `translation: [1.13, 3.2, 1.13]`, `scale: [0.85, 0.85, 0.85]` (keep upper blade out of crosshair!).
-- **`gui` (Inventory Icon):** Tilt diagonally (`rotation: [0, 0, -45]`) or render a clean crisp 2D icon texture via `item_model` condition (`display_context: gui`) while keeping full 3D in hand! *(Classic AAA trick used by top RPG servers!)*
+### Recommended `display` Block Starting Presets (synced with `bbmodel_studio.py: DISPLAY_PRESETS`)
+- **Explicit `grip` group required:** Always name the wrapped handle bone/cube `grip` (or `handle`/`wrap`, `>= 4u` long). Run `bbmodel_studio.py export-java --auto-grip` to center `translation.y` cleanly into the hand anchor.
+- **Native Emissive (`light_emission`):** Vanilla 1.21.4+/26.3 ignores `*_e.png`. `export-java` automatically sets `"light_emission": 15` on `glow_*`/`*core*`/`*eye*`/`*emissive*` elements.
+- **3-Tier Razor Blade Taper (`--tier weapon_hd`):** Spine `1.0–1.4u` → beveled body `0.4–0.6u` → razor cutting edge & tip **`0.0–0.2u` alpha-cutout plane** with `0.3–0.6u` collar overlaps (prefix intentional floaters `float_`/`orbit_`/`halo_`).
 
-### Paper 26.3 / Oraxen Integration Path
-- **Oraxen:** Place exported `.json` in `plugins/Oraxen/pack/assets/<ns>/models/item/`, `.png` in `textures/item/`, and register under `plugins/Oraxen/items/<pack>.yml`.
-- **Vanilla Paper 26.3 (`item_model` component):** Works natively with **zero OptiFine/CIT needed** via the `minecraft:item_model` item component (e.g., `trip_monogatari:void_reaper`), including animated `.mcmeta` glowing textures and `gui` vs `in_hand` model switching!
+| Preset | `thirdperson_righthand` | `firstperson_righthand` | `gui` |
+|---|---|---|---|
+| **`spear_melee`** | rot `[0, 90, 0]`, tr `[0, 2.0, 1.5]`, scl `[1.10, 1.22, 1.10]` | rot `[-10, 88, 12]`, tr `[2.4, 1.5, -0.8]`, scl `[0.78, 0.86, 0.78]` | rot `[0, 0, -45]`, scl `[0.56, 0.56, 0.56]` |
+| **`spear_ranged`** | rot `[0, 90, 0]`, tr `[0, 2.2, 1.6]`, scl `[1.12, 1.25, 1.12]` | rot `[-10, 88, 12]`, tr `[2.4, 1.5, -0.8]`, scl `[0.78, 0.86, 0.78]` | rot `[0, 0, -45]`, scl `[0.56, 0.56, 0.56]` |
+| **`sword`** | rot `[0, -90, 0]`, tr `[0, 3.5, 1.0]`, scl `[1.0, 1.0, 1.0]` | rot `[0, -90, 20]`, tr `[1.6, 2.6, 0.8]`, scl `[0.78, 0.78, 0.78]` | rot `[0, 0, -45]`, scl `[0.65, 0.65, 0.65]` |
+| **`greatsword`** | rot `[0, -90, 0]`, tr `[0, 4.0, 1.2]`, scl `[1.22, 1.28, 1.22]` | rot `[-4, -88, 22]`, tr `[2.2, 2.0, 0.4]`, scl `[0.76, 0.80, 0.76]` | rot `[0, 0, -45]`, scl `[0.56, 0.56, 0.56]` |
+| **`katana`** | rot `[0, -90, 0]`, tr `[0, 3.5, 1.0]`, scl `[1.08, 1.12, 1.08]` | rot `[-6, -90, 24]`, tr `[2.0, 2.4, 0.5]`, scl `[0.78, 0.82, 0.78]` | rot `[0, 0, -45]`, scl `[0.60, 0.60, 0.60]` |
+| **`scythe`** | rot `[0, 90, 0]`, tr `[0, 2.5, 1.4]`, scl `[1.18, 1.24, 1.18]` | rot `[-8, 86, 16]`, tr `[2.6, 1.4, -0.6]`, scl `[0.72, 0.78, 0.72]` | rot `[0, 0, -45]`, scl `[0.52, 0.52, 0.52]` |
+| **`staff`** | rot `[0, 90, 0]`, tr `[0, 1.8, 1.2]`, scl `[1.08, 1.16, 1.08]` | rot `[-6, 90, 10]`, tr `[2.2, 1.8, -0.4]`, scl `[0.75, 0.80, 0.75]` | rot `[0, 0, -45]`, scl `[0.56, 0.56, 0.56]` |
+| **`axe`** | rot `[0, -90, 0]`, tr `[0, 3.2, 1.0]`, scl `[1.10, 1.10, 1.10]` | rot `[0, -90, 18]`, tr `[1.8, 2.2, 0.6]`, scl `[0.78, 0.78, 0.78]` | rot `[0, 0, -45]`, scl `[0.62, 0.62, 0.62]` |
+
+### Mandatory Display QA (`display-sheet`)
+Always run `python3 scripts/bbmodel_studio.py display-sheet model.json --out renders/display_qa.png --preset <preset>` and visually inspect:
+1. **`firstperson_righthand`:** center crosshair occlusion badge reads **`CLEAR`** (`<12%`).
+2. **`thirdperson_righthand`:** grip sits inside the 1.8-block player's right fist with intended reach.
+3. **`gui`:** clean diagonal silhouette with margin inside the inventory slot (or swap to a crisp 2D icon via `item_model` `display_context: gui`).
+
+### Paper 26.3 / Oraxen / ItemsAdder Integration Path
+- **Oraxen / ItemsAdder:** Place exported `.json` in `assets/<ns>/models/item/`, `.png` in `textures/item/`, and register item YAML.
+- **Vanilla Paper 26.3 (`item_model` component):** Works natively with **zero OptiFine/CIT needed** via the `minecraft:item_model` item component, supporting `light_emission: 15`, animated `.mcmeta` textures, and `select`/`condition` (`gui` vs in-hand) switching!

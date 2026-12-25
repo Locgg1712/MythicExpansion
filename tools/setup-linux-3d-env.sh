@@ -9,20 +9,31 @@ if ! command -v "$PYTHON_BIN" >/dev/null 2>&1; then
   exit 1
 fi
 
-echo "[1/3] Installing Python packages (pillow, numpy, pyyaml)..."
+echo "[1/4] Installing required Python packages (pillow, numpy, pyyaml)..."
 "$PYTHON_BIN" -m pip install --quiet --upgrade pillow numpy pyyaml
 
-echo "[2/3] Checking Python imports..."
+echo "[2/4] Attempting optional audio package (soundfile for native .ogg Vorbis export)..."
+if "$PYTHON_BIN" -m pip install --quiet soundfile 2>/dev/null; then
+  echo "  [OK]      soundfile installed (.ogg Vorbis ready)"
+else
+  echo "  [OPTIONAL] soundfile unavailable; install ffmpeg or oggenc for .ogg export"
+fi
+
+echo "[3/4] Checking Python imports..."
 "$PYTHON_BIN" - <<'PY'
 import PIL, numpy, yaml
-from PIL import Image
-print(f"  PIL:   {PIL.__version__}")
-print(f"  numpy: {numpy.__version__}")
-print(f"  yaml:  {yaml.__version__}")
+print(f"  PIL:       {PIL.__version__}")
+print(f"  numpy:     {numpy.__version__}")
+print(f"  yaml:      {yaml.__version__}")
+try:
+    import soundfile
+    print(f"  soundfile: {soundfile.__version__}")
+except ImportError:
+    print("  soundfile: [MISSING - optional]")
 PY
 
-echo "[3/3] Checking CLI toolchain..."
-for tool in python3 java gradle node jq zip unzip; do
+echo "[4/4] Checking CLI toolchain..."
+for tool in python3 java gradle node jq zip unzip ffmpeg oggenc; do
   if command -v "$tool" >/dev/null 2>&1; then
     printf "  [OK]      %-10s %s\n" "$tool" "$(command -v "$tool")"
   else

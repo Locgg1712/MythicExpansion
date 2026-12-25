@@ -110,3 +110,17 @@ When dropping `root.pos.y` to rest a boss belly-down on `Y = 0`:
 | **`walk`** | `1.1–1.2s` | `0 → +2.0` bounce | Moderate supporting flaps (`±14°–22°` Z) synced to stride | Delayed `0.15s` whip (`±10°–18°`) | Heavy alternating quadruped stride |
 | **`run`** | `0.75–0.85s` | `+5.0 → +10.0` low swoop | Deep aggressive beats (`+28°` up → `-26°` down) | Delayed `0.12s` snap (`±24°`) | Legs tucked back (`+24°–38°` X), predatory forward lean (`-8°–12°` X) |
 | **`fly`** | `1.0–1.15s` | `+12.0 → +18.0` hover sine | Full soaring arc (`+36°` upstroke → `-32°` downstroke) | Delayed `0.15–0.20s` fold & snap (`±32°`) | Legs trailed neatly underneath, smooth sinusoidal tail glide |
+
+---
+
+## 4. Datapack FK & Joint Continuity Checklist (Lessons from Real Boss Audits)
+
+Before shipping ANY multi-part boss rig (`display`, `bettermodel`, or `geckolib`), verify these 6 items:
+
+1. **Full Forward Kinematics (FK) Baking for Datapacks:** NEVER animate flat, unlinked `item_display` parts rotating around fixed local origins (`arm_r`, `forearm_r`, `ri_weapon` detach at the shoulder/elbow mid-swing!). Bake full parent-child FK `transformation` matrices per tick from the `.bbmodel` animation clips (as in `build_boss_v4.py` / BetterModel native FK).
+2. **Bone Pivot Proximity (`bad_joints = 0`):** Every animating bone's pivot MUST sit inside or within `<= 2.5u` of its own cubes' joint face. Far-flung pivots cause teeth, armor plates, eyes, and spines to swing off the body in wide arcs.
+3. **Connected Rig Components (`detached parts = 0`):** Ensure limbs, shoulders, tails, and armor connect to the body with `0.5–2.0u` joint overlap. Prefix deliberate floaters (`float_`, `orbit_`, `halo_`, `vfx_`, `glow_`) so the linter distinguishes intentional magic from detached errors.
+4. **No Angle-Snap Distortion:** If targeting vanilla `item_display`, author elements strictly on single-axis `±22.5°/±45°` within `[-16, 32]`. Never rely on an exporter snapping arbitrary multi-axis rotations after the fact — that warps horns, jaws, and shoulder plates away from the Blockbench silhouette.
+5. **20 TPS Grid + Smooth Easing:** Snap EVERY keyframe to multiples of `0.05s` (`50ms`) and use `catmullrom`/bezier easing (never 100% `linear`). Grounded bosses must rest cleanly at `minY = 0.0` (avoid sinking `< -0.5` or floating `>= 1.0`).
+6. **Selective Emissive Separation:** Emit `"light_emission": 15` directly on eye/core cubes instead of flagging whole mixed metal+glow `item_display` parts `brightness: 15`. Keep spirit/mini-boss cube budgets disciplined (avoid 180–240 cube voxel clutter and copy-pasted halos across multiple entities).
+

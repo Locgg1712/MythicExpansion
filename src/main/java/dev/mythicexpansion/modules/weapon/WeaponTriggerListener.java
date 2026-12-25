@@ -11,7 +11,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerToggleSneakEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.plugin.Plugin;
-import org.bukkit.scheduler.BukkitTask;
+import dev.mythicexpansion.core.scheduler.SchedulerAdapter;
 
 import java.util.Optional;
 import java.util.Set;
@@ -30,7 +30,8 @@ public final class WeaponTriggerListener implements Listener {
     private final WeaponCooldownManager cooldownManager;
     private final WeaponSkillEngine engine;
     private final Set<UUID> activeHolders = ConcurrentHashMap.newKeySet();
-    private BukkitTask holdTask;
+    private SchedulerAdapter.CancellableTask holdTask;
+    private SchedulerAdapter schedulerAdapter = new SchedulerAdapter();
 
     public WeaponTriggerListener(
             Plugin plugin,
@@ -44,9 +45,13 @@ public final class WeaponTriggerListener implements Listener {
         this.engine = engine;
     }
 
+    public void setSchedulerAdapter(SchedulerAdapter schedulerAdapter) {
+        if (schedulerAdapter != null) this.schedulerAdapter = schedulerAdapter;
+    }
+
     public void startHoldTask() {
         stopHoldTask();
-        this.holdTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tickHolders, HOLD_TICK_INTERVAL, HOLD_TICK_INTERVAL);
+        this.holdTask = schedulerAdapter.runGlobalRepeating(plugin, this::tickHolders, HOLD_TICK_INTERVAL, HOLD_TICK_INTERVAL);
     }
 
     public void stopHoldTask() {

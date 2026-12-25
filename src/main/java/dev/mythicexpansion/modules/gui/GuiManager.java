@@ -90,6 +90,11 @@ public final class GuiManager implements Listener {
     private record ChatPrompt(String promptLabel, Consumer<String> onInput) {}
 
     private final Plugin plugin;
+    private dev.mythicexpansion.core.scheduler.SchedulerAdapter schedulerAdapter = new dev.mythicexpansion.core.scheduler.SchedulerAdapter();
+
+    public void setSchedulerAdapter(dev.mythicexpansion.core.scheduler.SchedulerAdapter schedulerAdapter) {
+        if (schedulerAdapter != null) this.schedulerAdapter = schedulerAdapter;
+    }
     private volatile PluginConfig config;
     private volatile SafeYamlPersistence persistence;
     private final Map<UUID, ChatPrompt> pendingPrompts = new ConcurrentHashMap<>();
@@ -917,9 +922,9 @@ public final class GuiManager implements Listener {
      * Executes YAML backup and atomic write off the main server thread, then notifies and refreshes GUI on main thread.
      */
     private void runAsyncSave(Player player, Supplier<SafeYamlPersistence.SaveResult> saveTask, Runnable reopenGui) {
-        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+        schedulerAdapter.runAsync(plugin, () -> {
             SafeYamlPersistence.SaveResult result = saveTask.get();
-            Bukkit.getScheduler().runTask(plugin, () -> {
+            schedulerAdapter.runAtEntity(plugin, player, () -> {
                 if (!player.isOnline()) return;
                 player.sendMessage(Component.text(result.message(), result.success() ? NamedTextColor.GREEN : NamedTextColor.RED));
                 if (result.success()) {
@@ -1006,7 +1011,7 @@ public final class GuiManager implements Listener {
         event.setCancelled(true);
         String text = PlainTextComponentSerializer.plainText().serialize(event.message()).trim();
         Player player = event.getPlayer();
-        Bukkit.getScheduler().runTask(plugin, () -> {
+        schedulerAdapter.runAtEntity(plugin, player, () -> {
             if (text.equalsIgnoreCase("cancel")) {
                 player.sendMessage(Component.text("Edit cancelled.", NamedTextColor.YELLOW));
                 return;

@@ -62,7 +62,11 @@ public record CustomMenuDefinition(
             String onRightClickSkill,
             List<String> commands,
             boolean closeOnClick,
-            List<ConditionalLoreLine> conditionalLore
+            List<ConditionalLoreLine> conditionalLore,
+            int page,
+            List<String> frames,
+            String clickSound,
+            String pageAction
     ) {
         public MenuButton {
             material = (material == null || material.isBlank()) ? "STONE" : material.trim().toUpperCase(Locale.ROOT);
@@ -75,6 +79,30 @@ public record CustomMenuDefinition(
             onRightClickSkill = onRightClickSkill == null ? "" : onRightClickSkill.trim();
             commands = commands == null ? List.of() : List.copyOf(commands);
             conditionalLore = conditionalLore == null ? List.of() : List.copyOf(conditionalLore);
+            frames = frames == null ? List.of() : List.copyOf(frames);
+            clickSound = clickSound == null ? "" : clickSound.trim();
+            pageAction = pageAction == null ? "" : pageAction.trim().toLowerCase(Locale.ROOT);
+        }
+
+        public MenuButton(
+                int slot,
+                String material,
+                int amount,
+                String name,
+                List<String> lore,
+                int customModelData,
+                boolean enchanted,
+                String viewConditions,
+                String clickConditions,
+                String onClickSkill,
+                String onRightClickSkill,
+                List<String> commands,
+                boolean closeOnClick,
+                List<ConditionalLoreLine> conditionalLore
+        ) {
+            this(slot, material, amount, name, lore, customModelData, enchanted,
+                    viewConditions, clickConditions, onClickSkill, onRightClickSkill,
+                    commands, closeOnClick, conditionalLore, 0, List.of(), "", "");
         }
 
         public MenuButton(

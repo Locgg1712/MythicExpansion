@@ -73,7 +73,9 @@ public final class AuraEngine {
             String onInteractSkill,
             String onLeftClickSkill,
             String onChatSkill,
-            String onPlayerInputSkill
+            String onPlayerInputSkill,
+            String onDamagedSkill,
+            double absorbAmount
     ) {
         public AuraConfig {
             name = (name == null || name.isBlank()) ? "mx_aura" : name.trim().toLowerCase(Locale.ROOT);
@@ -98,6 +100,27 @@ public final class AuraEngine {
             onLeftClickSkill = onLeftClickSkill == null ? "" : onLeftClickSkill.trim();
             onChatSkill = onChatSkill == null ? "" : onChatSkill.trim();
             onPlayerInputSkill = onPlayerInputSkill == null ? "" : onPlayerInputSkill.trim();
+            onDamagedSkill = onDamagedSkill == null ? "" : onDamagedSkill.trim();
+            absorbAmount = Double.isFinite(absorbAmount) ? Math.max(0.0, absorbAmount) : 0.0;
+        }
+
+        public AuraConfig(
+                String name, int durationTicks, int intervalTicks, int maxStacks, int charges,
+                String onStartSkill, String onTickSkill, String onEndSkill,
+                String terminateConditionsRaw, String onTerminateSkill,
+                boolean cancelOnDeath, boolean cancelOnDamage, boolean cancelOnMove,
+                String onAttackSkill, String onShootSkill, String onDeathSkill, boolean reboundProjectiles,
+                boolean deep, java.util.Set<String> components, Map<String, Double> statModifiers,
+                String parentAura, String onBlockBreakSkill, String onBlockPlaceSkill,
+                String onInteractSkill, String onLeftClickSkill, String onChatSkill, String onPlayerInputSkill
+        ) {
+            this(name, durationTicks, intervalTicks, maxStacks, charges,
+                    onStartSkill, onTickSkill, onEndSkill, terminateConditionsRaw, onTerminateSkill,
+                    cancelOnDeath, cancelOnDamage, cancelOnMove,
+                    onAttackSkill, onShootSkill, onDeathSkill, reboundProjectiles,
+                    deep, components, statModifiers, parentAura,
+                    onBlockBreakSkill, onBlockPlaceSkill, onInteractSkill, onLeftClickSkill,
+                    onChatSkill, onPlayerInputSkill, "", 0.0);
         }
 
         public AuraConfig(
@@ -167,6 +190,8 @@ public final class AuraEngine {
         public Location startLocation;
         public Boolean previousGlow;
         public Boolean previousAllowFlight;
+        public Boolean previousInvisible;
+        public double remainingAbsorb;
         public final List<AttributeModifierRecord> appliedModifiers = new ArrayList<>();
         public World ticketWorld;
         public int ticketChunkX;
@@ -181,6 +206,7 @@ public final class AuraEngine {
             this.terminateNode = terminateNode;
             this.expiresAtMillis = nowMillis + config.durationTicks() * 50L;
             this.remainingCharges = config.charges();
+            this.remainingAbsorb = config.absorbAmount();
             this.stacks = 1;
             this.elapsedTicks = 0;
             this.startLocation = startLocation != null ? startLocation.clone() : null;
@@ -195,8 +221,11 @@ public final class AuraEngine {
     private final LongSupplier clockMillis;
     private final Map<UUID, Map<String, ActiveAura>> activeByEntity = new ConcurrentHashMap<>();
     private final Set<UUID> stunnedEntities = ConcurrentHashMap.newKeySet();
+    private final Set<UUID> invulnerableEntities = ConcurrentHashMap.newKeySet();
+    private final Set<UUID> silencedEntities = ConcurrentHashMap.newKeySet();
     private SchedulerAdapter schedulerAdapter;
     private SchedulerAdapter.CancellableTask tickTask;
+    private dev.mythicexpansion.core.perf.EngineProfiler profiler;
 
     public AuraEngine(
             Plugin plugin,
@@ -225,8 +254,20 @@ public final class AuraEngine {
         }
     }
 
+    public void setProfiler(dev.mythicexpansion.core.perf.EngineProfiler profiler) {
+        this.profiler = profiler;
+    }
+
     public boolean isStunned(UUID entityId) {
         return entityId != null && stunnedEntities.contains(entityId);
+    }
+
+    public boolean isInvulnerable(UUID entityId) {
+        return entityId != null && invulnerableEntities.contains(entityId);
+    }
+
+    public boolean isSilenced(UUID entityId) {
+        return entityId != null && silencedEntities.contains(entityId);
     }
 
     /**
@@ -591,6 +632,45 @@ public final class AuraEngine {
         return triggered;
     }
 
+    /**
+     * Deducts incoming damage from active {@code DAMAGE_ABSORB} shield auras. Returns remaining damage.
+     */
+    public double tryAbsorbDamage(UUID entityId, double incomingDamage) {
+        if (entityId == null || !Double.isFinite(incomingDamage) || incomingDamage <= 0.0) {
+            return Math.max(0.0, incomingDamage);
+        }
+        Map<String, ActiveAura> map = activeByEntity.get(entityId);
+        if (map == null || map.isEmpty()) {
+            return incomingDamage;
+        }
+        long now = clockMillis.getAsLong();
+        double remaining = incomingDamage;
+        List<String> depleted = new ArrayList<>();
+        for (ActiveAura aura : new ArrayList<>(map.values())) {
+            if (remaining <= 0.0) break;
+            if (now >= aura.expiresAtMillis) continue;
+            if (aura.remainingAbsorb <= 0.0) continue;
+            double absorbed = Math.min(aura.remainingAbsorb, remaining);
+            aura.remainingAbsorb -= absorbed;
+            remaining -= absorbed;
+            if (aura.remainingAbsorb <= 1e-6 && aura.config.components().contains("DAMAGE_ABSORB")) {
+                depleted.add(aura.config.name());
+            }
+        }
+        for (String name : depleted) {
+            removeAura(entityId, name, false);
+        }
+        return Math.max(0.0, remaining);
+    }
+
+    /**
+     * Triggers {@code onDamagedSkill} for active auras on a damaged entity.
+     */
+    public List<String> onEntityDamagedSkill(UUID victimId, double damage) {
+        return dispatchAuraHook(victimId, cfg -> cfg.onDamagedSkill(),
+                Map.of("damage", String.valueOf(damage)));
+    }
+
     public void clearEntity(UUID entityId) {
         if (entityId == null) return;
         Map<String, ActiveAura> map = activeByEntity.remove(entityId);
@@ -605,6 +685,8 @@ public final class AuraEngine {
             }
         }
         stunnedEntities.remove(entityId);
+        invulnerableEntities.remove(entityId);
+        silencedEntities.remove(entityId);
     }
 
     public void shutdown() {
@@ -619,6 +701,8 @@ public final class AuraEngine {
         }
         activeByEntity.clear();
         stunnedEntities.clear();
+        invulnerableEntities.clear();
+        silencedEntities.clear();
     }
 
     public int getActiveCount() {
@@ -653,9 +737,20 @@ public final class AuraEngine {
             return;
         }
         try {
-            tickTask = schedulerAdapter.runGlobalRepeating(plugin, this::tickAll, 1L, 1L);
+            tickTask = schedulerAdapter.runGlobalRepeating(plugin, this::profiledTickAll, 1L, 1L);
         } catch (Throwable ignored) {
             // Safe when invoked in headless JUnit tests without a live Paper scheduler
+        }
+    }
+
+    private void profiledTickAll() {
+        long start = profiler != null ? System.nanoTime() : 0L;
+        try {
+            tickAll();
+        } finally {
+            if (profiler != null) {
+                profiler.recordNanos("AuraEngine", System.nanoTime() - start);
+            }
         }
     }
 
@@ -679,6 +774,8 @@ public final class AuraEngine {
                 }
                 outer.remove();
                 stunnedEntities.remove(entityId);
+                invulnerableEntities.remove(entityId);
+                silencedEntities.remove(entityId);
                 continue;
             }
             Iterator<Map.Entry<String, ActiveAura>> inner = entry.getValue().entrySet().iterator();
@@ -715,6 +812,12 @@ public final class AuraEngine {
         if (comps.contains("STUN")) {
             stunnedEntities.add(aura.targetId);
         }
+        if (comps.contains("INVULNERABLE")) {
+            invulnerableEntities.add(aura.targetId);
+        }
+        if (comps.contains("SILENCE")) {
+            silencedEntities.add(aura.targetId);
+        }
         Entity entity = safeGetEntity(aura.targetId);
         if (entity == null) {
             return;
@@ -722,6 +825,10 @@ public final class AuraEngine {
         if (comps.contains("GLOW")) {
             aura.previousGlow = entity.isGlowing();
             entity.setGlowing(true);
+        }
+        if (comps.contains("INVISIBLE") && entity instanceof org.bukkit.entity.LivingEntity living) {
+            aura.previousInvisible = living.isInvisible();
+            living.setInvisible(true);
         }
         if (comps.contains("FLY") && entity instanceof Player player) {
             aura.previousAllowFlight = player.getAllowFlight();
@@ -787,13 +894,23 @@ public final class AuraEngine {
         if (aura == null || aura.config.components().isEmpty()) {
             return;
         }
-        if (aura.config.components().contains("STUN")) {
+        Set<String> comps = aura.config.components();
+        if (comps.contains("STUN")) {
             stunnedEntities.remove(aura.targetId);
+        }
+        if (comps.contains("INVULNERABLE")) {
+            invulnerableEntities.remove(aura.targetId);
+        }
+        if (comps.contains("SILENCE")) {
+            silencedEntities.remove(aura.targetId);
         }
         Entity entity = safeGetEntity(aura.targetId);
         if (entity != null) {
             if (aura.previousGlow != null) {
                 entity.setGlowing(aura.previousGlow);
+            }
+            if (aura.previousInvisible != null && entity instanceof org.bukkit.entity.LivingEntity living) {
+                living.setInvisible(aura.previousInvisible);
             }
             if (aura.previousAllowFlight != null && entity instanceof Player player) {
                 player.setAllowFlight(aura.previousAllowFlight);

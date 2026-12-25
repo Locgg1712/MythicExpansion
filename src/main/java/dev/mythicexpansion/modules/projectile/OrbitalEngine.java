@@ -21,7 +21,8 @@ import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.plugin.Plugin;
-import org.bukkit.scheduler.BukkitTask;
+import dev.mythicexpansion.core.perf.EngineProfiler;
+import dev.mythicexpansion.core.scheduler.SchedulerAdapter;
 import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
@@ -108,7 +109,17 @@ public final class OrbitalEngine {
     private final TargeterConditionEvaluator conditionEvaluator;
     private final MetaSkillParameterService skillService;
     private final List<ActiveOrbit> active = new ArrayList<>();
-    private BukkitTask tickTask;
+    private SchedulerAdapter.CancellableTask tickTask;
+    private SchedulerAdapter schedulerAdapter = new SchedulerAdapter();
+    private EngineProfiler profiler;
+
+    public void setSchedulerAdapter(SchedulerAdapter schedulerAdapter) {
+        if (schedulerAdapter != null) this.schedulerAdapter = schedulerAdapter;
+    }
+
+    public void setProfiler(EngineProfiler profiler) {
+        this.profiler = profiler;
+    }
 
     public OrbitalEngine(
             Plugin plugin,
@@ -186,8 +197,19 @@ public final class OrbitalEngine {
             return;
         }
         try {
-            tickTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tickAll, 1L, 1L);
+            tickTask = schedulerAdapter.runGlobalRepeating(plugin, this::profiledTickAll, 1L, 1L);
         } catch (Throwable ignored) {}
+    }
+
+    private void profiledTickAll() {
+        long start = profiler != null ? System.nanoTime() : 0L;
+        try {
+            tickAll();
+        } finally {
+            if (profiler != null) {
+                profiler.recordNanos("OrbitalEngine", System.nanoTime() - start);
+            }
+        }
     }
 
     private void tickAll() {

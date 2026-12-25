@@ -1,11 +1,18 @@
 package dev.mythicexpansion.modules.projectile;
 
+import dev.mythicexpansion.core.integration.BetterModelBridge;
+import dev.mythicexpansion.core.integration.MythicMobsContextBuilder;
+import dev.mythicexpansion.core.perf.EngineProfiler;
 import dev.mythicexpansion.core.scheduler.SchedulerAdapter;
 import dev.mythicexpansion.modules.skill.MetaSkillParameterService;
+import dev.mythicexpansion.modules.targeter.ConditionExpressionParser;
+import dev.mythicexpansion.modules.targeter.TargeterConditionEvaluator;
+import dev.mythicexpansion.modules.variable.VariableContext;
 import io.lumine.mythic.api.adapters.AbstractEntity;
 import io.lumine.mythic.api.adapters.AbstractLocation;
 import io.lumine.mythic.api.skills.SkillMetadata;
 import io.lumine.mythic.bukkit.BukkitAdapter;
+import io.lumine.mythic.bukkit.MythicBukkit;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Color;
 import org.bukkit.FluidCollisionMode;
@@ -35,7 +42,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Clean-room physical bullet engine backed by Paper {@link ItemDisplay} / {@link TextDisplay} entities
- * and raycast stepping (reproducing MythicMobs Premium {@code BulletMechanic} semantics with zero NMS).
+ * (plus optional BetterModel VFX), condition filtering, global concurrency cap, profiler metrics, and raycast stepping.
  */
 public final class BulletEngine {
 
@@ -58,7 +65,11 @@ public final class BulletEngine {
             String onTickSkill,
             String onHitEntitySkill,
             String onHitBlockSkill,
-            String onEndSkill
+            String onEndSkill,
+            String hitConditions,
+            String stopConditions,
+            String blockConditions,
+            String betterModelId
     ) {
         public BulletConfig {
             displayType = displayType == null ? DisplayType.ITEM : displayType;
@@ -74,6 +85,31 @@ public final class BulletEngine {
             onHitEntitySkill = onHitEntitySkill == null ? "" : onHitEntitySkill.trim();
             onHitBlockSkill = onHitBlockSkill == null ? "" : onHitBlockSkill.trim();
             onEndSkill = onEndSkill == null ? "" : onEndSkill.trim();
+            hitConditions = hitConditions == null ? "" : hitConditions.trim();
+            stopConditions = stopConditions == null ? "" : stopConditions.trim();
+            blockConditions = blockConditions == null ? "" : blockConditions.trim();
+            betterModelId = betterModelId == null ? "" : betterModelId.trim();
+        }
+
+        public BulletConfig(
+                DisplayType displayType,
+                String materialName,
+                String text,
+                double speed,
+                double gravity,
+                double maxDistance,
+                int maxTicks,
+                double hitRadius,
+                double scale,
+                int customModelData,
+                String onTickSkill,
+                String onHitEntitySkill,
+                String onHitBlockSkill,
+                String onEndSkill
+        ) {
+            this(displayType, materialName, text, speed, gravity, maxDistance, maxTicks, hitRadius,
+                    scale, customModelData, onTickSkill, onHitEntitySkill, onHitBlockSkill, onEndSkill,
+                    "", "", "", "");
         }
     }
 
@@ -83,17 +119,25 @@ public final class BulletEngine {
         final SkillMetadata originMeta;
         final UUID shooterId;
         final Display display;
+        final BetterModelBridge.VfxHandle modelHandle;
+        final ConditionExpressionParser.ConditionNode hitNode;
+        final ConditionExpressionParser.ConditionNode stopNode;
+        final ConditionExpressionParser.ConditionNode blockNode;
         Location position;
         Vector velocity;
         double traveled;
         int ageTicks;
 
         ActiveBullet(BulletConfig config, SkillMetadata originMeta, UUID shooterId,
-                     Display display, Location position, Vector velocity) {
+                     Display display, BetterModelBridge.VfxHandle modelHandle, Location position, Vector velocity) {
             this.config = config;
             this.originMeta = originMeta;
             this.shooterId = shooterId;
             this.display = display;
+            this.modelHandle = modelHandle;
+            this.hitNode = config.hitConditions().isBlank() ? null : ConditionExpressionParser.parse(config.hitConditions());
+            this.stopNode = config.stopConditions().isBlank() ? null : ConditionExpressionParser.parse(config.stopConditions());
+            this.blockNode = config.blockConditions().isBlank() ? null : ConditionExpressionParser.parse(config.blockConditions());
             this.position = position.clone();
             this.velocity = velocity.clone();
         }
@@ -102,6 +146,10 @@ public final class BulletEngine {
     private final Plugin plugin;
     private final MetaSkillParameterService skillService;
     private SchedulerAdapter schedulerAdapter;
+    private TargeterConditionEvaluator conditionEvaluator;
+    private BetterModelBridge betterModelBridge;
+    private EngineProfiler profiler;
+    private int maxActiveBullets = 256;
     private final Set<ActiveBullet> activeBullets = ConcurrentHashMap.newKeySet();
     private SchedulerAdapter.CancellableTask tickTask;
 
@@ -115,6 +163,26 @@ public final class BulletEngine {
         if (schedulerAdapter != null) {
             this.schedulerAdapter = schedulerAdapter;
         }
+    }
+
+    public void setConditionEvaluator(TargeterConditionEvaluator conditionEvaluator) {
+        this.conditionEvaluator = conditionEvaluator;
+    }
+
+    public void setBetterModelBridge(BetterModelBridge betterModelBridge) {
+        this.betterModelBridge = betterModelBridge;
+    }
+
+    public void setProfiler(EngineProfiler profiler) {
+        this.profiler = profiler;
+    }
+
+    public void setMaxActiveBullets(int maxActiveBullets) {
+        this.maxActiveBullets = Math.max(1, Math.min(4096, maxActiveBullets));
+    }
+
+    public int getMaxActiveBullets() {
+        return maxActiveBullets;
     }
 
     /**
@@ -141,6 +209,9 @@ public final class BulletEngine {
         if (origin == null || origin.getWorld() == null || config == null) {
             return;
         }
+        if (activeBullets.size() >= maxActiveBullets) {
+            return;
+        }
         World world = origin.getWorld();
         Vector normDir = (direction != null && direction.lengthSquared() > 1e-6)
                 ? direction.clone().normalize()
@@ -148,8 +219,21 @@ public final class BulletEngine {
         Vector velocity = normDir.multiply(config.speed());
 
         Display display = spawnDisplayEntity(world, origin, config);
+        BetterModelBridge.VfxHandle modelHandle = null;
+        if (!config.betterModelId().isBlank() && betterModelBridge != null && betterModelBridge.isAvailable()) {
+            try {
+                BetterModelBridge.VfxRequest req = new BetterModelBridge.VfxRequest(
+                        config.betterModelId(), "idle", origin, display,
+                        Math.max(1, config.maxTicks()), (float) config.scale(),
+                        false, 0, 0.0, 0.0f, false, ""
+                );
+                modelHandle = betterModelBridge.spawnVfx(req);
+            } catch (Throwable ignored) {
+                modelHandle = null;
+            }
+        }
         SkillMetadata cloned = meta != null ? meta.deepClone() : null;
-        ActiveBullet bullet = new ActiveBullet(config, cloned, shooterId, display, origin, velocity);
+        ActiveBullet bullet = new ActiveBullet(config, cloned, shooterId, display, modelHandle, origin, velocity);
         activeBullets.add(bullet);
         ensureTaskRunning();
     }
@@ -193,7 +277,18 @@ public final class BulletEngine {
         if (plugin == null || !plugin.isEnabled() || tickTask != null) {
             return;
         }
-        tickTask = schedulerAdapter.runGlobalRepeating(plugin, this::tickAll, 1L, 1L);
+        tickTask = schedulerAdapter.runGlobalRepeating(plugin, this::profiledTickAll, 1L, 1L);
+    }
+
+    private void profiledTickAll() {
+        long start = profiler != null ? System.nanoTime() : 0L;
+        try {
+            tickAll();
+        } finally {
+            if (profiler != null) {
+                profiler.recordNanos("BulletEngine", System.nanoTime() - start);
+            }
+        }
     }
 
     private void tickAll() {
@@ -213,6 +308,11 @@ public final class BulletEngine {
                 continue;
             }
             bullet.ageTicks++;
+            if (bullet.stopNode != null && checkLocationCondition(bullet, bullet.stopNode, bullet.position)) {
+                finishBullet(bullet, bullet.config.onEndSkill(), null, bullet.position);
+                it.remove();
+                continue;
+            }
             Vector step = bullet.velocity.clone();
             bullet.velocity.setY(bullet.velocity.getY() - bullet.config.gravity());
             double stepDist = step.length();
@@ -238,12 +338,18 @@ public final class BulletEngine {
             if (hit != null) {
                 Location hitLoc = hit.getHitPosition().toLocation(world);
                 if (hit.getHitEntity() != null) {
-                    finishBullet(bullet, bullet.config.onHitEntitySkill(), hit.getHitEntity(), hitLoc);
+                    if (bullet.hitNode == null || checkEntityCondition(bullet, bullet.hitNode, hit.getHitEntity())) {
+                        finishBullet(bullet, bullet.config.onHitEntitySkill(), hit.getHitEntity(), hitLoc);
+                        it.remove();
+                        continue;
+                    }
                 } else {
-                    finishBullet(bullet, bullet.config.onHitBlockSkill(), null, hitLoc);
+                    if (bullet.blockNode == null || checkLocationCondition(bullet, bullet.blockNode, hitLoc)) {
+                        finishBullet(bullet, bullet.config.onHitBlockSkill(), null, hitLoc);
+                        it.remove();
+                        continue;
+                    }
                 }
-                it.remove();
-                continue;
             }
 
             Vector nextVec = bullet.position.toVector().add(step);
@@ -258,6 +364,31 @@ public final class BulletEngine {
                 finishBullet(bullet, bullet.config.onEndSkill(), null, bullet.position);
                 it.remove();
             }
+        }
+    }
+
+    private boolean checkEntityCondition(ActiveBullet bullet, ConditionExpressionParser.ConditionNode node, Entity target) {
+        if (conditionEvaluator == null || node == null) return true;
+        VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(bullet.originMeta, BukkitAdapter.adapt(target));
+        TargeterConditionEvaluator.EntityEvalContext evalCtx = new TargeterConditionEvaluator.EntityEvalContext(
+                target, target.getLocation(), ctx, BulletEngine::isMythicMob
+        );
+        return conditionEvaluator.testEntity(node, evalCtx);
+    }
+
+    private boolean checkLocationCondition(ActiveBullet bullet, ConditionExpressionParser.ConditionNode node, Location loc) {
+        if (conditionEvaluator == null || node == null) return true;
+        VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(bullet.originMeta, null);
+        TargeterConditionEvaluator.LocationEvalContext evalCtx =
+                new TargeterConditionEvaluator.LocationEvalContext(loc, bullet.position, ctx);
+        return conditionEvaluator.testLocation(node, evalCtx);
+    }
+
+    private static boolean isMythicMob(Entity e) {
+        try {
+            return MythicBukkit.inst() != null && MythicBukkit.inst().getMobManager().isMythicMob(e);
+        } catch (Throwable ignored) {
+            return false;
         }
     }
 
@@ -282,6 +413,11 @@ public final class BulletEngine {
     }
 
     private void cleanup(ActiveBullet bullet) {
+        if (bullet.modelHandle != null) {
+            try {
+                bullet.modelHandle.close();
+            } catch (Throwable ignored) {}
+        }
         if (bullet.display != null && bullet.display.isValid()) {
             bullet.display.remove();
         }

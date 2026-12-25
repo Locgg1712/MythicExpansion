@@ -17,6 +17,8 @@ public interface WorldEditBridge {
 
     boolean isFawe();
 
+    default void setSchedulerAdapter(dev.mythicexpansion.core.scheduler.SchedulerAdapter schedulerAdapter) {}
+
     boolean pasteSchematic(
             File schematicFile,
             Location targetLocation,

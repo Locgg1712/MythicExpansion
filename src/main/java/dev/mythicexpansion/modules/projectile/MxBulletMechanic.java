@@ -45,7 +45,11 @@ public final class MxBulletMechanic implements INoTargetSkill, ITargetedEntitySk
                 mlc.getString(new String[]{"onTickSkill", "onTick", "ot"}, ""),
                 mlc.getString(new String[]{"onHitSkill", "onHit", "onHitEntity", "oh"}, ""),
                 mlc.getString(new String[]{"onHitBlockSkill", "onHitBlock", "ohb"}, ""),
-                mlc.getString(new String[]{"onEndSkill", "onEnd", "oe"}, "")
+                mlc.getString(new String[]{"onEndSkill", "onEnd", "oe"}, ""),
+                mlc.getString(new String[]{"hitConditions", "hc"}, ""),
+                mlc.getString(new String[]{"stopConditions", "sc"}, ""),
+                mlc.getString(new String[]{"blockConditions", "bc"}, ""),
+                mlc.getString(new String[]{"betterModel", "modelId", "bm"}, "")
         );
     }
 

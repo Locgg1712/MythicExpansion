@@ -68,7 +68,8 @@ public final class PinEngine {
                         s.getDouble("minZ", 0.0),
                         s.getDouble("maxX", 0.0),
                         s.getDouble("maxY", 0.0),
-                        s.getDouble("maxZ", 0.0)
+                        s.getDouble("maxZ", 0.0),
+                        PinDefinition.PinShape.parse(s.getString("shape", "CUBOID"))
                 );
                 regions.put(region.id(), region);
                 count++;
@@ -96,6 +97,7 @@ public final class PinEngine {
             for (PinDefinition.PinRegion reg : regions.values()) {
                 String p = "regions." + reg.id() + ".";
                 yaml.set(p + "world", reg.worldName());
+                yaml.set(p + "shape", reg.shape().name());
                 yaml.set(p + "minX", reg.minX());
                 yaml.set(p + "minY", reg.minY());
                 yaml.set(p + "minZ", reg.minZ());

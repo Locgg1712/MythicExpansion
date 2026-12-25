@@ -65,7 +65,10 @@ public record DialogDefinition(
             String initial,
             float min,
             float max,
-            List<String> options
+            List<String> options,
+            int minLength,
+            int maxLength,
+            String regex
     ) {
         public DialogInputDef {
             key = (key == null || key.isBlank()) ? "input" : key.trim();
@@ -75,10 +78,17 @@ public record DialogDefinition(
             if (!Float.isFinite(min)) min = 0.0f;
             if (!Float.isFinite(max) || max <= min) max = min + 100.0f;
             options = options == null ? List.of() : List.copyOf(options);
+            minLength = Math.max(0, minLength);
+            maxLength = Math.max(0, maxLength);
+            regex = regex == null ? "" : regex;
+        }
+
+        public DialogInputDef(String key, String kind, String label, String initial, float min, float max, List<String> options) {
+            this(key, kind, label, initial, min, max, options, 0, 0, "");
         }
 
         public DialogInputDef(String key, String kind, String label, String initial, float min, float max) {
-            this(key, kind, label, initial, min, max, List.of());
+            this(key, kind, label, initial, min, max, List.of(), 0, 0, "");
         }
     }
 
@@ -88,7 +98,8 @@ public record DialogDefinition(
             String tooltip,
             int width,
             String onClickSkill,
-            List<String> commands
+            List<String> commands,
+            String nextDialog
     ) {
         public DialogButtonDef {
             id = (id == null || id.isBlank()) ? "button" : id.trim();
@@ -97,6 +108,11 @@ public record DialogDefinition(
             width = Math.max(40, Math.min(310, width <= 0 ? 150 : width));
             onClickSkill = onClickSkill == null ? "" : onClickSkill.trim();
             commands = commands == null ? List.of() : List.copyOf(commands);
+            nextDialog = nextDialog == null ? "" : nextDialog.trim().toLowerCase(Locale.ROOT);
+        }
+
+        public DialogButtonDef(String id, String label, String tooltip, int width, String onClickSkill, List<String> commands) {
+            this(id, label, tooltip, width, onClickSkill, commands, "");
         }
     }
 

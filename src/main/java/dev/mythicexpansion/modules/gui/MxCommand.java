@@ -219,15 +219,50 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
             ));
             return;
         }
+        if (action.equals("info") && args.length >= 3) {
+            var locOpt = plugin.getPinEngine().getLocation(args[2]);
+            var regOpt = plugin.getPinEngine().getRegion(args[2]);
+            if (locOpt.isEmpty() && regOpt.isEmpty()) {
+                sender.sendMessage(Component.text("Pin not found: " + args[2], NamedTextColor.RED));
+                return;
+            }
+            locOpt.ifPresent(p -> sender.sendMessage(Component.text(
+                    "Pin Location '" + p.id() + "': " + p.worldName() + String.format(Locale.ROOT, " (%.2f, %.2f, %.2f)", p.x(), p.y(), p.z()),
+                    NamedTextColor.AQUA
+            )));
+            regOpt.ifPresent(r -> sender.sendMessage(Component.text(
+                    "Pin Region '" + r.id() + "' [" + r.shape() + "]: " + r.worldName()
+                            + String.format(Locale.ROOT, " [%.1f,%.1f,%.1f -> %.1f,%.1f,%.1f]", r.minX(), r.minY(), r.minZ(), r.maxX(), r.maxY(), r.maxZ()),
+                    NamedTextColor.GOLD
+            )));
+            return;
+        }
         if (!(sender instanceof Player player)) {
-            sender.sendMessage(Component.text("Adding pins/regions requires an in-game player.", NamedTextColor.RED));
+            sender.sendMessage(Component.text("Adding/moving/teleporting to pins requires an in-game player.", NamedTextColor.RED));
+            return;
+        }
+        if (action.equals("tp") && args.length >= 3) {
+            var locOpt = plugin.getPinEngine().getLocation(args[2]);
+            if (locOpt.isEmpty()) {
+                sender.sendMessage(Component.text("Pin location not found: " + args[2], NamedTextColor.RED));
+                return;
+            }
+            var pin = locOpt.get();
+            org.bukkit.World w = org.bukkit.Bukkit.getWorld(pin.worldName());
+            if (w == null) {
+                sender.sendMessage(Component.text("World not loaded: " + pin.worldName(), NamedTextColor.RED));
+                return;
+            }
+            player.teleport(new org.bukkit.Location(w, pin.x(), pin.y(), pin.z()));
+            sender.sendMessage(Component.text("[MythicExpansion] Teleported to pin '" + pin.id() + "'.", NamedTextColor.GREEN));
             return;
         }
         org.bukkit.Location loc = player.getLocation();
-        if (action.equals("add") && args.length >= 3) {
+        if ((action.equals("add") || action.equals("move")) && args.length >= 3) {
             plugin.getPinEngine().setLocation(args[2], loc.getWorld().getName(), loc.getX(), loc.getY(), loc.getZ());
             plugin.getPinEngine().save();
-            sender.sendMessage(Component.text("[MythicExpansion] Pinned location '" + args[2] + "' at your position.", NamedTextColor.GREEN));
+            sender.sendMessage(Component.text("[MythicExpansion] " + (action.equals("move") ? "Moved" : "Pinned")
+                    + " location '" + args[2] + "' to your position.", NamedTextColor.GREEN));
             return;
         }
         if (action.equals("region") && args.length >= 4) {
@@ -238,14 +273,23 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
                 sender.sendMessage(Component.text("Invalid radius: " + args[3], NamedTextColor.RED));
                 return;
             }
-            plugin.getPinEngine().setRegion(dev.mythicexpansion.modules.pin.PinDefinition.PinRegion.fromCenter(
-                    args[2], loc.getWorld().getName(), loc.getX(), loc.getY(), loc.getZ(), radius
-            ));
+            var shape = args.length >= 5
+                    ? dev.mythicexpansion.modules.pin.PinDefinition.PinShape.parse(args[4])
+                    : dev.mythicexpansion.modules.pin.PinDefinition.PinShape.CUBOID;
+            var reg = switch (shape) {
+                case SPHERE -> dev.mythicexpansion.modules.pin.PinDefinition.PinRegion.fromSphere(
+                        args[2], loc.getWorld().getName(), loc.getX(), loc.getY(), loc.getZ(), radius);
+                case CYLINDER -> dev.mythicexpansion.modules.pin.PinDefinition.PinRegion.fromCylinder(
+                        args[2], loc.getWorld().getName(), loc.getX(), loc.getY() - radius, loc.getZ(), radius, radius * 2.0);
+                default -> dev.mythicexpansion.modules.pin.PinDefinition.PinRegion.fromCenter(
+                        args[2], loc.getWorld().getName(), loc.getX(), loc.getY(), loc.getZ(), radius);
+            };
+            plugin.getPinEngine().setRegion(reg);
             plugin.getPinEngine().save();
-            sender.sendMessage(Component.text("[MythicExpansion] Pinned region '" + args[2] + "' (radius=" + radius + ").", NamedTextColor.GREEN));
+            sender.sendMessage(Component.text("[MythicExpansion] Pinned region '" + args[2] + "' [" + shape + "] (radius=" + radius + ").", NamedTextColor.GREEN));
             return;
         }
-        sender.sendMessage(Component.text("Usage: /mx pin <list | add <id> | remove <id> | region <id> <radius>>", NamedTextColor.YELLOW));
+        sender.sendMessage(Component.text("Usage: /mx pin <list | add <id> | move <id> | tp <id> | info <id> | remove <id> | region <id> <radius> [cuboid|sphere|cylinder]>", NamedTextColor.YELLOW));
     }
 
     private void handleConvert(CommandSender sender, String[] args) {
@@ -254,7 +298,36 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
             return;
         }
         if (args.length < 2) {
-            sender.sendMessage(Component.text("Usage: /mx convert <packPath | compile [packName]>", NamedTextColor.YELLOW));
+            sender.sendMessage(Component.text("Usage: /mx convert <packPath | preview <packPath> | compile [packName]>", NamedTextColor.YELLOW));
+            return;
+        }
+        if (args[1].equalsIgnoreCase("preview")) {
+            if (args.length < 3) {
+                sender.sendMessage(Component.text("Usage: /mx convert preview <packPath>", NamedTextColor.YELLOW));
+                return;
+            }
+            java.nio.file.Path source = java.nio.file.Path.of(args[2]);
+            if (!source.isAbsolute()) {
+                source = plugin.getDataFolder().toPath().resolve(source).normalize();
+            }
+            try {
+                var preview = plugin.getPackConverterEngine().previewDirectory(source);
+                sender.sendMessage(Component.text(
+                        "[Preview] Scanned " + preview.filesScanned() + " file(s): "
+                                + preview.filesWithChanges() + " would change, "
+                                + preview.totalLinesChanged() + " line(s), "
+                                + preview.manualReviews() + " manual review item(s). (No files written)",
+                        NamedTextColor.AQUA
+                ));
+                for (var diff : preview.fileDiffs().stream().limit(5).toList()) {
+                    sender.sendMessage(Component.text("- " + diff.relativePath() + " (" + diff.linesChanged() + " changes)", NamedTextColor.YELLOW));
+                    for (String line : diff.sampleDiffs().stream().limit(4).toList()) {
+                        sender.sendMessage(Component.text("    " + line, NamedTextColor.GRAY));
+                    }
+                }
+            } catch (java.io.IOException ex) {
+                sender.sendMessage(Component.text("[MythicExpansion] Preview failed: " + ex.getMessage(), NamedTextColor.RED));
+            }
             return;
         }
         java.nio.file.Path source;
@@ -484,6 +557,30 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(Component.text("You lack permission: mythicexpansion.debug", NamedTextColor.RED));
             return;
         }
+        if (args.length >= 2 && args[1].equalsIgnoreCase("perf")) {
+            double tps = 20.0;
+            try {
+                double[] tpsArr = org.bukkit.Bukkit.getTPS();
+                if (tpsArr != null && tpsArr.length > 0 && Double.isFinite(tpsArr[0])) {
+                    tps = tpsArr[0];
+                }
+            } catch (Throwable ignored) {}
+            int mult = dev.mythicexpansion.core.perf.EngineProfiler.computeThrottleMultiplier(tps, 18.0, 15.0);
+            sender.sendMessage(Component.text(String.format(Locale.ROOT,
+                    "=== MythicExpansion Performance (TPS=%.2f, Throttle=%dx) ===", tps, mult), NamedTextColor.AQUA));
+            var all = plugin.getEngineProfiler().snapshotAll();
+            if (all.isEmpty()) {
+                sender.sendMessage(Component.text("No engine tick samples recorded yet.", NamedTextColor.GRAY));
+            } else {
+                for (var m : all.values()) {
+                    sender.sendMessage(Component.text(String.format(Locale.ROOT,
+                            "- %s: n=%d avg=%.1fus p99=%.1fus max=%.1fus",
+                            m.engine(), m.totalSamples(), m.avgMicros(), m.p99Micros(), m.maxMicros()),
+                            NamedTextColor.GRAY));
+                }
+            }
+            return;
+        }
         if (args.length >= 2 && args[1].equalsIgnoreCase("registry")) {
             sender.sendMessage(Component.text("=== Compatibility Registry (Baseline: MythicMobs 5.14.0) ===", NamedTextColor.AQUA));
             for (ComponentDescriptor d : plugin.getComponentRegistry().listAll()) {
@@ -518,7 +615,7 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(Component.text("Active Damage Auras: " + plugin.getDamageEngine().totalActiveAuraCount(), NamedTextColor.GRAY));
         sender.sendMessage(Component.text("Active Terminable Auras: " + plugin.getAuraEngine().getActiveCount(), NamedTextColor.GRAY));
         Map<ComponentDescriptor.ComponentType, Integer> counts = plugin.getComponentRegistry().countsByType();
-        sender.sendMessage(Component.text("Registered Components: " + counts + " (use '/mx debug registry' for details)", NamedTextColor.GRAY));
+        sender.sendMessage(Component.text("Registered Components: " + counts + " (use '/mx debug registry' or '/mx debug perf')", NamedTextColor.GRAY));
     }
 
     private void handleVersion(CommandSender sender) {
@@ -528,7 +625,7 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
 
     private void sendUsage(CommandSender sender) {
         sender.sendMessage(Component.text(
-                "Usage: /mx <menu [list|<id>] | dialog <list|show <id>> | cmdskill <list|reload> | camera <list|play|stop> | pin <list|add|remove|region> | mobs browse|edit | items browse|edit | spawners browse|edit | weapon list|give | convert <packPath|compile [pack]> | reload | debug [registry] | version>",
+                "Usage: /mx <menu [list|<id>] | dialog <list|show <id>> | cmdskill <list|reload> | camera <list|play|stop> | pin <list|add|move|tp|info|remove|region> | mobs browse|edit | items browse|edit | spawners browse|edit | weapon list|give | convert <packPath|preview <path>|compile [pack]> | reload | debug [registry|perf] | version>",
                 NamedTextColor.YELLOW
         ));
     }
@@ -560,15 +657,19 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
             return filterPrefix(new ArrayList<>(plugin.getCinematicEngine().listPathIds()), args[2]);
         }
         if (args.length == 2 && (args[0].equalsIgnoreCase("pin") || args[0].equalsIgnoreCase("pins"))) {
-            return filterPrefix(List.of("list", "add", "remove", "region"), args[1]);
+            return filterPrefix(List.of("list", "add", "move", "tp", "info", "remove", "region"), args[1]);
         }
-        if (args.length == 3 && (args[0].equalsIgnoreCase("pin") || args[0].equalsIgnoreCase("pins")) && args[1].equalsIgnoreCase("remove")) {
+        if (args.length == 5 && (args[0].equalsIgnoreCase("pin") || args[0].equalsIgnoreCase("pins")) && args[1].equalsIgnoreCase("region")) {
+            return filterPrefix(List.of("cuboid", "sphere", "cylinder"), args[4]);
+        }
+        if (args.length == 3 && (args[0].equalsIgnoreCase("pin") || args[0].equalsIgnoreCase("pins"))
+                && (args[1].equalsIgnoreCase("remove") || args[1].equalsIgnoreCase("tp") || args[1].equalsIgnoreCase("info") || args[1].equalsIgnoreCase("move"))) {
             List<String> ids = new ArrayList<>(plugin.getPinEngine().listLocationIds());
             ids.addAll(plugin.getPinEngine().listRegionIds());
             return filterPrefix(ids, args[2]);
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("convert")) {
-            return filterPrefix(List.of("compile"), args[1]);
+            return filterPrefix(List.of("compile", "preview"), args[1]);
         }
         if (args.length == 2 && (args[0].equalsIgnoreCase("mobs") || args[0].equalsIgnoreCase("items") || args[0].equalsIgnoreCase("spawners"))) {
             return filterPrefix(List.of("browse", "edit"), args[1]);
@@ -580,7 +681,7 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
             return filterPrefix(List.of("list", "give"), args[1]);
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("debug")) {
-            return filterPrefix(List.of("registry"), args[1]);
+            return filterPrefix(List.of("registry", "perf"), args[1]);
         }
         if (args.length == 3 && (args[0].equalsIgnoreCase("weapon") || args[0].equalsIgnoreCase("weapons")) && args[1].equalsIgnoreCase("give")) {
             List<String> weaponIds = plugin.getWeaponRegistry().listAll().stream()

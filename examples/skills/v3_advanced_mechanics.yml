@@ -1,0 +1,47 @@
+# MythicExpansion v3.1.0 — Advanced Mechanics Showcase
+# Covers: mxBullet (conditions + BetterModel VFX), mxHeal, mxVelocity, @mxFilter,
+# and mxAura (deep cleanup, DAMAGE_ABSORB, INVULNERABLE, SILENCE, INVISIBLE, onDamagedSkill).
+
+FrostLanceBullet:
+  Skills:
+    - mxBullet{display=ITEM;material=PACKED_ICE;speed=1.9;gravity=0.015;maxDistance=40;maxTicks=80;hitRadius=0.7;scale=0.65;betterModel=frost_lance_vfx;hitConditions="!dead";stopConditions="distance>38";blockConditions="!air";onHitSkill=FrostLanceHit;onHitBlockSkill=FrostLanceShatter;onEndSkill=FrostLanceFade} @target
+
+FrostLanceHit:
+  Skills:
+    - mxDamage{amount="14 + <caster.level|1> * 2.0";element=ICE;tags=spell,frost,pierce} @target
+    - mxVelocity{mode=ADD;x=0;y=0.35;z=0} @target
+
+FrostLanceShatter:
+  Skills:
+    - mxParticle{particle=SNOWFLAKE;count=18;spread=0.4} @origin
+    - mxSound{sound=block.glass.break;volume=0.8;pitch=1.35} @origin
+
+FrostLanceFade:
+  Skills:
+    - mxParticle{particle=CLOUD;count=8;spread=0.25} @origin
+
+TriagePulse:
+  Skills:
+    - mxHeal{amount="8 + <caster.level|1> * 1.2"} @mxFilter{targeter=@PIR{r=12};conditions="health<20";fallback=@self;sort=LOWEST_HEALTH;limit=3}
+
+AegisWard:
+  Skills:
+    - mxAura{name=aegis_shield;duration=200;interval=20;components=GLOW,DAMAGE_ABSORB;absorb=30;onDamagedSkill=AegisCounter;onEndSkill=AegisExpired} @self
+    - mxAura{name=aegis_sanctuary;parentAura=aegis_shield;duration=100;interval=10;components=INVULNERABLE} @self
+
+AegisCounter:
+  Skills:
+    - mxParticle{particle=ENCHANT;count=12;spread=0.5} @self
+    - mxSound{sound=item.shield.block;volume=0.9;pitch=1.2} @self
+
+AegisExpired:
+  Skills:
+    - mxRemoveAura{name=aegis_shield;deep=true} @self
+
+PhantomSilenceHex:
+  Skills:
+    - mxAura{name=hex_silence;duration=80;interval=20;components=SILENCE,INVISIBLE;onStartSkill=HexNotice} @target
+
+HexNotice:
+  Skills:
+    - mxSound{sound=entity.elder_guardian.curse;volume=0.6;pitch=1.4} @target

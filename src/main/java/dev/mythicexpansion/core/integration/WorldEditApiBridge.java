@@ -38,11 +38,17 @@ final class WorldEditApiBridge implements WorldEditBridge {
     private final Plugin ownerPlugin;
     private final Logger logger;
     private final boolean fawe;
+    private dev.mythicexpansion.core.scheduler.SchedulerAdapter schedulerAdapter = new dev.mythicexpansion.core.scheduler.SchedulerAdapter();
 
     WorldEditApiBridge(Plugin ownerPlugin, Logger logger, boolean fawe) {
         this.ownerPlugin = ownerPlugin;
         this.logger = logger;
         this.fawe = fawe;
+    }
+
+    @Override
+    public void setSchedulerAdapter(dev.mythicexpansion.core.scheduler.SchedulerAdapter schedulerAdapter) {
+        if (schedulerAdapter != null) this.schedulerAdapter = schedulerAdapter;
     }
 
     @Override
@@ -114,7 +120,7 @@ final class WorldEditApiBridge implements WorldEditBridge {
             if (fawe && allowAsync) {
                 applyEdit.run();
             } else if (ownerPlugin != null) {
-                ownerPlugin.getServer().getScheduler().runTask(ownerPlugin, applyEdit);
+                schedulerAdapter.runAtLocation(ownerPlugin, targetLocation, applyEdit);
             } else {
                 applyEdit.run();
             }
@@ -122,7 +128,7 @@ final class WorldEditApiBridge implements WorldEditBridge {
 
         // Never read schematic files synchronously on the main server thread when plugin scheduler is available
         if (ownerPlugin != null) {
-            ownerPlugin.getServer().getScheduler().runTaskAsynchronously(ownerPlugin, loadAndPaste);
+            schedulerAdapter.runAsync(ownerPlugin, loadAndPaste);
         } else {
             loadAndPaste.run();
         }
@@ -192,7 +198,7 @@ final class WorldEditApiBridge implements WorldEditBridge {
         };
 
         if (fawe && allowAsync && ownerPlugin != null) {
-            ownerPlugin.getServer().getScheduler().runTaskAsynchronously(ownerPlugin, job);
+            schedulerAdapter.runAsync(ownerPlugin, job);
         } else {
             job.run();
         }

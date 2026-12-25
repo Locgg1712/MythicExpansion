@@ -1,0 +1,41 @@
+# MythicExpansion v3.1.0 — Catmull-Rom Spline Cinematic Camera Example
+# Place under plugins/MythicExpansion/cinematics/v3_spline_intro.yml
+
+id: v3_spline_intro
+world: world
+restore-location: true
+restore-gamemode: true
+
+points:
+  - x: 0.0
+    y: 78.0
+    z: -24.0
+    duration: 40
+    easing: CATMULL_ROM
+    look-at: '0,68,0'
+    sound: 'entity.ender_dragon.growl'
+    title: '&b&lTEMPEST CITADEL'
+    subtitle: '&7Approaching the outer spire...'
+    skill: FrostLanceFade
+  - x: 18.0
+    y: 74.0
+    z: -8.0
+    duration: 40
+    easing: CATMULL_ROM
+    look-at: '0,68,0'
+    sound: 'weather.rain.above'
+  - x: 10.0
+    y: 70.0
+    z: 14.0
+    duration: 40
+    easing: CATMULL_ROM
+    look-at: '0,68,0'
+    title: '&e&lREADY YOUR BLADE'
+    subtitle: '&7The warden awakens.'
+    skill: AegisCounter
+  - x: 0.0
+    y: 69.0
+    z: 18.0
+    duration: 30
+    easing: EASE_OUT
+    look-at: '0,68,0'

@@ -52,7 +52,9 @@ public final class MxAuraMechanic implements ITargetedEntitySkill, INoTargetSkil
                 mlc.getString(new String[]{"onInteractSkill", "onInteract", "oint"}, ""),
                 mlc.getString(new String[]{"onLeftClickSkill", "onLeftClick", "olc"}, ""),
                 mlc.getString(new String[]{"onChatSkill", "onChat", "och"}, ""),
-                mlc.getString(new String[]{"onPlayerInputSkill", "onInput", "onPlayerInput", "opi"}, "")
+                mlc.getString(new String[]{"onPlayerInputSkill", "onInput", "onPlayerInput", "opi"}, ""),
+                mlc.getString(new String[]{"onDamagedSkill", "onDamaged", "odmg"}, ""),
+                mlc.getDouble(new String[]{"absorb", "absorbAmount", "shield"}, 0.0)
         );
     }
 

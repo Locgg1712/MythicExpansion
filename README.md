@@ -1,11 +1,12 @@
 # MythicExpansion
 
-**MythicExpansion `v3.0.0`** là plugin mở rộng **độc lập, module hoá, zero-NMS** dành cho **Paper / Folia `26.3`**, hoạt động song hành cùng **MythicMobs `5.14.0`** để mang lại bộ công cụ toàn diện cho server RPG: biểu thức toán học & biến theo phạm vi, sát thương nguyên tố, đạn vật lý 3D & raytrace, **10 AI Goals có điều kiện**, Boss Phase & Threat Table, RPG Class Weapon Engine, Aura v3, Custom YAML Menus, Native Minecraft `26.3` Dialogs, CommandSkills, Cinematic Camera, Pins, Pack Converter và trình chỉnh sửa GUI/CLI an toàn.
+**MythicExpansion `v3.1.0`** là plugin mở rộng **độc lập, module hoá, zero-NMS** dành cho **Paper / Folia `26.3`**, hoạt động song hành cùng **MythicMobs `5.14.0`** để mang lại bộ công cụ toàn diện cho server RPG: biểu thức toán học & biến theo phạm vi, sát thương nguyên tố, đạn vật lý 3D & raytrace, **10 AI Goals có điều kiện**, Boss Phase & Threat Table, RPG Class Weapon Engine, Aura v3.1, Custom YAML Menus phân trang & animation, Native Minecraft `26.3` Dialogs có validation & wizard, CommandSkills, Cinematic Camera Catmull-Rom spline, Pins đa hình học, Pack Converter kèm dry-run preview, Engine Profiler & TPS Guard, và trình chỉnh sửa GUI/CLI an toàn.
 
-- **Phiên bản:** `3.0.0` (`folia-supported: true`)
+- **Phiên bản:** `3.1.0` (`folia-supported: true` — kiểm chứng 100% định tuyến qua `SchedulerAdapter`)
 - **Thành phần mở rộng:** **55** mechanic / condition / targeter / drop (tiền tố `mx*`, không xung đột định danh gốc)
 - **Placeholder:** **30+** placeholder `<mx.*>`
-- **Kiểm thử tự động:** **101/101** JUnit 5 tests **PASSED** (OpenJDK `25`)
+- **Kiểm thử tự động:** **114/114** JUnit 5 tests **PASSED** (bao gồm `ArchitectureGuardTest`, OpenJDK `25`)
+- **CI tự động:** GitHub Actions (`.github/workflows/ci.yml`) build, chạy toàn bộ test & kiểm tra JAR sạch
 - **Kiến trúc:** 100% public API, zero-NMS, build sạch hoàn toàn từ Maven
 
 ---
@@ -18,11 +19,13 @@
 - MetaSkill cô lập tham số (`mxSkill`, `mxVarSkill`), thực thi động (`mxExec`), tuỳ biến gốc thực thi (`mxOrigin`, `origin=@targeter`).
 - **6 mechanic tiện ích** hỗ trợ toán inline trực tiếp: `mxHeal`, `mxPotion`, `mxParticle`, `mxSound`, `mxTeleport`, `mxVelocity`.
 
-### Sát thương Nguyên tố, Scaling & Vật phẩm Động
+### Sát thương Nguyên tố, Scaling & 16 MC 26.3 Data Components
 - Hệ thống nguyên tố tuỳ biến (`mxDamage`, `mxOnDamaged`, `mxDamageHasTag`, `DamageEngine`, `<mx.damage.*>`) với `bonusDamage`, `bonusDamageModifiers`, `tags`, kháng nguyên tố, hấp thụ và chống lặp đệ quy.
 - Công thức scale theo đa thế giới và đa chỉ số (`scaling.worlds.*` với ưu tiên `mob > world > global` cho `health`, `damage`, `armor`, `speed`).
 - Toán động cho chỉ số mở rộng của mob (`MythicExpansion.DynamicOptions`: `FollowRange`, `KnockbackResistance`, `MovementSpeed`, `Scale`).
-- Thuộc tính & component vật phẩm động (`ItemAttributeEngine`, `MythicExpansion.Components`: `CustomModelData`, `MaxStackSize`) và rơi đồ theo biểu thức (`mxDrop`).
+- Áp dụng trực tiếp **16 MC 26.3 Data Components** (`ItemAttributeEngine`, `MythicExpansion.Components`):
+  `CustomModelData`, `MaxStackSize`, `MaxDamage`, `Unbreakable`, `EnchantmentGlintOverride`, `Consumable`, `AttackRange`, `BreakSound`, `BlocksAttacks`, `DeathProtection`, `Equippable`, `Tool`, `Weapon`, `HideTooltip`, `Rarity`, `FireResistant`.
+- Rơi đồ theo biểu thức (`mxDrop`).
 
 ### Targeter & 10 Conditional AI Goals
 - Bộ targeter lọc điều kiện nội tuyến (`AND`/`OR`/`!`, ngoặc, sắp xếp, giới hạn): `@mxEntitiesInRadius`, `@mxLocationsInRadius`, `@mxBound` (cuboid/sphere/cylinder), và wrapper đa năng **`@mxFilter`** (`targeter=`, `conditions=`, `fallback=`, `sudoParent`, `sudoOwner`, `sudoTrigger`, `sort`, `limit`).
@@ -31,53 +34,63 @@
 - Tối ưu hiệu năng AI kiểu zero-NMS với `AdaptiveAiThrottle` (tự giãn chu kỳ theo khoảng cách người chơi) và `AsyncAiSnapshotExecutor` (worker pool chụp snapshot tính điểm bất đồng bộ).
 
 ### Đạn Vật Lý 3D, Projectile, Raytrace & WorldEdit
-- `mxBullet`: đạn 3D hiển thị bằng Paper `ItemDisplay` / `TextDisplay` kết hợp raycast bước tick, trọng lực, tỉ lệ scale và skill callback (`onTick`, `onHitEntity`, `onHitBlock`, `onEnd`).
+- `mxBullet`: đạn 3D hiển thị bằng Paper `ItemDisplay` / `TextDisplay` kết hợp raycast bước tick, trọng lực, tỉ lệ scale, **giới hạn đồng thời toàn cục** (`maxActiveBullets`), điều kiện **`hitConditions`/`stopConditions`/`blockConditions`**, tuỳ chọn gắn **BetterModel VFX** (`betterModel=`), và skill callback (`onTick`, `onHitEntity`, `onHitBlock`, `onEnd`).
 - `mxProjectile` (nảy/bounce, `hitConditions`, `stopConditions`, `blockConditions`), `mxOrbital`, `mxMissile` (homing), `mxChainMissile` (bắn chuỗi kèm falloff).
 - `mxRaytrace` / `mxRaytraceTo` (va chạm entity/block, xuyên thấu, headshot).
-- Tích hợp tuỳ chọn WorldEdit / FAWE an toàn: `mxPasteSchematic`, `mxWeReplace` (giới hạn số block, bán kính, cooldown).
+- Tích hợp tuỳ chọn WorldEdit / FAWE an toàn: `mxPasteSchematic`, `mxWeReplace` (giới hạn số block, bán kính, cooldown, định tuyến qua `SchedulerAdapter`).
 
-### Aura Engine v3
+### Aura Engine v3.1
 - `mxAura`, `mxRemoveAura`, `mxHasAura` hỗ trợ stacks, charges, `terminateConditions`, và **`deep=true`** huỷ đệ quy aura con theo `parentAura`.
-- **6 component hiệu ứng:** `GLOW`, `FLY`, `STUN`, `FEAR`, `STAT` (`AttributeModifier` tạm thời), `CHUNK_LOAD`.
-- **9 sự kiện hook:** `onAttack`, `onShoot`, `onDeath`, `rebound` (phản đạn), `onBlockBreak`, `onBlockPlace`, `onInteract`, `onLeftClick`, `onChat`, `onPlayerInput`.
+- **10 component hiệu ứng:** `GLOW`, `FLY`, `STUN`, `FEAR`, `STAT` (`AttributeModifier` tạm thời), `CHUNK_LOAD`, **`INVISIBLE`**, **`INVULNERABLE`**, **`SILENCE`**, **`DAMAGE_ABSORB`** (`absorb=`).
+- **10 sự kiện hook:** `onAttack`, `onShoot`, `onDeath`, `rebound` (phản đạn), `onBlockBreak`, `onBlockPlace`, `onInteract`, `onLeftClick`, `onChat`, `onPlayerInput`, và **`onDamagedSkill`**.
 
 ### Boss Controller & RPG Class Weapon Engine
 - Máy trạng thái giai đoạn Boss (`mxBossPhase`) và bảng đe doạ (`mxBossThreat`).
 - Hệ thống vũ khí đa dạng thái cho lớp nhân vật RPG (`mxDash`, `mxForm`, `mxVfx`), hỗ trợ trigger `double-shift` / `hold-shift`, actionbar HUD, tích hợp tuỳ chọn `BetterModel` & `ItemsAdder`.
 
 ### Giao diện, Hội thoại & Hệ thống Sáng Tạo
-- **Custom YAML Menus (`mxOpenMenu`):** nút bấm chạy skill/lệnh, điều kiện xem/bấm, **lore động theo điều kiện** (`?cond::text`, `lore-sections`) và **tự làm mới khi mở** (`refresh-interval-ticks`).
-- **Native MC `26.3` Dialogs (`mxDialog`):** `NOTICE`, `CONFIRMATION`, `MULTI_ACTION`, `DIALOG_LIST`, `SERVER_LINKS`, `body-items`, input `TEXT`/`BOOLEAN`/`NUMBER_RANGE`/`SELECT`, kèm sự kiện Bukkit `MxDialogOpenEvent` & `MxDialogClickEvent`.
+- **Custom YAML Menus (`mxOpenMenu`):** nút bấm chạy skill/lệnh, điều kiện xem/bấm, **lore động theo điều kiện** (`?cond::text`, `lore-sections`), **tự làm mới khi mở** (`refresh-interval-ticks`), **phân trang** (`page`, `page-action: next|prev|page:<n>`, an toàn chống đụng slot giữa các trang), **animation icon** (`frames`), và **`click-sound`**.
+- **Native MC `26.3` Dialogs (`mxDialog`):** `NOTICE`, `CONFIRMATION`, `MULTI_ACTION`, `DIALOG_LIST`, `SERVER_LINKS`, `body-items`, input `TEXT`/`BOOLEAN`/`NUMBER_RANGE`/`SELECT`, **kiểm tra dữ liệu đầu vào** (`min-length`, `max-length`, `regex`), **chuyển bước wizard** (`next-dialog`), kèm sự kiện Bukkit `MxDialogOpenEvent` & `MxDialogClickEvent`.
 - **CommandSkills (`CommandSkillEngine`):** đăng ký slash command động qua Paper `CommandMap` có quyền, cooldown, tham số, tab completion; hỗ trợ **`player-only: false`** để chạy từ console / command block (`@p` hoặc tên người chơi).
-- **Cinematic Camera (`mxCamera` / `/mx camera`):** nội suy keyframe (`LINEAR`, `EASE_IN`, `EASE_OUT`, `EASE_IN_OUT`) ở chế độ `SPECTATOR`, luôn khôi phục `GameMode` & vị trí khi kết thúc/huỷ/chết/quit/shutdown.
-- **Pins & Pin Regions (`mxPin` / `/mx pin`):** lưu bền vững trong `pins.yml`, kèm targeter `@mxEntitiesNearPin` và `@mxBlocksInPinRegion`.
+- **Cinematic Camera (`mxCamera` / `/mx camera`):** nội suy keyframe (`LINEAR`, `EASE_IN`, `EASE_OUT`, `EASE_IN_OUT`, **`CATMULL_ROM`** spline) kèm **`look-at`**, kích hoạt **`sound` / `title` / `subtitle` / `skill`** theo keyframe ở chế độ `SPECTATOR`, luôn khôi phục `GameMode` & vị trí khi kết thúc/huỷ/chết/quit/shutdown.
+- **Pins & Pin Regions (`mxPin` / `/mx pin`):** lưu bền vững trong `pins.yml`, hỗ trợ hình dạng **`CUBOID` / `SPHERE` / `CYLINDER`**, lệnh `move` / `tp` / `info`, kèm targeter `@mxEntitiesNearPin` và `@mxBlocksInPinRegion`.
 - **GUI & CLI Editor (`/mx`):** duyệt/chỉnh Mob, Item (Display, Material, Lore, Enchants, Attributes, **Stats**, **16 MC 26.3 Item Components**), Spawner; hỗ trợ chỉnh nhanh qua CLI `/mx items edit`; lưu bất đồng bộ kèm backup tự động có dấu thời gian và giữ nguyên trường YAML không xác định.
 
 ### Chuyển đổi & Biên dịch Pack
-- `/mx convert <packPath>` và `/mx convert compile [packName]`: chuyển đổi không phá huỷ pack YAML sang cú pháp `mx*` (tự động xuất `MIGRATION_REPORT.md` và cập nhật `packinfo.yml` ở bản sao).
+- `/mx convert preview <packPath>`: xem trước dry-run chỉ đọc (không tạo/sửa file) kèm thống kê thay đổi và cảnh báo rà soát thủ công.
+- `/mx convert <packPath>` và `/mx convert compile [packName]`: chuyển đổi không phá huỷ pack YAML sang cú pháp `mx*`, tự động tách các khối `CustomMenus:` / `Dialogs:` / `Cinematics:` sang `extracted/<kind>/`, xuất `MIGRATION_REPORT.md` và cập nhật `packinfo.yml` ở bản sao.
 
-### Hỗ trợ Folia
-- `SchedulerAdapter` tự động nhận diện runtime **Paper** hoặc **Folia** (`GlobalRegionScheduler`, `RegionScheduler`, `EntityScheduler`, `AsyncScheduler`) và bật sẵn `folia-supported: true` trong `plugin.yml`.
+### Hỗ trợ Folia 100%, Profiler & TPS Guard
+- **100% định tuyến qua `SchedulerAdapter`** (`GlobalRegionScheduler`, `RegionScheduler`, `EntityScheduler`, `AsyncScheduler`) và bật sẵn `folia-supported: true` trong `plugin.yml` — được bảo vệ tự động bởi `ArchitectureGuardTest`.
+- **`EngineProfiler` (`/mx debug perf`):** ring buffer 64 mẫu đo `avg` / `p99` / `max` (µs) cho từng engine kèm chỉ báo TPS Guard (`computeThrottleMultiplier`, `shouldShedLoad`).
 
 ---
 
 ## Ví dụ nhanh (YAML)
 
 ```yaml
-# Đạn vật lý 3D bằng ItemDisplay + sát thương nguyên tố tuỳ biến
+# Đạn vật lý 3D bằng ItemDisplay + điều kiện lọc + BetterModel VFX + sát thương nguyên tố
 FrostBoltSkill:
   Skills:
-    - mxBullet{display=ITEM;material=BLUE_ICE;speed=1.8;gravity=0.02;scale=0.6;onHitSkill=FrostBoltHit} @target
+    - mxBullet{display=ITEM;material=BLUE_ICE;speed=1.8;gravity=0.02;scale=0.6;betterModel=frost_lance_vfx;hitConditions="!dead";stopConditions="distance>38";onHitSkill=FrostBoltHit} @target
 
 FrostBoltHit:
   Skills:
     - mxDamage{amount="12 + <caster.level|1> * 1.5";element=ICE;tags=spell,frost} @target
 
-# Lọc điều kiện nội tuyến cho targeter có sẵn kèm fallback
-SmartTargetSkill:
+# Khiên hấp thụ sát thương + phản chiêu khi bị đánh
+AegisWard:
   Skills:
-    - mxHeal{amount="6 + <caster.level|1>"} @mxFilter{targeter=@PIR{r=10};conditions="health<20";fallback=@self;limit=3}
+    - mxAura{name=aegis_shield;duration=200;interval=20;components=GLOW,DAMAGE_ABSORB;absorb=30;onDamagedSkill=AegisCounter} @self
 ```
+
+Xem thêm 6 bộ ví dụ đầy đủ cho `v3.1.0` tại:
+- [`examples/skills/v3_advanced_mechanics.yml`](examples/skills/v3_advanced_mechanics.yml)
+- [`examples/mobs/v3_boss_10_ai_goals.yml`](examples/mobs/v3_boss_10_ai_goals.yml)
+- [`examples/menus/v3_paginated_animated_menu.yml`](examples/menus/v3_paginated_animated_menu.yml)
+- [`examples/dialogs/v3_wizard_dialog.yml`](examples/dialogs/v3_wizard_dialog.yml)
+- [`examples/cinematics/v3_spline_intro.yml`](examples/cinematics/v3_spline_intro.yml)
+- [`examples/items/v3_mc26_components_item.yml`](examples/items/v3_mc26_components_item.yml)
 
 ---
 
@@ -93,9 +106,9 @@ SmartTargetSkill:
 
 ## Cài đặt nhanh & Lệnh `/mx`
 
-1. Tải hoặc build `releases/MythicExpansion-3.0.0.jar`.
+1. Tải hoặc build `releases/MythicExpansion-3.1.0.jar`.
 2. Đặt cùng `MythicMobs` (`5.14.0`) vào thư mục `plugins/` trên server Paper/Folia `26.3` (Java `25`).
-3. Khởi động server và kiểm tra bằng `/mx version`, `/mx debug`, `/mx debug registry`.
+3. Khởi động server và kiểm tra bằng `/mx version`, `/mx debug`, `/mx debug registry`, `/mx debug perf`.
 
 | Lệnh | Chức năng |
 |---|---|
@@ -104,11 +117,11 @@ SmartTargetSkill:
 | `/mx dialog <list\|show <id> [player]>` | Liệt kê & mở Native MC `26.3` Dialogs |
 | `/mx cmdskill <list\|reload>` | Quản lý CommandSkills động |
 | `/mx camera <list\|play <id> [player]\|stop [player]>` | Điều khiển đường bay cinematic |
-| `/mx pin <list\|add <id>\|remove <id>\|region <id> <radius>>` | Quản lý pin & vùng pin |
+| `/mx pin <list\|add <id>\|remove <id>\|move <id>\|tp <id>\|info <id>\|region <id> <radius> [cuboid\|sphere\|cylinder]>` | Quản lý pin & vùng pin đa hình học |
 | `/mx mobs\|items\|spawners <browse\|edit> ...` | Duyệt/sửa Mob, Item, Spawner qua GUI hoặc CLI `/mx items edit <item> <lore\|enchants\|stats\|components> ...` |
 | `/mx weapon <list\|give <id> [player]>` | Quản lý RPG Class Weapons |
-| `/mx convert <packPath\|compile [packName]>` | Chuyển đổi / biên dịch pack sang cú pháp `mx*` |
-| `/mx reload` / `/mx debug [registry]` / `/mx version` | Tải lại cấu hình, chẩn đoán runtime & phiên bản |
+| `/mx convert <preview <packPath>\|<packPath>\|compile [packName]>` | Xem trước dry-run, chuyển đổi & biên dịch pack sang cú pháp `mx*` |
+| `/mx reload` / `/mx debug [registry\|perf]` / `/mx version` | Tải lại cấu hình, chẩn đoán runtime, hiệu năng engine & phiên bản |
 
 ---
 
@@ -118,7 +131,7 @@ SmartTargetSkill:
 ./gradlew clean test jar --no-daemon
 ```
 
-Artifact sau khi build: `build/libs/MythicExpansion-3.0.0.jar` (bản phát hành: `releases/MythicExpansion-3.0.0.jar`).
+Artifact sau khi build: `build/libs/MythicExpansion-3.1.0.jar` (bản phát hành: `releases/MythicExpansion-3.1.0.jar`).
 
 ---
 
@@ -129,4 +142,4 @@ Artifact sau khi build: `build/libs/MythicExpansion-3.0.0.jar` (bản phát hàn
 - [Behavioral Specifications](docs/BEHAVIORAL_SPECIFICATIONS.md)
 - [Administrator Guide](docs/ADMIN_GUIDE.md)
 - [Developer Guide](docs/DEVELOPER_GUIDE.md)
-- Ví dụ YAML: `examples/mobs/`, `examples/skills/`, `examples/items/`, `examples/drops/`, `examples/conditions/`
+- Ví dụ YAML: `examples/mobs/`, `examples/skills/`, `examples/items/`, `examples/drops/`, `examples/conditions/`, `examples/menus/`, `examples/dialogs/`, `examples/cinematics/`

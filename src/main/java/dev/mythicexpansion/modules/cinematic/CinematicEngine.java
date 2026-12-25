@@ -48,6 +48,7 @@ public final class CinematicEngine implements Listener {
     private final Plugin plugin;
     private final Logger logger;
     private SchedulerAdapter schedulerAdapter;
+    private dev.mythicexpansion.modules.skill.MetaSkillParameterService skillService;
     private final Map<String, CameraPath> paths = new ConcurrentHashMap<>();
     private final Map<UUID, ActivePlayback> activePlaybacks = new ConcurrentHashMap<>();
 
@@ -61,6 +62,10 @@ public final class CinematicEngine implements Listener {
         if (schedulerAdapter != null) {
             this.schedulerAdapter = schedulerAdapter;
         }
+    }
+
+    public void setSkillService(dev.mythicexpansion.modules.skill.MetaSkillParameterService skillService) {
+        this.skillService = skillService;
     }
 
     /**
@@ -82,7 +87,13 @@ public final class CinematicEngine implements Listener {
             float pitch = (float) toDouble(map.get("pitch"), 0.0);
             int duration = Math.max(1, (int) Math.round(toDouble(map.get("duration"), 40.0)));
             Easing easing = Easing.parse(map.get("easing") != null ? String.valueOf(map.get("easing")) : "LINEAR");
-            points.add(new CameraPoint(x, y, z, yaw, pitch, duration, easing));
+            String lookAt = map.get("look-at") != null ? String.valueOf(map.get("look-at"))
+                    : (map.get("lookAt") != null ? String.valueOf(map.get("lookAt")) : "");
+            String sound = map.get("sound") != null ? String.valueOf(map.get("sound")) : "";
+            String title = map.get("title") != null ? String.valueOf(map.get("title")) : "";
+            String subtitle = map.get("subtitle") != null ? String.valueOf(map.get("subtitle")) : "";
+            String skill = map.get("skill") != null ? String.valueOf(map.get("skill")) : "";
+            points.add(new CameraPoint(x, y, z, yaw, pitch, duration, easing, lookAt, sound, title, subtitle, skill));
         }
 
         ConfigurationSection sec = yaml.getConfigurationSection("points");
@@ -97,7 +108,12 @@ public final class CinematicEngine implements Listener {
                         (float) p.getDouble("yaw", 0.0),
                         (float) p.getDouble("pitch", 0.0),
                         p.getInt("duration", p.getInt("ticks", 40)),
-                        Easing.parse(p.getString("easing", "LINEAR"))
+                        Easing.parse(p.getString("easing", "LINEAR")),
+                        p.getString("look-at", p.getString("lookAt", "")),
+                        p.getString("sound", ""),
+                        p.getString("title", ""),
+                        p.getString("subtitle", ""),
+                        p.getString("skill", "")
                 ));
             }
         }
@@ -195,10 +211,13 @@ public final class CinematicEngine implements Listener {
         GameMode returnGm = player.getGameMode();
         int totalTicks = Math.max(1, path.totalDurationTicks());
         int[] elapsed = {0};
+        int[] lastSeg = {-1};
 
         player.setGameMode(GameMode.SPECTATOR);
         CameraPoint start = path.sampleAtTick(0);
         player.teleport(new Location(world, start.x(), start.y(), start.z(), start.yaw(), start.pitch()));
+        triggerKeyframe(player, path.points().get(0));
+        lastSeg[0] = 0;
 
         SchedulerAdapter.CancellableTask task = schedulerAdapter.runAtEntityRepeating(plugin, player, () -> {
             if (!player.isOnline()) {
@@ -210,6 +229,11 @@ public final class CinematicEngine implements Listener {
                 stop(player, true);
                 return;
             }
+            int segIdx = path.segmentIndexAtTick(elapsed[0]);
+            if (segIdx != lastSeg[0] && segIdx < path.points().size()) {
+                lastSeg[0] = segIdx;
+                triggerKeyframe(player, path.points().get(segIdx));
+            }
             CameraPoint pt = path.sampleAtTick(elapsed[0]);
             player.teleport(new Location(world, pt.x(), pt.y(), pt.z(), pt.yaw(), pt.pitch()));
         }, 1L, 1L);
@@ -218,6 +242,35 @@ public final class CinematicEngine implements Listener {
                 player.getUniqueId(), path, returnLoc, returnGm, task
         ));
         return true;
+    }
+
+    private void triggerKeyframe(Player player, CameraPoint point) {
+        if (player == null || point == null) {
+            return;
+        }
+        if (!point.sound().isBlank()) {
+            try {
+                String normalized = point.sound().toLowerCase(Locale.ROOT).replace('_', '.');
+                player.playSound(player.getLocation(), normalized, 1.0f, 1.0f);
+            } catch (Throwable ignored) {}
+        }
+        if (!point.title().isBlank() || !point.subtitle().isBlank()) {
+            var titleComp = dev.mythicexpansion.modules.menu.CustomMenuEngine.parseComponent(point.title());
+            var subComp = dev.mythicexpansion.modules.menu.CustomMenuEngine.parseComponent(point.subtitle());
+            player.showTitle(net.kyori.adventure.title.Title.title(titleComp, subComp));
+        }
+        if (!point.skill().isBlank() && skillService != null) {
+            try {
+                var absPlayer = io.lumine.mythic.bukkit.BukkitAdapter.adapt(player);
+                var caster = io.lumine.mythic.bukkit.MythicBukkit.inst().getSkillManager().getCaster(absPlayer);
+                var meta = new io.lumine.mythic.core.skills.SkillMetadataImpl(
+                        io.lumine.mythic.core.skills.SkillTriggers.API,
+                        caster, absPlayer, absPlayer.getLocation(),
+                        List.of(absPlayer), List.of(absPlayer.getLocation()), 1.0f
+                );
+                skillService.invokeSkill(point.skill(), meta, absPlayer, absPlayer.getLocation(), Map.of(), true, null);
+            } catch (Throwable ignored) {}
+        }
     }
 
     public boolean stop(Player player, boolean restore) {

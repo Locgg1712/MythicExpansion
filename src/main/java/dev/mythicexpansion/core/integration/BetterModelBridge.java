@@ -8,7 +8,7 @@ import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
-import org.bukkit.scheduler.BukkitTask;
+import dev.mythicexpansion.core.scheduler.SchedulerAdapter;
 
 import java.lang.reflect.Method;
 import java.util.Objects;
@@ -48,6 +48,11 @@ public final class BetterModelBridge {
     private final Plugin plugin;
     private final Logger logger;
     private final boolean available;
+    private SchedulerAdapter schedulerAdapter = new SchedulerAdapter();
+
+    public void setSchedulerAdapter(SchedulerAdapter schedulerAdapter) {
+        if (schedulerAdapter != null) this.schedulerAdapter = schedulerAdapter;
+    }
 
     // Cached reflection handles
     private final Method modelOrNullMethod;
@@ -237,7 +242,7 @@ public final class BetterModelBridge {
 
             if (plugin != null && plugin.isEnabled()) {
                 if (request.followEntity() != null) {
-                    BukkitTask followTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+                    SchedulerAdapter.CancellableTask followTask = schedulerAdapter.runAtEntityRepeating(plugin, request.followEntity(), () -> {
                         if (handle.closed) {
                             return;
                         }
@@ -258,7 +263,7 @@ public final class BetterModelBridge {
                 }
 
                 int duration = Math.max(1, request.durationTicks());
-                handle.expireTask = Bukkit.getScheduler().runTaskLater(plugin, handle::close, duration);
+                handle.expireTask = schedulerAdapter.runGlobalDelayed(plugin, handle::close, duration);
             }
             return handle;
         } catch (Throwable ex) {
@@ -337,8 +342,8 @@ public final class BetterModelBridge {
     private final class ActiveTracker implements VfxHandle {
         private final Object tracker;
         private volatile boolean closed;
-        private BukkitTask followTask;
-        private BukkitTask expireTask;
+        private SchedulerAdapter.CancellableTask followTask;
+        private SchedulerAdapter.CancellableTask expireTask;
 
         private ActiveTracker(Object tracker, VfxRequest request) {
             this.tracker = tracker;

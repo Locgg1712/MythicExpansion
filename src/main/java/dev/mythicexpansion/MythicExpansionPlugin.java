@@ -79,6 +79,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
 
     private PluginConfig pluginConfig;
     private SchedulerAdapter schedulerAdapter;
+    private dev.mythicexpansion.core.perf.EngineProfiler engineProfiler;
     private AsyncAiSnapshotExecutor asyncAiExecutor;
     private ComponentRegistry componentRegistry;
     private PlaceholderApiBridge papiBridge;
@@ -124,12 +125,15 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         saveDefaultConfig();
         this.pluginConfig = PluginConfig.load(getConfig(), getLogger());
         this.schedulerAdapter = new SchedulerAdapter();
+        this.engineProfiler = new dev.mythicexpansion.core.perf.EngineProfiler();
         this.asyncAiExecutor = new AsyncAiSnapshotExecutor(pluginConfig.getAiAsyncWorkerThreads());
 
         this.componentRegistry = new ComponentRegistry(getLogger());
         this.papiBridge = new PlaceholderApiBridge();
         this.worldEditBridge = WorldEditBridge.detect(this, getLogger());
+        this.worldEditBridge.setSchedulerAdapter(schedulerAdapter);
         this.betterModelBridge = BetterModelBridge.detect(this, getLogger());
+        this.betterModelBridge.setSchedulerAdapter(schedulerAdapter);
         this.itemsAdderBridge = ItemsAdderBridge.detect(this, getLogger());
 
         this.expressionEngine = new ExpressionEngine(
@@ -150,12 +154,24 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         this.dropAmountEngine = new DropAmountEngine(variableResolver);
         this.auraEngine = new AuraEngine(this, targeterConditionEvaluator, parameterService);
         this.auraEngine.setSchedulerAdapter(schedulerAdapter);
+        this.auraEngine.setProfiler(engineProfiler);
         this.projectileEngine = new ProjectileEngine(this, pluginConfig, damageEngine, targeterConditionEvaluator, parameterService);
+        this.projectileEngine.setSchedulerAdapter(schedulerAdapter);
+        this.projectileEngine.setProfiler(engineProfiler);
         this.bulletEngine = new BulletEngine(this, parameterService);
         this.bulletEngine.setSchedulerAdapter(schedulerAdapter);
+        this.bulletEngine.setConditionEvaluator(targeterConditionEvaluator);
+        this.bulletEngine.setBetterModelBridge(betterModelBridge);
+        this.bulletEngine.setProfiler(engineProfiler);
+        this.bulletEngine.setMaxActiveBullets(pluginConfig.getMaxActiveProjectiles());
         this.orbitalEngine = new OrbitalEngine(this, betterModelBridge, targeterConditionEvaluator, parameterService);
+        this.orbitalEngine.setSchedulerAdapter(schedulerAdapter);
+        this.orbitalEngine.setProfiler(engineProfiler);
         this.missileEngine = new MissileEngine(this, targeterConditionEvaluator, parameterService);
+        this.missileEngine.setSchedulerAdapter(schedulerAdapter);
+        this.missileEngine.setProfiler(engineProfiler);
         this.chainMissileEngine = new ChainMissileEngine(this, pluginConfig, damageEngine, targeterConditionEvaluator, parameterService);
+        this.chainMissileEngine.setSchedulerAdapter(schedulerAdapter);
         this.raytraceEngine = new RaytraceEngine(pluginConfig, damageEngine, targeterConditionEvaluator, parameterService);
         this.worldEditLimiter = new WorldEditOperationLimiter(pluginConfig);
         this.aiAndBossEngine = new AiAndBossEngine(this, pluginConfig, targeterConditionEvaluator, parameterService);
@@ -163,9 +179,11 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         this.customMenuEngine = new CustomMenuEngine(variableResolver, targeterConditionEvaluator, parameterService, getLogger());
         this.customMenuEngine.setSchedulerAdapter(this, schedulerAdapter);
         this.dialogEngine = new DialogEngine(this, variableResolver, parameterService, getLogger());
+        this.dialogEngine.setSchedulerAdapter(schedulerAdapter);
         this.commandSkillEngine = new CommandSkillEngine(this, parameterService, variableResolver, getLogger());
         this.cinematicEngine = new CinematicEngine(this, getLogger());
         this.cinematicEngine.setSchedulerAdapter(schedulerAdapter);
+        this.cinematicEngine.setSkillService(parameterService);
         this.pinEngine = new PinEngine(getLogger());
         this.weaponRegistry = new WeaponRegistry(this, itemsAdderBridge, getLogger());
         this.weaponCooldownManager = new WeaponCooldownManager();
@@ -173,6 +191,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
                 weaponRegistry, weaponCooldownManager, variableStore, itemsAdderBridge, pluginConfig.isWeaponActionBarHud()
         );
         this.weaponTriggerListener = new WeaponTriggerListener(this, weaponRegistry, weaponCooldownManager, weaponSkillEngine);
+        this.weaponTriggerListener.setSchedulerAdapter(schedulerAdapter);
         int loadedWeapons = loadWeapons();
         int loadedMenus = loadMenus(true);
         int loadedDialogs = loadDialogs(true);
@@ -180,6 +199,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         int loadedCinematics = loadCinematics(true);
         int loadedPins = loadPins();
         this.guiManager = new GuiManager(this, pluginConfig);
+        this.guiManager.setSchedulerAdapter(schedulerAdapter);
 
         this.registrar = new MythicMobsComponentRegistrar(this);
         this.registrar.populateDescriptors(componentRegistry);
@@ -345,9 +365,24 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
 
     @EventHandler(ignoreCancelled = true)
     public void onEntityDamage(EntityDamageEvent event) {
-        if (auraEngine != null) {
-            auraEngine.onEntityDamaged(event.getEntity().getUniqueId());
+        if (auraEngine == null) return;
+        java.util.UUID id = event.getEntity().getUniqueId();
+        if (auraEngine.isInvulnerable(id)) {
+            event.setCancelled(true);
+            return;
         }
+        double remaining = auraEngine.tryAbsorbDamage(id, event.getDamage());
+        if (remaining <= 1e-6) {
+            event.setDamage(0.0);
+            event.setCancelled(true);
+            auraEngine.onEntityDamaged(id);
+            return;
+        }
+        if (Math.abs(remaining - event.getDamage()) > 1e-6) {
+            event.setDamage(remaining);
+        }
+        auraEngine.onEntityDamagedSkill(id, remaining);
+        auraEngine.onEntityDamaged(id);
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -458,6 +493,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
 
     public PluginConfig getPluginConfig() { return pluginConfig; }
     public SchedulerAdapter getSchedulerAdapter() { return schedulerAdapter; }
+    public dev.mythicexpansion.core.perf.EngineProfiler getEngineProfiler() { return engineProfiler; }
     public AsyncAiSnapshotExecutor getAsyncAiExecutor() { return asyncAiExecutor; }
     public ComponentRegistry getComponentRegistry() { return componentRegistry; }
     public PlaceholderApiBridge getPapiBridge() { return papiBridge; }

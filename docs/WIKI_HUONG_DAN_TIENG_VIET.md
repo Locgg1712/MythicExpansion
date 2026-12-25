@@ -488,3 +488,18 @@ Triển khai bằng API chính thức **Paper `Bukkit.getMobGoals()`** (không d
   - `mxCamera{path=example_cinematic}` / `/mx camera <list|play <id> [player]|stop [player]>`
   - `mxPin{id=boss_spawn;radius=8}` / `/mx pin <list|add <id>|remove <id>|region <id> <radius>>` kèm targeter `@mxEntitiesNearPin` và `@mxBlocksInPinRegion`.
 - **Hỗ Trợ Folia (`T-15`):** Đã bật `folia-supported: true` trong `plugin.yml`, tự động chọn `SchedulerAdapter` (xem tại `/mx debug`).
+
+---
+
+## 18. Tính Năng Mới Trong `v3.1.0` (`U-02` → `U-10`)
+
+- **100% Folia Scheduler (`U-02`):** Đã chuyển toàn bộ 9 lớp còn lại (`ProjectileEngine`, `MissileEngine`, `OrbitalEngine`, `ChainMissileEngine`, `DialogEngine`, `WeaponTriggerListener`, `GuiManager`, `WorldEditApiBridge`, `BetterModelBridge`) sang `SchedulerAdapter`, kiểm chứng tự động bằng `ArchitectureGuardTest`.
+- **16 MC 26.3 Data Components (`U-03`):** Áp dụng trực tiếp qua Paper `DataComponentTypes` dưới `MythicExpansion.Components`: `CustomModelData`, `MaxStackSize`, `MaxDamage`, `Unbreakable`, `EnchantmentGlintOverride`, `Consumable`, `AttackRange`, `BreakSound`, `BlocksAttacks`, `DeathProtection`, `Equippable`, `Tool`, `Weapon`, `HideTooltip`, `Rarity`, `FireResistant`.
+- **Bullet & Pin Nâng Cao (`U-04`):** `mxBullet` hỗ trợ `hitConditions`, `stopConditions`, `blockConditions`, `betterModel` VFX và giới hạn đồng thời toàn cục; `PinRegion` hỗ trợ `CUBOID`/`SPHERE`/`CYLINDER` (lưu trong `pins.yml`) kèm lệnh `/mx pin move|tp|info|region <id> <radius> [cuboid|sphere|cylinder]`.
+- **Cinematic Catmull-Rom (`U-05`):** Bổ sung `easing: CATMULL_ROM`, `look-at` tự động xoay góc nhìn, và trigger `sound` / `title` / `subtitle` / `skill` tại mỗi keyframe.
+- **Aura `v3.1` (`U-06`):** Bổ sung `INVISIBLE`, `INVULNERABLE`, `SILENCE`, `DAMAGE_ABSORB` (`absorb=`) và `onDamagedSkill`.
+- **Menu & Dialog `v3.1` (`U-07`):** Menu hỗ trợ phân trang (`page`, `page-action: next|prev|page:<n>`, an toàn chống trùng slot), animation (`frames`) và `click-sound`; Dialog hỗ trợ kiểm tra đầu vào (`min-length`, `max-length`, `regex`) và wizard (`next-dialog`).
+- **PackConverter Preview & Extract (`U-08`):** Lệnh `/mx convert preview <packPath>` xem trước chỉ đọc và tự tách `CustomMenus:`/`Dialogs:`/`Cinematics:` vào `extracted/<kind>/`.
+- **Profiler & TPS Guard (`U-09`):** `EngineProfiler` đo `avg`/`p99`/`max` (µs) từng engine qua lệnh `/mx debug perf`.
+- **CI & Ví Dụ (`U-10`):** Quy trình GitHub Actions tại `.github/workflows/ci.yml` và 6 file mẫu mới trong `examples/` (`skills/`, `mobs/`, `menus/`, `dialogs/`, `cinematics/`, `items/`).
+

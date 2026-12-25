@@ -58,6 +58,9 @@ public final class MxBlocksInPinRegionTargeter implements ILocationTargeter {
         for (int x = minX; x <= maxX; x += step) {
             for (int y = minY; y <= maxY; y += step) {
                 for (int z = minZ; z <= maxZ; z += step) {
+                    if (!reg.contains(reg.worldName(), x + 0.5, y + 0.5, z + 0.5)) {
+                        continue;
+                    }
                     out.add(BukkitAdapter.adapt(new Location(world, x + 0.5, y + 0.5, z + 0.5)));
                     if (out.size() >= limit) {
                         break outer;

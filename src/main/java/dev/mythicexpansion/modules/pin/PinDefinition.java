@@ -29,6 +29,21 @@ public final class PinDefinition {
         }
     }
 
+    public enum PinShape {
+        CUBOID,
+        SPHERE,
+        CYLINDER;
+
+        public static PinShape parse(String raw) {
+            if (raw == null || raw.isBlank()) return CUBOID;
+            return switch (raw.trim().toUpperCase(Locale.ROOT)) {
+                case "SPHERE", "BALL" -> SPHERE;
+                case "CYLINDER", "CYL", "TUBE" -> CYLINDER;
+                default -> CUBOID;
+            };
+        }
+    }
+
     public record PinRegion(
             String id,
             String worldName,
@@ -37,7 +52,8 @@ public final class PinDefinition {
             double minZ,
             double maxX,
             double maxY,
-            double maxZ
+            double maxZ,
+            PinShape shape
     ) {
         public PinRegion {
             id = normalize(id);
@@ -45,20 +61,56 @@ public final class PinDefinition {
             if (minX > maxX) { double t = minX; minX = maxX; maxX = t; }
             if (minY > maxY) { double t = minY; minY = maxY; maxY = t; }
             if (minZ > maxZ) { double t = minZ; minZ = maxZ; maxZ = t; }
+            shape = shape == null ? PinShape.CUBOID : shape;
+        }
+
+        public PinRegion(String id, String worldName, double minX, double minY, double minZ,
+                         double maxX, double maxY, double maxZ) {
+            this(id, worldName, minX, minY, minZ, maxX, maxY, maxZ, PinShape.CUBOID);
         }
 
         public static PinRegion fromCenter(String id, String worldName, double cx, double cy, double cz, double radius) {
             double r = Math.max(0.0, radius);
-            return new PinRegion(id, worldName, cx - r, cy - r, cz - r, cx + r, cy + r, cz + r);
+            return new PinRegion(id, worldName, cx - r, cy - r, cz - r, cx + r, cy + r, cz + r, PinShape.CUBOID);
+        }
+
+        public static PinRegion fromSphere(String id, String worldName, double cx, double cy, double cz, double radius) {
+            double r = Math.max(0.0, radius);
+            return new PinRegion(id, worldName, cx - r, cy - r, cz - r, cx + r, cy + r, cz + r, PinShape.SPHERE);
+        }
+
+        public static PinRegion fromCylinder(String id, String worldName, double cx, double minY, double cz, double radius, double height) {
+            double r = Math.max(0.0, radius);
+            double h = Math.max(0.0, height);
+            return new PinRegion(id, worldName, cx - r, minY, cz - r, cx + r, minY + h, cz + r, PinShape.CYLINDER);
         }
 
         public boolean contains(String world, double x, double y, double z) {
             if (world == null || !worldName.equalsIgnoreCase(world)) {
                 return false;
             }
-            return x >= minX && x <= maxX
-                    && y >= minY && y <= maxY
-                    && z >= minZ && z <= maxZ;
+            if (x < minX || x > maxX || y < minY || y > maxY || z < minZ || z > maxZ) {
+                return false;
+            }
+            if (shape == PinShape.CUBOID) {
+                return true;
+            }
+            double cx = (minX + maxX) * 0.5;
+            double cy = (minY + maxY) * 0.5;
+            double cz = (minZ + maxZ) * 0.5;
+            double rx = Math.max(1e-6, (maxX - minX) * 0.5);
+            double rz = Math.max(1e-6, (maxZ - minZ) * 0.5);
+            if (shape == PinShape.SPHERE) {
+                double ry = Math.max(1e-6, (maxY - minY) * 0.5);
+                double nx = (x - cx) / rx;
+                double ny = (y - cy) / ry;
+                double nz = (z - cz) / rz;
+                return (nx * nx + ny * ny + nz * nz) <= 1.0 + 1e-9;
+            }
+            // CYLINDER
+            double nx = (x - cx) / rx;
+            double nz = (z - cz) / rz;
+            return (nx * nx + nz * nz) <= 1.0 + 1e-9;
         }
 
         public long volumeBlocks() {

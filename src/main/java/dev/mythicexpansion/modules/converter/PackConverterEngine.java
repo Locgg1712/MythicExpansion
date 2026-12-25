@@ -255,6 +255,11 @@ public final class PackConverterEngine {
                 }
                 Files.write(dst, outLines, StandardCharsets.UTF_8);
                 filesWritten++;
+                String baseName = fileNameLower.replaceAll("\\.ya?ml$", "");
+                int extracted = extractInlineSections(String.join("\n", outLines), outputDir, baseName);
+                if (extracted > 0) {
+                    reportLines.add("| `" + rel + "` | — | Extracted " + extracted + " inline section(s) into `extracted/` |");
+                }
             }
         }
 
@@ -268,6 +273,139 @@ public final class PackConverterEngine {
         Path reportPath = outputDir.resolve("MIGRATION_REPORT.md");
         Files.write(reportPath, reportLines, StandardCharsets.UTF_8);
         return new DirectoryConversionSummary(sourceDir, outputDir, filesScanned, filesWritten, linesConverted, manualReview, reportPath);
+    }
+
+    public record PreviewFileDiff(
+            String relativePath,
+            int linesChanged,
+            List<String> sampleDiffs,
+            int manualReviews
+    ) {}
+
+    public record PreviewSummary(
+            int filesScanned,
+            int filesWithChanges,
+            int totalLinesChanged,
+            int manualReviews,
+            List<PreviewFileDiff> fileDiffs
+    ) {}
+
+    /**
+     * Performs a 100% read-only dry-run conversion preview across a pack directory.
+     */
+    public PreviewSummary previewDirectory(Path sourceDir) throws IOException {
+        if (sourceDir == null || !Files.isDirectory(sourceDir)) {
+            throw new IOException("Source pack directory does not exist: " + sourceDir);
+        }
+        int scanned = 0;
+        int withChanges = 0;
+        int totalLines = 0;
+        int totalReviews = 0;
+        List<PreviewFileDiff> diffs = new ArrayList<>();
+
+        try (Stream<Path> stream = Files.walk(sourceDir)) {
+            List<Path> files = stream
+                    .filter(Files::isRegularFile)
+                    .filter(p -> {
+                        String n = p.getFileName().toString().toLowerCase(Locale.ROOT);
+                        return n.endsWith(".yml") || n.endsWith(".yaml");
+                    })
+                    .sorted()
+                    .toList();
+            for (Path src : files) {
+                scanned++;
+                String rel = sourceDir.relativize(src).toString().replace('\\', '/');
+                String nameLower = src.getFileName().toString().toLowerCase(Locale.ROOT);
+                List<String> sample = new ArrayList<>();
+                int changed = 0;
+                int reviews = 0;
+
+                if (nameLower.equals("packinfo.yml") || nameLower.equals("packinfo.yaml")) {
+                    String orig = Files.readString(src, StandardCharsets.UTF_8);
+                    String updated = convertPackInfoContent(orig);
+                    if (!orig.equals(updated)) {
+                        changed = 1;
+                        sample.add("- packinfo dependency: MythicMobsPremium");
+                        sample.add("+ packinfo dependency: MythicExpansion");
+                    }
+                } else {
+                    List<String> lines = Files.readAllLines(src, StandardCharsets.UTF_8);
+                    for (int i = 0; i < lines.size(); i++) {
+                        String raw = lines.get(i);
+                        LineConversionResult res = convertLine(raw);
+                        if (res.changed()) {
+                            changed++;
+                            if (sample.size() < 10) {
+                                sample.add("L" + (i + 1) + " - " + raw.trim());
+                                sample.add("L" + (i + 1) + " + " + res.convertedLine().trim());
+                            }
+                        }
+                        if (res.note() != null && res.note().contains("MANUAL REVIEW")) {
+                            reviews++;
+                        }
+                    }
+                }
+                if (changed > 0 || reviews > 0) {
+                    withChanges++;
+                    diffs.add(new PreviewFileDiff(rel, changed, List.copyOf(sample), reviews));
+                }
+                totalLines += changed;
+                totalReviews += reviews;
+            }
+        }
+        return new PreviewSummary(scanned, withChanges, totalLines, totalReviews, List.copyOf(diffs));
+    }
+
+    /**
+     * Detects top-level {@code CustomMenus:}, {@code Dialogs:}, or {@code Cinematics:} sections
+     * in converted YAML content and writes them as standalone files under {@code outputDir/extracted/<kind>/}.
+     */
+    public static int extractInlineSections(String yamlContent, Path outputDir, String baseName) throws IOException {
+        if (yamlContent == null || yamlContent.isBlank() || outputDir == null) {
+            return 0;
+        }
+        String safeBase = (baseName == null || baseName.isBlank()) ? "pack" : baseName.replaceAll("[^a-zA-Z0-9_.-]", "_");
+        String[] lines = yamlContent.split("\\R", -1);
+        int extracted = 0;
+        String currentKind = null;
+        List<String> buffer = new ArrayList<>();
+
+        for (String line : lines) {
+            boolean topLevel = !line.isEmpty() && !Character.isWhitespace(line.charAt(0)) && !line.startsWith("#");
+            if (topLevel) {
+                if (currentKind != null && !buffer.isEmpty()) {
+                    writeExtractedSection(outputDir, currentKind, safeBase, buffer);
+                    extracted++;
+                    buffer.clear();
+                    currentKind = null;
+                }
+                String trimmed = line.trim();
+                if (trimmed.equals("CustomMenus:")) {
+                    currentKind = "menus";
+                } else if (trimmed.equals("Dialogs:")) {
+                    currentKind = "dialogs";
+                } else if (trimmed.equals("Cinematics:")) {
+                    currentKind = "cinematics";
+                }
+            } else if (currentKind != null) {
+                buffer.add(line);
+            }
+        }
+        if (currentKind != null && !buffer.isEmpty()) {
+            writeExtractedSection(outputDir, currentKind, safeBase, buffer);
+            extracted++;
+        }
+        return extracted;
+    }
+
+    private static void writeExtractedSection(Path outputDir, String kind, String baseName, List<String> lines) throws IOException {
+        Path dir = outputDir.resolve("extracted").resolve(kind);
+        Files.createDirectories(dir);
+        List<String> normalized = new ArrayList<>(lines.size());
+        for (String l : lines) {
+            normalized.add(l.startsWith("  ") ? l.substring(2) : l);
+        }
+        Files.write(dir.resolve(baseName + ".yml"), normalized, StandardCharsets.UTF_8);
     }
 
     private static boolean hasPremiumProjectileArg(String lowerArgs) {

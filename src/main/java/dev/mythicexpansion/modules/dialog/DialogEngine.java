@@ -49,6 +49,11 @@ import java.util.stream.Stream;
 public final class DialogEngine {
 
     private final Plugin plugin;
+    private dev.mythicexpansion.core.scheduler.SchedulerAdapter schedulerAdapter = new dev.mythicexpansion.core.scheduler.SchedulerAdapter();
+
+    public void setSchedulerAdapter(dev.mythicexpansion.core.scheduler.SchedulerAdapter schedulerAdapter) {
+        if (schedulerAdapter != null) this.schedulerAdapter = schedulerAdapter;
+    }
     private final VariableResolver variableResolver;
     private final MetaSkillParameterService skillService;
     private final Logger logger;
@@ -94,7 +99,10 @@ public final class DialogEngine {
                         s.getString("initial", ""),
                         (float) s.getDouble("min", 0.0),
                         (float) s.getDouble("max", 100.0),
-                        s.getStringList("options")
+                        s.getStringList("options"),
+                        s.getInt("min-length", s.getInt("minLength", 0)),
+                        s.getInt("max-length", s.getInt("maxLength", 0)),
+                        s.getString("regex", s.getString("pattern", ""))
                 ));
             }
         }
@@ -155,7 +163,8 @@ public final class DialogEngine {
                 s.getString("tooltip", ""),
                 s.getInt("width", 150),
                 s.getString("on-click-skill", s.getString("onClickSkill", s.getString("skill", ""))),
-                cmds
+                cmds,
+                s.getString("next-dialog", s.getString("nextDialog", ""))
         );
     }
 
@@ -411,13 +420,40 @@ public final class DialogEngine {
                 params.put("dialog_button", btn.id());
                 Runnable task = () -> executeButtonAction(player, def.id(), btn, params, optionalMeta);
                 if (plugin != null && plugin.isEnabled() && Bukkit.getServer() != null) {
-                    plugin.getServer().getScheduler().runTask(plugin, task);
+                    schedulerAdapter.runAtEntity(plugin, player, task);
                 } else {
                     task.run();
                 }
             }, options));
         }
         return builder.build();
+    }
+
+    /**
+     * Pure testable validator checking input constraints ({@code minLength}, {@code maxLength}, {@code regex}).
+     * Returns an error message when invalid, or {@link Optional#empty()} when valid.
+     */
+    public static Optional<String> validateInput(DialogDefinition.DialogInputDef def, String value) {
+        if (def == null) {
+            return Optional.empty();
+        }
+        String v = value == null ? "" : value;
+        if (def.minLength() > 0 && v.length() < def.minLength()) {
+            return Optional.of("Field '" + def.label() + "' requires at least " + def.minLength() + " character(s).");
+        }
+        if (def.maxLength() > 0 && v.length() > def.maxLength()) {
+            return Optional.of("Field '" + def.label() + "' must be at most " + def.maxLength() + " character(s).");
+        }
+        if (!def.regex().isBlank()) {
+            try {
+                if (!java.util.regex.Pattern.compile(def.regex()).matcher(v).matches()) {
+                    return Optional.of("Field '" + def.label() + "' does not match required format.");
+                }
+            } catch (java.util.regex.PatternSyntaxException ignored) {
+                return Optional.empty();
+            }
+        }
+        return Optional.empty();
     }
 
     private void executeButtonAction(
@@ -429,6 +465,18 @@ public final class DialogEngine {
     ) {
         if (!player.isOnline()) {
             return;
+        }
+        DialogDefinition def = getDialog(dialogId).orElse(null);
+        if (def != null) {
+            for (DialogDefinition.DialogInputDef inputDef : def.inputs()) {
+                Optional<String> err = validateInput(inputDef, params.get(inputDef.key()));
+                if (err.isPresent()) {
+                    player.sendMessage(net.kyori.adventure.text.Component.text(
+                            err.get(), net.kyori.adventure.text.format.NamedTextColor.RED
+                    ));
+                    return;
+                }
+            }
         }
         if (Bukkit.getServer() != null) {
             Bukkit.getPluginManager().callEvent(new MxDialogClickEvent(player, dialogId, btn.id(), params));
@@ -458,6 +506,9 @@ public final class DialogEngine {
                 String c = cmd.startsWith("/") ? cmd.substring(1) : cmd;
                 if (!c.isEmpty()) player.performCommand(c);
             }
+        }
+        if (!btn.nextDialog().isBlank()) {
+            showDialog(player, btn.nextDialog(), optionalMeta);
         }
     }
 

@@ -142,6 +142,40 @@ public final class SchedulerAdapter {
         return bt::cancel;
     }
 
+    public CancellableTask runGlobalDelayed(Plugin plugin, Runnable task, long delayTicks) {
+        if (plugin == null || task == null || !plugin.isEnabled() || Bukkit.getServer() == null) {
+            return CancellableTask.NOOP;
+        }
+        long delay = Math.max(1L, delayTicks);
+        if (folia) {
+            var scheduled = Bukkit.getGlobalRegionScheduler().runDelayed(plugin, st -> task.run(), delay);
+            return scheduled::cancel;
+        }
+        BukkitTask bt = Bukkit.getScheduler().runTaskLater(plugin, task, delay);
+        return bt::cancel;
+    }
+
+    public CancellableTask runAtEntityDelayed(Plugin plugin, Entity entity, Runnable task, long delayTicks) {
+        if (plugin == null || entity == null || task == null || !plugin.isEnabled() || Bukkit.getServer() == null) {
+            return CancellableTask.NOOP;
+        }
+        long delay = Math.max(1L, delayTicks);
+        if (folia) {
+            var scheduled = entity.getScheduler().runDelayed(plugin, st -> task.run(), null, delay);
+            return scheduled != null ? scheduled::cancel : CancellableTask.NOOP;
+        }
+        AtomicBoolean cancelled = new AtomicBoolean(false);
+        BukkitTask bt = Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!cancelled.get() && entity.isValid() && !entity.isDead()) {
+                task.run();
+            }
+        }, delay);
+        return () -> {
+            cancelled.set(true);
+            bt.cancel();
+        };
+    }
+
     /**
      * Pure testable helper describing the scheduler mode label for diagnostics.
      */

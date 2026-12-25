@@ -24,7 +24,7 @@ import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.plugin.Plugin;
-import org.bukkit.scheduler.BukkitTask;
+import dev.mythicexpansion.core.scheduler.SchedulerAdapter;
 import org.bukkit.util.Vector;
 
 import java.util.Collection;
@@ -110,7 +110,12 @@ public final class ChainMissileEngine {
     private final DamageEngine damageEngine;
     private final TargeterConditionEvaluator conditionEvaluator;
     private final MetaSkillParameterService skillService;
-    private final Set<BukkitTask> activeTasks = ConcurrentHashMap.newKeySet();
+    private final Set<SchedulerAdapter.CancellableTask> activeTasks = ConcurrentHashMap.newKeySet();
+    private SchedulerAdapter schedulerAdapter = new SchedulerAdapter();
+
+    public void setSchedulerAdapter(SchedulerAdapter schedulerAdapter) {
+        if (schedulerAdapter != null) this.schedulerAdapter = schedulerAdapter;
+    }
 
     public ChainMissileEngine(
             Plugin plugin,
@@ -131,7 +136,7 @@ public final class ChainMissileEngine {
     }
 
     public void shutdown() {
-        for (BukkitTask task : activeTasks) {
+        for (SchedulerAdapter.CancellableTask task : activeTasks) {
             task.cancel();
         }
         activeTasks.clear();
@@ -284,8 +289,8 @@ public final class ChainMissileEngine {
         if (cfg.delayTicks() <= 0 || plugin == null) {
             scheduleNext.run();
         } else {
-            final BukkitTask[] holder = new BukkitTask[1];
-            holder[0] = plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+            final SchedulerAdapter.CancellableTask[] holder = new SchedulerAdapter.CancellableTask[1];
+            holder[0] = schedulerAdapter.runGlobalDelayed(plugin, () -> {
                 if (holder[0] != null) activeTasks.remove(holder[0]);
                 scheduleNext.run();
             }, cfg.delayTicks());

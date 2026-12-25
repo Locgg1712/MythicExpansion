@@ -130,6 +130,27 @@ The following features are **MythicExpansion product extensions** and are explic
 | `@mxBlocksInPinRegion` | TARGETER | `@mxPinRegionBlocks` | `T-14` | `V3BulletCameraPinFoliaTest` | Selects block locations inside a pinned region |
 | `SchedulerAdapter` | RUNTIME | `folia-supported: true` | `T-15` | `V3BulletCameraPinFoliaTest` | Auto-detects Folia vs Paper across scheduled engines |
 
-- **Verified Release Artifact:** `releases/MythicExpansion-3.0.0.jar` (`681K`, SHA-256 `efd4cd3ec62c1dc0e6e1fc0dc416ca04eb000137e0e389e77e152331b836e2ef`, `0` `io/lumine/` entries, `101/101` JUnit 5 tests passing, `55` registered component descriptors).
+- **Verified Release Artifact (`v3.0.0`):** `releases/MythicExpansion-3.0.0.jar` (`681K`, SHA-256 `efd4cd3ec62c1dc0e6e1fc0dc416ca04eb000137e0e389e77e152331b836e2ef`, `0` `io/lumine/` entries, `101/101` JUnit 5 tests passing, `55` registered component descriptors).
+
+---
+
+## 6. v3.1.0 Polish, Hardening & Architecture Guard (`U-02` → `U-10`)
+
+> **Scope note:** `U-01` (multi-version `26.x+` runtime bridges) is deferred by user request; `v3.1.0` targets Paper/Folia `26.3.build.277-stable`, MythicMobs `5.14.0`, and OpenJDK `25`.
+
+| ID | Area | Implementation | Automated Tests |
+| --- | --- | --- | --- |
+| **U-02** | 100% Folia Scheduler Migration | Migrated all remaining 9 classes (`ProjectileEngine`, `MissileEngine`, `OrbitalEngine`, `ChainMissileEngine`, `DialogEngine`, `WeaponTriggerListener`, `GuiManager`, `WorldEditApiBridge`, `BetterModelBridge`) onto `SchedulerAdapter` (`runGlobalDelayed`, `runAtEntityDelayed`) | `ArchitectureGuardTest` (0 direct `getScheduler(` calls outside `SchedulerAdapter.java`) |
+| **U-03** | 16 Live MC 26.3 Data Components | `ItemAttributeEngine.applyComponentRules` + `supportedComponentKeys()` + `parseComponentBool`/`parseRarity`/`parseEquipmentSlot`/`evaluateComponentDouble` via Paper `DataComponentTypes` | `V31DataComponentsAndPerfTest` |
+| **U-04** | Bullet & Pin Polish | `BulletEngine` (`hitConditions`, `stopConditions`, `blockConditions`, `betterModelId`, `maxActiveBullets`, `profiledTickAll`); `PinDefinition.PinShape` (`CUBOID`/`SPHERE`/`CYLINDER`) persisted in `pins.yml` + `@mxBlocksInPinRegion` shape filtering | `V31EnginesPolishTest` |
+| **U-05** | Cinematic Polish | `Easing.CATMULL_ROM`, `CameraPath.catmullRom`, `computeLookAtAngles`, `segmentIndexAtTick`, keyframe `look-at`/`sound`/`title`/`subtitle`/`skill` triggers | `V31EnginesPolishTest` |
+| **U-06** | Aura v3.1 Polish | `INVISIBLE`, `INVULNERABLE`, `SILENCE`, `DAMAGE_ABSORB` (`tryAbsorbDamage`), `onDamagedSkill`, cleanup on `clearEntity`/`shutdown` | `V31EnginesPolishTest` |
+| **U-07** | CustomMenu & Dialog Polish | `CustomMenuEngine` (`page`, `page-action` `next`/`prev`/`page:<n>`, collision-safe multi-page keys, `frames`, `click-sound`); `DialogEngine` (`min-length`, `max-length`, `regex`, `validateInput`, `next-dialog` chaining) | `V31EnginesPolishTest` |
+| **U-08** | Smart PackConverter | Read-only `previewDirectory` (`/mx convert preview <packPath>`) + `extractInlineSections` (`CustomMenus:`/`Dialogs:`/`Cinematics:` -> `extracted/<kind>/`) | `V31EnginesPolishTest` |
+| **U-09** | Profiler & TPS Guard | `EngineProfiler` (64-sample ring buffer `avg`/`p99`/`max` µs, `computeThrottleMultiplier`, `shouldShedLoad`) + `/mx debug perf` + `/mx pin move\|tp\|info` | `V31DataComponentsAndPerfTest` |
+| **U-10** | CI, Examples & Release | `.github/workflows/ci.yml` (Java 25, test, JAR, 0 `io/lumine/`, `folia-supported: true`) + 6 YAML examples under `examples/` | Full CI check |
+
+- **Verified Release Artifact (`v3.1.0`):** `releases/MythicExpansion-3.1.0.jar` (`713K`, SHA-256 `26f5e57e21b71550c76cae4fbf627372620f305e84c498cff91cf4d2caff0715`, `0` `io/lumine/` entries, **`114/114`** JUnit 5 tests passing, `folia-supported: true`).
+
 
 

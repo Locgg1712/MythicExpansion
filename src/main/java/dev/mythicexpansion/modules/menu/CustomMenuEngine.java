@@ -77,6 +77,8 @@ public final class CustomMenuEngine implements Listener {
         private final Map<Integer, CustomMenuDefinition.MenuButton> renderedButtons;
         private final SkillMetadata originMeta;
         private Inventory inventory;
+        private int currentPage;
+        private int frameCounter;
 
         public CustomMenuHolder(
                 String menuId,
@@ -94,6 +96,10 @@ public final class CustomMenuEngine implements Listener {
         public CustomMenuDefinition getDefinition() { return definition; }
         public Map<Integer, CustomMenuDefinition.MenuButton> getRenderedButtons() { return renderedButtons; }
         public SkillMetadata getOriginMeta() { return originMeta; }
+        public int getCurrentPage() { return currentPage; }
+        public void setCurrentPage(int page) { this.currentPage = Math.max(0, page); }
+        public int nextFrame() { return frameCounter++; }
+        public int getFrameCounter() { return frameCounter; }
 
         void setInventory(Inventory inventory) {
             this.inventory = inventory;
@@ -124,6 +130,41 @@ public final class CustomMenuEngine implements Listener {
 
     public void setSchedulerAdapter(SchedulerAdapter schedulerAdapter) {
         this.schedulerAdapter = schedulerAdapter;
+    }
+
+    /**
+     * Pure testable helper cycling through optional material animation frames.
+     */
+    public static String resolveAnimatedMaterial(String baseMaterial, List<String> frames, int frameTick) {
+        if (frames == null || frames.isEmpty()) {
+            return baseMaterial == null || baseMaterial.isBlank() ? "STONE" : baseMaterial;
+        }
+        int idx = Math.floorMod(frameTick, frames.size());
+        String chosen = frames.get(idx);
+        return (chosen == null || chosen.isBlank()) ? baseMaterial : chosen.trim().toUpperCase(Locale.ROOT);
+    }
+
+    /**
+     * Pure testable helper computing the next menu page index from a navigation action ({@code next}/{@code prev}).
+     */
+    public static int computeNextPage(int currentPage, int maxPage, String action) {
+        int safeMax = Math.max(0, maxPage);
+        int cur = Math.max(0, Math.min(safeMax, currentPage));
+        if (action == null) return cur;
+        String norm = action.trim().toLowerCase(Locale.ROOT);
+        if (norm.startsWith("page:")) {
+            try {
+                int target = Integer.parseInt(norm.substring(5).trim());
+                return Math.max(0, Math.min(safeMax, target));
+            } catch (NumberFormatException ignored) {
+                return cur;
+            }
+        }
+        return switch (norm) {
+            case "next", "forward" -> Math.min(safeMax, cur + 1);
+            case "prev", "previous", "back" -> Math.max(0, cur - 1);
+            default -> cur;
+        };
     }
 
     /**
@@ -171,6 +212,7 @@ public final class CustomMenuEngine implements Listener {
             btnSection = root.getConfigurationSection("items");
         }
         if (btnSection != null) {
+            int autoIdx = 0;
             for (String key : btnSection.getKeys(false)) {
                 ConfigurationSection b = btnSection.getConfigurationSection(key);
                 if (b == null) continue;
@@ -215,9 +257,15 @@ public final class CustomMenuEngine implements Listener {
                     cmds.add(singleCmd);
                 }
                 boolean closeOnClick = b.getBoolean("close-on-click", b.getBoolean("closeOnClick", false));
-                buttons.put(slot, new CustomMenuDefinition.MenuButton(
+                int page = b.getInt("page", 0);
+                List<String> frames = new ArrayList<>(b.getStringList("frames"));
+                String clickSound = b.getString("click-sound", b.getString("clickSound", ""));
+                String pageAction = b.getString("page-action", b.getString("pageAction", ""));
+                int mapKey = buttons.containsKey(slot) ? (1000 + (autoIdx++)) : slot;
+                buttons.put(mapKey, new CustomMenuDefinition.MenuButton(
                         slot, mat, amount, name, staticLore, cmd, enchanted,
-                        viewCond, clickCond, onClickSkill, onRightClickSkill, cmds, closeOnClick, condLore
+                        viewCond, clickCond, onClickSkill, onRightClickSkill, cmds, closeOnClick, condLore,
+                        page, frames, clickSound, pageAction
                 ));
             }
         }
@@ -362,6 +410,8 @@ public final class CustomMenuEngine implements Listener {
     private void renderInto(Inventory inv, CustomMenuHolder holder, Player player) {
         CustomMenuDefinition def = holder.getDefinition();
         VariableContext ctx = buildContext(player, holder.getOriginMeta());
+        int frameTick = holder.nextFrame();
+        int curPage = holder.getCurrentPage();
         inv.clear();
         holder.getRenderedButtons().clear();
 
@@ -378,14 +428,16 @@ public final class CustomMenuEngine implements Listener {
             }
         }
 
-        for (Map.Entry<Integer, CustomMenuDefinition.MenuButton> entry : def.buttons().entrySet()) {
-            int slot = entry.getKey();
+        for (CustomMenuDefinition.MenuButton btn : def.buttons().values()) {
+            int slot = btn.slot();
             if (slot < 0 || slot >= def.size()) continue;
-            CustomMenuDefinition.MenuButton btn = entry.getValue();
+            if (btn.page() >= 0 && btn.page() != curPage) {
+                continue;
+            }
             if (!btn.viewConditions().isBlank() && !evaluateCondition(btn.viewConditions(), player, ctx)) {
                 continue;
             }
-            ItemStack stack = buildButtonItem(btn, ctx, player);
+            ItemStack stack = buildButtonItem(btn, ctx, player, frameTick);
             inv.setItem(slot, stack);
             holder.getRenderedButtons().put(slot, btn);
         }
@@ -447,6 +499,25 @@ public final class CustomMenuEngine implements Listener {
             return;
         }
 
+        if (!btn.clickSound().isBlank()) {
+            try {
+                String sound = btn.clickSound().toLowerCase(Locale.ROOT).replace('_', '.');
+                player.playSound(player.getLocation(), sound, 1.0f, 1.0f);
+            } catch (Throwable ignored) {}
+        }
+
+        if (!btn.pageAction().isBlank()) {
+            int maxPage = holder.getDefinition().buttons().values().stream()
+                    .mapToInt(CustomMenuDefinition.MenuButton::page)
+                    .max().orElse(0);
+            int nextPage = computeNextPage(holder.getCurrentPage(), maxPage, btn.pageAction());
+            if (nextPage != holder.getCurrentPage()) {
+                holder.setCurrentPage(nextPage);
+                renderInto(holder.getInventory(), holder, player);
+            }
+            return;
+        }
+
         boolean rightClick = event.getClick() == ClickType.RIGHT || event.getClick() == ClickType.SHIFT_RIGHT;
         String skillName = (rightClick && !btn.onRightClickSkill().isBlank())
                 ? btn.onRightClickSkill()
@@ -481,8 +552,9 @@ public final class CustomMenuEngine implements Listener {
         }
     }
 
-    private ItemStack buildButtonItem(CustomMenuDefinition.MenuButton btn, VariableContext ctx, Player player) {
-        Material mat = parseMaterial(btn.material(), Material.STONE);
+    private ItemStack buildButtonItem(CustomMenuDefinition.MenuButton btn, VariableContext ctx, Player player, int frameTick) {
+        String matName = resolveAnimatedMaterial(btn.material(), btn.frames(), frameTick);
+        Material mat = parseMaterial(matName, Material.STONE);
         ItemStack stack = new ItemStack(mat, btn.amount());
         ItemMeta meta = stack.getItemMeta();
         if (meta != null) {

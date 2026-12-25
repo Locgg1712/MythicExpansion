@@ -19,7 +19,8 @@ import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.plugin.Plugin;
-import org.bukkit.scheduler.BukkitTask;
+import dev.mythicexpansion.core.perf.EngineProfiler;
+import dev.mythicexpansion.core.scheduler.SchedulerAdapter;
 import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
@@ -73,7 +74,17 @@ public final class ProjectileEngine {
     private final MetaSkillParameterService skillService;
     private volatile PluginConfig pluginConfig;
     private final List<ActiveProjectile> active = new ArrayList<>();
-    private BukkitTask tickTask;
+    private SchedulerAdapter.CancellableTask tickTask;
+    private SchedulerAdapter schedulerAdapter = new SchedulerAdapter();
+    private EngineProfiler profiler;
+
+    public void setSchedulerAdapter(SchedulerAdapter schedulerAdapter) {
+        if (schedulerAdapter != null) this.schedulerAdapter = schedulerAdapter;
+    }
+
+    public void setProfiler(EngineProfiler profiler) {
+        this.profiler = profiler;
+    }
 
     public ProjectileEngine(
             Plugin plugin,
@@ -211,7 +222,18 @@ public final class ProjectileEngine {
             return;
         }
         int interval = Math.max(1, pluginConfig.getProjectileTickInterval());
-        tickTask = plugin.getServer().getScheduler().runTaskTimer(plugin, this::tickAll, 1L, interval);
+        tickTask = schedulerAdapter.runGlobalRepeating(plugin, this::profiledTickAll, 1L, interval);
+    }
+
+    private void profiledTickAll() {
+        long start = profiler != null ? System.nanoTime() : 0L;
+        try {
+            tickAll();
+        } finally {
+            if (profiler != null) {
+                profiler.recordNanos("ProjectileEngine", System.nanoTime() - start);
+            }
+        }
     }
 
     private void tickAll() {

@@ -1,0 +1,58 @@
+# MythicExpansion v3.1.0 — Multi-Step Wizard Dialog Example (Native MC 26.3 Dialogs)
+# Place under plugins/MythicExpansion/dialogs/v3_wizard_dialog.yml
+
+id: v3_wizard_dialog
+type: DIALOG_LIST
+title: '&bCharacter Onboarding'
+external-title: '&bStart Setup'
+can-close-with-escape: true
+pause: false
+columns: 2
+body:
+  - '&7Complete your profile to unlock class weapons.'
+  - '&8Step 1 of 2 — Identity & Element.'
+
+body-items:
+  crest:
+    material: NETHER_STAR
+    description: '&bGuild Crest'
+    show-decorations: true
+    show-tooltip: true
+    width: 16
+    height: 16
+
+inputs:
+  hero_name:
+    key: hero_name
+    type: TEXT
+    label: 'Hero Name'
+    initial: 'Vanguard'
+    min-length: 3
+    max-length: 16
+    regex: '^[A-Za-z0-9_]+$'
+  element:
+    key: element
+    type: SELECT
+    label: 'Affinity Element'
+    initial: 'ICE'
+    options:
+      - ICE
+      - FIRE
+      - STORM
+      - VOID
+
+dialogs:
+  - v3_wizard_step2
+
+buttons:
+  continue:
+    label: '&aContinue →'
+    tooltip: 'Validate inputs and advance to step 2'
+    width: 150
+    on-click-skill: AegisCounter
+    next-dialog: v3_wizard_step2
+
+exit-button:
+  label: '&cCancel'
+  tooltip: 'Close setup wizard'
+  width: 120

@@ -273,6 +273,59 @@ public final class ItemAttributeEngine {
     }
 
     /**
+     * Returns all 16 canonical MC 26.3 item component keys supported by MythicExpansion.
+     */
+    public static List<String> supportedComponentKeys() {
+        return List.of(
+                "CustomModelData",
+                "MaxDamage",
+                "Unbreakable",
+                "EnchantmentGlintOverride",
+                "Consumable",
+                "AttackRange",
+                "BreakSound",
+                "BlocksAttacks",
+                "DeathProtection",
+                "Equippable",
+                "Tool",
+                "Weapon",
+                "HideTooltip",
+                "Rarity",
+                "MaxStackSize",
+                "FireResistant"
+        );
+    }
+
+    public static boolean parseComponentBool(String raw) {
+        if (raw == null || raw.isBlank()) return false;
+        String norm = raw.trim().toLowerCase(Locale.ROOT);
+        return norm.equals("true") || norm.equals("yes") || norm.equals("1") || norm.equals("on");
+    }
+
+    public static org.bukkit.inventory.ItemRarity parseRarity(String raw) {
+        if (raw == null || raw.isBlank()) return org.bukkit.inventory.ItemRarity.COMMON;
+        return switch (raw.trim().toUpperCase(Locale.ROOT)) {
+            case "UNCOMMON" -> org.bukkit.inventory.ItemRarity.UNCOMMON;
+            case "RARE" -> org.bukkit.inventory.ItemRarity.RARE;
+            case "EPIC" -> org.bukkit.inventory.ItemRarity.EPIC;
+            default -> org.bukkit.inventory.ItemRarity.COMMON;
+        };
+    }
+
+    public static org.bukkit.inventory.EquipmentSlot parseEquipmentSlot(String raw) {
+        if (raw == null || raw.isBlank()) return org.bukkit.inventory.EquipmentSlot.HEAD;
+        return switch (raw.trim().toUpperCase(Locale.ROOT)) {
+            case "CHEST", "CHESTPLATE" -> org.bukkit.inventory.EquipmentSlot.CHEST;
+            case "LEGS", "LEGGINGS" -> org.bukkit.inventory.EquipmentSlot.LEGS;
+            case "FEET", "BOOTS" -> org.bukkit.inventory.EquipmentSlot.FEET;
+            case "OFF_HAND", "OFFHAND" -> org.bukkit.inventory.EquipmentSlot.OFF_HAND;
+            case "HAND", "MAIN_HAND", "MAINHAND" -> org.bukkit.inventory.EquipmentSlot.HAND;
+            case "BODY" -> org.bukkit.inventory.EquipmentSlot.BODY;
+            default -> org.bukkit.inventory.EquipmentSlot.HEAD;
+        };
+    }
+
+    /**
      * Evaluates an integer-valued {@code MythicExpansion.Components} expression safely and clamps to {@code [min, max]}.
      */
     public int evaluateComponentInt(String expr, VariableContext context, int min, int max, int fallback) {
@@ -288,8 +341,21 @@ public final class ItemAttributeEngine {
     }
 
     /**
-     * Parses dynamic component expressions under {@code <Item>.MythicExpansion.Components}
-     * (currently {@code CustomModelData} and {@code MaxStackSize}).
+     * Evaluates a floating-point {@code MythicExpansion.Components} expression safely and clamps to {@code [min, max]}.
+     */
+    public double evaluateComponentDouble(String expr, VariableContext context, double min, double max, double fallback) {
+        if (expr == null || expr.isBlank() || variableResolver == null) {
+            return fallback;
+        }
+        double val = variableResolver.resolveDouble(expr.trim(), context, Double.NaN);
+        if (!Double.isFinite(val)) {
+            return fallback;
+        }
+        return Math.max(min, Math.min(max, val));
+    }
+
+    /**
+     * Parses dynamic component expressions under {@code <Item>.MythicExpansion.Components}.
      */
     public static Map<String, String> parseComponentRulesFromSection(ConfigurationSection itemSection) {
         if (itemSection == null) {
@@ -313,35 +379,177 @@ public final class ItemAttributeEngine {
     }
 
     /**
-     * Evaluates and applies {@code MythicExpansion.Components} entries onto a generated {@link ItemStack}.
+     * Evaluates and applies all 16 supported MC 26.3 {@code MythicExpansion.Components} entries onto a generated {@link ItemStack}
+     * via Paper's {@code DataComponentTypes} API (zero NMS).
      */
     public boolean applyComponentRules(ItemStack stack, Map<String, String> rules, VariableContext context) {
         if (stack == null || rules == null || rules.isEmpty()) {
             return false;
         }
-        ItemMeta meta = stack.getItemMeta();
-        if (meta == null) {
-            return false;
-        }
         boolean modified = false;
+        ItemMeta meta = stack.getItemMeta();
+        boolean metaModified = false;
+
         for (Map.Entry<String, String> entry : rules.entrySet()) {
             String key = entry.getKey().toLowerCase(Locale.ROOT).replace("_", "").replace("-", "");
-            if ("custommodeldata".equals(key)) {
-                int cmd = evaluateComponentInt(entry.getValue(), context, 0, Integer.MAX_VALUE, -1);
-                if (cmd >= 0) {
-                    meta.setCustomModelData(cmd);
-                    modified = true;
+            String rawVal = entry.getValue();
+            try {
+                switch (key) {
+                    case "custommodeldata" -> {
+                        if (meta != null) {
+                            int cmd = evaluateComponentInt(rawVal, context, 0, Integer.MAX_VALUE, -1);
+                            if (cmd >= 0) {
+                                meta.setCustomModelData(cmd);
+                                metaModified = true;
+                            }
+                        }
+                    }
+                    case "maxstacksize" -> {
+                        int maxStack = evaluateComponentInt(rawVal, context, 1, 99, -1);
+                        if (maxStack >= 1) {
+                            stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.MAX_STACK_SIZE, maxStack);
+                            modified = true;
+                        }
+                    }
+                    case "maxdamage" -> {
+                        int maxDmg = evaluateComponentInt(rawVal, context, 1, Integer.MAX_VALUE, -1);
+                        if (maxDmg >= 1) {
+                            stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.MAX_DAMAGE, maxDmg);
+                            modified = true;
+                        }
+                    }
+                    case "unbreakable" -> {
+                        if (parseComponentBool(rawVal)) {
+                            stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.UNBREAKABLE);
+                        } else {
+                            stack.unsetData(io.papermc.paper.datacomponent.DataComponentTypes.UNBREAKABLE);
+                        }
+                        modified = true;
+                    }
+                    case "enchantmentglintoverride" -> {
+                        stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE,
+                                parseComponentBool(rawVal));
+                        modified = true;
+                    }
+                    case "consumable" -> {
+                        if (parseComponentBool(rawVal)) {
+                            stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.CONSUMABLE,
+                                    io.papermc.paper.datacomponent.item.Consumable.consumable().build());
+                        } else {
+                            double sec = evaluateComponentDouble(rawVal, context, 0.1, 60.0, -1.0);
+                            if (sec > 0.0) {
+                                stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.CONSUMABLE,
+                                        io.papermc.paper.datacomponent.item.Consumable.consumable()
+                                                .consumeSeconds((float) sec).build());
+                            } else {
+                                stack.unsetData(io.papermc.paper.datacomponent.DataComponentTypes.CONSUMABLE);
+                            }
+                        }
+                        modified = true;
+                    }
+                    case "attackrange" -> {
+                        double maxReach = evaluateComponentDouble(rawVal, context, 0.5, 64.0, -1.0);
+                        if (maxReach > 0.0) {
+                            stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.ATTACK_RANGE,
+                                    io.papermc.paper.datacomponent.item.AttackRange.attackRange()
+                                            .maxReach((float) maxReach).build());
+                            modified = true;
+                        }
+                    }
+                    case "breaksound" -> {
+                        if (!rawVal.isBlank()) {
+                            String normalized = rawVal.trim().toLowerCase(Locale.ROOT).replace('_', '.');
+                            net.kyori.adventure.key.Key soundKey = normalized.contains(":")
+                                    ? net.kyori.adventure.key.Key.key(normalized)
+                                    : net.kyori.adventure.key.Key.key(net.kyori.adventure.key.Key.MINECRAFT_NAMESPACE, normalized);
+                            stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.BREAK_SOUND, soundKey);
+                            modified = true;
+                        }
+                    }
+                    case "blocksattacks" -> {
+                        if (parseComponentBool(rawVal)) {
+                            stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.BLOCKS_ATTACKS,
+                                    io.papermc.paper.datacomponent.item.BlocksAttacks.blocksAttacks().build());
+                        } else {
+                            stack.unsetData(io.papermc.paper.datacomponent.DataComponentTypes.BLOCKS_ATTACKS);
+                        }
+                        modified = true;
+                    }
+                    case "deathprotection" -> {
+                        if (parseComponentBool(rawVal)) {
+                            stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.DEATH_PROTECTION,
+                                    io.papermc.paper.datacomponent.item.DeathProtection.deathProtection().build());
+                        } else {
+                            stack.unsetData(io.papermc.paper.datacomponent.DataComponentTypes.DEATH_PROTECTION);
+                        }
+                        modified = true;
+                    }
+                    case "equippable" -> {
+                        if (!rawVal.isBlank()) {
+                            org.bukkit.inventory.EquipmentSlot slot = parseEquipmentSlot(rawVal);
+                            stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.EQUIPPABLE,
+                                    io.papermc.paper.datacomponent.item.Equippable.equippable(slot).build());
+                            modified = true;
+                        }
+                    }
+                    case "tool" -> {
+                        double speed = evaluateComponentDouble(rawVal, context, 0.1, 100.0, -1.0);
+                        if (speed > 0.0) {
+                            stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.TOOL,
+                                    io.papermc.paper.datacomponent.item.Tool.tool()
+                                            .defaultMiningSpeed((float) speed).build());
+                            modified = true;
+                        } else if (parseComponentBool(rawVal)) {
+                            stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.TOOL,
+                                    io.papermc.paper.datacomponent.item.Tool.tool().build());
+                            modified = true;
+                        }
+                    }
+                    case "weapon" -> {
+                        int dmgPerAtk = evaluateComponentInt(rawVal, context, 0, 100, -1);
+                        if (dmgPerAtk >= 0) {
+                            stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.WEAPON,
+                                    io.papermc.paper.datacomponent.item.Weapon.weapon()
+                                            .itemDamagePerAttack(dmgPerAtk).build());
+                            modified = true;
+                        } else if (parseComponentBool(rawVal)) {
+                            stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.WEAPON,
+                                    io.papermc.paper.datacomponent.item.Weapon.weapon().build());
+                            modified = true;
+                        }
+                    }
+                    case "hidetooltip" -> {
+                        stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.TOOLTIP_DISPLAY,
+                                io.papermc.paper.datacomponent.item.TooltipDisplay.tooltipDisplay()
+                                        .hideTooltip(parseComponentBool(rawVal)).build());
+                        modified = true;
+                    }
+                    case "rarity" -> {
+                        stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.RARITY, parseRarity(rawVal));
+                        modified = true;
+                    }
+                    case "fireresistant" -> {
+                        if (parseComponentBool(rawVal) && org.bukkit.Bukkit.getServer() != null) {
+                            var reg = io.papermc.paper.registry.RegistryAccess.registryAccess()
+                                    .getRegistry(io.papermc.paper.registry.RegistryKey.DAMAGE_TYPE);
+                            var fireTag = reg.getTag(io.papermc.paper.registry.keys.tags.DamageTypeTagKeys.IS_FIRE);
+                            stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.DAMAGE_RESISTANT,
+                                    io.papermc.paper.datacomponent.item.DamageResistant.damageResistant(fireTag));
+                            modified = true;
+                        } else if (!parseComponentBool(rawVal)) {
+                            stack.unsetData(io.papermc.paper.datacomponent.DataComponentTypes.DAMAGE_RESISTANT);
+                            modified = true;
+                        }
+                    }
+                    default -> {}
                 }
-            } else if ("maxstacksize".equals(key)) {
-                int maxStack = evaluateComponentInt(entry.getValue(), context, 1, 99, -1);
-                if (maxStack >= 1) {
-                    meta.setMaxStackSize(maxStack);
-                    modified = true;
-                }
+            } catch (Throwable ignored) {
+                // Skip invalid or unsupported component values cleanly
             }
         }
-        if (modified) {
+        if (metaModified && meta != null) {
             stack.setItemMeta(meta);
+            modified = true;
         }
         return modified;
     }

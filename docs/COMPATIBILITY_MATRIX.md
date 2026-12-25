@@ -88,7 +88,7 @@ The following features are **MythicExpansion product extensions** and are explic
 
 ## 6. v2.0.0 Full Premium-Parity Upgrade & `/libs` Classpath
 
-- **Local `/libs` Classpath:** `build.gradle.kts` appends `libs/**/*.jar` (excluding `MythicExpansion-*.jar`) in deterministic alphabetical order — `libs/MythicMobs-5.13.1-community.1.jar` (MythicMobs 5.13.1 reference from `target3.zip`) before `libs/target.jar` (MythicMobs 5.3.3 Premium reference) — strictly **after** `io.lumine:Mythic-Dist:5.14.0` on both `JavaCompile` and `test` classpaths via a dedicated non-packaged `localLibs` configuration. Nothing from `libs/` is shaded or redistributed into `MythicExpansion-*.jar`.
+- **Pure Maven Dependencies (`libs/` removed):** The local `libs/` directory and `localLibs` configuration have been removed. All compile and test dependencies resolve strictly from official public Maven repositories (`io.papermc.paper:paper-api:26.3.build.277-stable`, `io.lumine:Mythic-Dist:5.14.0`, `com.sk89q.worldedit:worldedit-bukkit:7.4.6`, `me.clip:placeholderapi:2.11.6`). Zero third-party JARs are stored in the repository or shaded into `MythicExpansion-*.jar`.
 - **v2.0.0 Independent Engines (all via official MythicMobs 5.14.0 & Paper 26.3 APIs):**
   - `mxOpenMenu` (`mxCustomMenu`, `mxMenu`) + `/mx menu <list|<id>> [player]` — user-declared YAML custom menus with placeholders, view/click conditions, skill callbacks, commands, and `closeOnClick`.
   - `mxDialog` (`mxShowDialog`) + `/mx dialog <list|show <id> [player]>` — native Paper/Minecraft 26.3 Dialog API (`NOTICE`, `CONFIRMATION`, `MULTI_ACTION`) with `TEXT`/`BOOLEAN`/`NUMBER_RANGE` inputs, callbacks, and chat fallback.

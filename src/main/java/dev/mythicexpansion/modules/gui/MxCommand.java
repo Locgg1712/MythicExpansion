@@ -47,6 +47,8 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
             case "menu" -> handleMenu(sender, args);
             case "dialog", "dialogs" -> handleDialog(sender, args);
             case "cmdskill", "cmdskills", "commands" -> handleCmdSkill(sender, args);
+            case "camera", "cinematic", "cinematics" -> handleCamera(sender, args);
+            case "pin", "pins" -> handlePin(sender, args);
             case "mobs" -> handleMobs(sender, args);
             case "items" -> handleItems(sender, args);
             case "spawners" -> handleSpawners(sender, args);
@@ -151,20 +153,129 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
         }
     }
 
+    private void handleCamera(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("mythicexpansion.camera") && !sender.hasPermission("mythicexpansion.admin")) {
+            sender.sendMessage(Component.text("You lack permission: mythicexpansion.camera", NamedTextColor.RED));
+            return;
+        }
+        if (args.length < 2 || args[1].equalsIgnoreCase("list")) {
+            var ids = plugin.getCinematicEngine().listPathIds();
+            sender.sendMessage(Component.text("=== Registered Cinematics (" + ids.size() + ") ===", NamedTextColor.AQUA));
+            sender.sendMessage(Component.text(ids.isEmpty() ? "(none)" : String.join(", ", ids), NamedTextColor.GRAY));
+            return;
+        }
+        if (args[1].equalsIgnoreCase("play") && args.length >= 3) {
+            String pathId = args[2];
+            Player target = args.length >= 4 ? org.bukkit.Bukkit.getPlayerExact(args[3])
+                    : (sender instanceof Player p ? p : null);
+            if (target == null) {
+                sender.sendMessage(Component.text("Specify an online player: /mx camera play <id> [player]", NamedTextColor.RED));
+                return;
+            }
+            if (plugin.getCinematicEngine().play(target, pathId)) {
+                sender.sendMessage(Component.text("[MythicExpansion] Playing cinematic '" + pathId + "' for " + target.getName() + ".", NamedTextColor.GREEN));
+            } else {
+                sender.sendMessage(Component.text("Unknown or empty cinematic: " + pathId, NamedTextColor.RED));
+            }
+            return;
+        }
+        if (args[1].equalsIgnoreCase("stop")) {
+            Player target = args.length >= 3 ? org.bukkit.Bukkit.getPlayerExact(args[2])
+                    : (sender instanceof Player p ? p : null);
+            if (target == null) {
+                sender.sendMessage(Component.text("Specify an online player: /mx camera stop [player]", NamedTextColor.RED));
+                return;
+            }
+            boolean stopped = plugin.getCinematicEngine().stop(target, true);
+            sender.sendMessage(Component.text(
+                    stopped ? "[MythicExpansion] Stopped cinematic for " + target.getName() + "." : "No active cinematic for " + target.getName() + ".",
+                    stopped ? NamedTextColor.GREEN : NamedTextColor.YELLOW
+            ));
+            return;
+        }
+        sender.sendMessage(Component.text("Usage: /mx camera <list | play <id> [player] | stop [player]>", NamedTextColor.YELLOW));
+    }
+
+    private void handlePin(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("mythicexpansion.pin") && !sender.hasPermission("mythicexpansion.admin")) {
+            sender.sendMessage(Component.text("You lack permission: mythicexpansion.pin", NamedTextColor.RED));
+            return;
+        }
+        if (args.length < 2 || args[1].equalsIgnoreCase("list")) {
+            var locs = plugin.getPinEngine().listLocationIds();
+            var regs = plugin.getPinEngine().listRegionIds();
+            sender.sendMessage(Component.text("=== Pins (locations=" + locs.size() + ", regions=" + regs.size() + ") ===", NamedTextColor.GOLD));
+            sender.sendMessage(Component.text("Locations: " + (locs.isEmpty() ? "(none)" : String.join(", ", locs)), NamedTextColor.GRAY));
+            sender.sendMessage(Component.text("Regions: " + (regs.isEmpty() ? "(none)" : String.join(", ", regs)), NamedTextColor.GRAY));
+            return;
+        }
+        String action = args[1].toLowerCase(Locale.ROOT);
+        if (action.equals("remove") && args.length >= 3) {
+            boolean removed = plugin.getPinEngine().remove(args[2]);
+            plugin.getPinEngine().save();
+            sender.sendMessage(Component.text(
+                    removed ? "[MythicExpansion] Removed pin '" + args[2] + "'." : "Pin not found: " + args[2],
+                    removed ? NamedTextColor.GREEN : NamedTextColor.RED
+            ));
+            return;
+        }
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(Component.text("Adding pins/regions requires an in-game player.", NamedTextColor.RED));
+            return;
+        }
+        org.bukkit.Location loc = player.getLocation();
+        if (action.equals("add") && args.length >= 3) {
+            plugin.getPinEngine().setLocation(args[2], loc.getWorld().getName(), loc.getX(), loc.getY(), loc.getZ());
+            plugin.getPinEngine().save();
+            sender.sendMessage(Component.text("[MythicExpansion] Pinned location '" + args[2] + "' at your position.", NamedTextColor.GREEN));
+            return;
+        }
+        if (action.equals("region") && args.length >= 4) {
+            double radius;
+            try {
+                radius = Math.max(0.5, Double.parseDouble(args[3]));
+            } catch (NumberFormatException ex) {
+                sender.sendMessage(Component.text("Invalid radius: " + args[3], NamedTextColor.RED));
+                return;
+            }
+            plugin.getPinEngine().setRegion(dev.mythicexpansion.modules.pin.PinDefinition.PinRegion.fromCenter(
+                    args[2], loc.getWorld().getName(), loc.getX(), loc.getY(), loc.getZ(), radius
+            ));
+            plugin.getPinEngine().save();
+            sender.sendMessage(Component.text("[MythicExpansion] Pinned region '" + args[2] + "' (radius=" + radius + ").", NamedTextColor.GREEN));
+            return;
+        }
+        sender.sendMessage(Component.text("Usage: /mx pin <list | add <id> | remove <id> | region <id> <radius>>", NamedTextColor.YELLOW));
+    }
+
     private void handleConvert(CommandSender sender, String[] args) {
         if (!sender.hasPermission("mythicexpansion.convert") && !sender.hasPermission("mythicexpansion.admin")) {
             sender.sendMessage(Component.text("You lack permission: mythicexpansion.convert", NamedTextColor.RED));
             return;
         }
         if (args.length < 2) {
-            sender.sendMessage(Component.text("Usage: /mx convert <packPath>", NamedTextColor.YELLOW));
+            sender.sendMessage(Component.text("Usage: /mx convert <packPath | compile [packName]>", NamedTextColor.YELLOW));
             return;
         }
-        java.nio.file.Path source = java.nio.file.Path.of(args[1]);
-        if (!source.isAbsolute()) {
-            source = plugin.getDataFolder().toPath().resolve(source).normalize();
+        java.nio.file.Path source;
+        java.nio.file.Path output;
+        if (args[1].equalsIgnoreCase("compile")) {
+            java.nio.file.Path sourceRoot = plugin.getDataFolder().toPath().resolve(plugin.getPluginConfig().getSourcePacksDirectory());
+            String packName = args.length >= 3 ? args[2] : "";
+            source = packName.isBlank() ? sourceRoot : sourceRoot.resolve(packName).normalize();
+            org.bukkit.plugin.Plugin mm = org.bukkit.Bukkit.getPluginManager().getPlugin("MythicMobs");
+            java.nio.file.Path outRoot = (mm != null && mm.getDataFolder() != null)
+                    ? mm.getDataFolder().toPath().resolve("Packs")
+                    : plugin.getDataFolder().toPath().resolve("compiled-packs");
+            String outName = packName.isBlank() ? "compiled_mx" : packName + "_mx";
+            output = outRoot.resolve(outName).normalize();
+        } else {
+            source = java.nio.file.Path.of(args[1]);
+            if (!source.isAbsolute()) {
+                source = plugin.getDataFolder().toPath().resolve(source).normalize();
+            }
+            output = source.resolveSibling(source.getFileName().toString() + "_mx_converted");
         }
-        java.nio.file.Path output = source.resolveSibling(source.getFileName().toString() + "_mx_converted");
         try {
             var summary = plugin.getPackConverterEngine().convertDirectory(source, output);
             sender.sendMessage(Component.text(
@@ -246,8 +357,12 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
     }
 
     private void handleItems(CommandSender sender, String[] args) {
+        if (args.length >= 4 && args[1].equalsIgnoreCase("edit")) {
+            handleItemCliEdit(sender, args);
+            return;
+        }
         if (!(sender instanceof Player player)) {
-            sender.sendMessage(Component.text("Item browser/editor requires an in-game player.", NamedTextColor.RED));
+            sender.sendMessage(Component.text("Item browser/editor requires an in-game player (or use /mx items edit <item> <lore|enchants|stats|components> ...).", NamedTextColor.RED));
             return;
         }
         if (args.length < 2 || args[1].equalsIgnoreCase("browse")) {
@@ -259,7 +374,83 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
             guiManager.openItemEditor(player, args[2]);
             return;
         }
-        sender.sendMessage(Component.text("Usage: /mx items <browse [query] | edit <item>>", NamedTextColor.YELLOW));
+        sender.sendMessage(Component.text("Usage: /mx items <browse [query] | edit <item> [lore|enchants|stats|components ...]>", NamedTextColor.YELLOW));
+    }
+
+    private void handleItemCliEdit(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("mythicexpansion.gui.items.edit") && !sender.hasPermission("mythicexpansion.admin")) {
+            sender.sendMessage(Component.text("You lack permission: mythicexpansion.gui.items.edit", NamedTextColor.RED));
+            return;
+        }
+        String itemName = args[2];
+        var opt = MythicBukkit.inst().getItemManager().getItem(itemName);
+        if (opt.isEmpty() || opt.get().getFile() == null || !opt.get().getFile().isFile()) {
+            sender.sendMessage(Component.text("MythicItem or backing YAML file not found: " + itemName, NamedTextColor.RED));
+            return;
+        }
+        var item = opt.get();
+        java.io.File file = item.getFile();
+        String section = args[3].toLowerCase(Locale.ROOT);
+        try {
+            var persistence = guiManager.getPersistence();
+            switch (section) {
+                case "stats" -> {
+                    if (args.length < 6) {
+                        sender.sendMessage(Component.text("Usage: /mx items edit <item> stats <key> <value>", NamedTextColor.YELLOW));
+                        return;
+                    }
+                    String key = args[4].toUpperCase(Locale.ROOT);
+                    String val = args[5];
+                    persistence.updateItemProperties(file, item.getInternalName(), Map.of("MythicExpansion.Stats." + key, val));
+                    sender.sendMessage(Component.text("[MythicExpansion] Set stat " + key + "=" + val + " on " + item.getInternalName() + ".", NamedTextColor.GREEN));
+                }
+                case "components" -> {
+                    if (args.length < 6) {
+                        sender.sendMessage(Component.text("Usage: /mx items edit <item> components <key> <value>", NamedTextColor.YELLOW));
+                        return;
+                    }
+                    String key = args[4];
+                    String rawVal = args[5];
+                    Object val = (rawVal.equalsIgnoreCase("true") || rawVal.equalsIgnoreCase("false"))
+                            ? Boolean.parseBoolean(rawVal) : rawVal;
+                    persistence.updateItemProperties(file, item.getInternalName(), Map.of("MythicExpansion.Components." + key, val));
+                    sender.sendMessage(Component.text("[MythicExpansion] Set component " + key + "=" + rawVal + " on " + item.getInternalName() + ".", NamedTextColor.GREEN));
+                }
+                case "lore" -> {
+                    if (args.length >= 5 && args[4].equalsIgnoreCase("clear")) {
+                        persistence.updateItemProperties(file, item.getInternalName(), Map.of("Lore", List.of()));
+                        sender.sendMessage(Component.text("[MythicExpansion] Cleared lore on " + item.getInternalName() + ".", NamedTextColor.GREEN));
+                    } else if (args.length >= 6 && args[4].equalsIgnoreCase("add")) {
+                        var yaml = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
+                        List<String> lore = new ArrayList<>(yaml.getStringList(item.getInternalName() + ".Lore"));
+                        String line = String.join(" ", java.util.Arrays.copyOfRange(args, 5, args.length));
+                        lore.add(line);
+                        persistence.updateItemProperties(file, item.getInternalName(), Map.of("Lore", lore));
+                        sender.sendMessage(Component.text("[MythicExpansion] Added lore line to " + item.getInternalName() + ".", NamedTextColor.GREEN));
+                    } else {
+                        sender.sendMessage(Component.text("Usage: /mx items edit <item> lore <add <text...> | clear>", NamedTextColor.YELLOW));
+                    }
+                }
+                case "enchants" -> {
+                    if (args.length >= 5 && args[4].equalsIgnoreCase("clear")) {
+                        persistence.updateItemProperties(file, item.getInternalName(), Map.of("Enchantments", List.of()));
+                        sender.sendMessage(Component.text("[MythicExpansion] Cleared enchantments on " + item.getInternalName() + ".", NamedTextColor.GREEN));
+                    } else if (args.length >= 7 && args[4].equalsIgnoreCase("add")) {
+                        var yaml = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
+                        List<String> enchants = new ArrayList<>(yaml.getStringList(item.getInternalName() + ".Enchantments"));
+                        String entry = args[5].toUpperCase(Locale.ROOT) + ":" + args[6];
+                        enchants.add(entry);
+                        persistence.updateItemProperties(file, item.getInternalName(), Map.of("Enchantments", enchants));
+                        sender.sendMessage(Component.text("[MythicExpansion] Added enchantment " + entry + " to " + item.getInternalName() + ".", NamedTextColor.GREEN));
+                    } else {
+                        sender.sendMessage(Component.text("Usage: /mx items edit <item> enchants <add <enchant> <level> | clear>", NamedTextColor.YELLOW));
+                    }
+                }
+                default -> sender.sendMessage(Component.text("Unknown edit section: " + section + " (use lore|enchants|stats|components)", NamedTextColor.YELLOW));
+            }
+        } catch (Exception ex) {
+            sender.sendMessage(Component.text("[MythicExpansion] Failed to save item YAML: " + ex.getMessage(), NamedTextColor.RED));
+        }
     }
 
     private void handleSpawners(CommandSender sender, String[] args) {
@@ -305,6 +496,7 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
             return;
         }
         sender.sendMessage(Component.text("=== MythicExpansion Diagnostics ===", NamedTextColor.AQUA));
+        sender.sendMessage(Component.text("Scheduler Mode: " + plugin.getSchedulerAdapter().modeName(), NamedTextColor.GRAY));
         sender.sendMessage(Component.text("PlaceholderAPI: " + plugin.getPapiBridge().isAvailable(), NamedTextColor.GRAY));
         sender.sendMessage(Component.text("WorldEdit: " + plugin.getWorldEditBridge().isAvailable()
                 + " (FAWE=" + plugin.getWorldEditBridge().isFawe() + ")", NamedTextColor.GRAY));
@@ -315,8 +507,14 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(Component.text("Custom Menus: " + plugin.getCustomMenuEngine().listMenuIds().size(), NamedTextColor.GRAY));
         sender.sendMessage(Component.text("Dialogs: " + plugin.getDialogEngine().listDialogIds().size(), NamedTextColor.GRAY));
         sender.sendMessage(Component.text("CommandSkills: " + plugin.getCommandSkillEngine().count(), NamedTextColor.GRAY));
+        sender.sendMessage(Component.text("Cinematics: " + plugin.getCinematicEngine().listPathIds().size()
+                + " (active=" + plugin.getCinematicEngine().getActiveCount() + ")", NamedTextColor.GRAY));
+        sender.sendMessage(Component.text("Pins: " + plugin.getPinEngine().count()
+                + " (loc=" + plugin.getPinEngine().listLocationIds().size()
+                + ", reg=" + plugin.getPinEngine().listRegionIds().size() + ")", NamedTextColor.GRAY));
         sender.sendMessage(Component.text("Math AST Cache Entries: " + plugin.getExpressionEngine().cacheSize(), NamedTextColor.GRAY));
         sender.sendMessage(Component.text("Active Projectiles: " + plugin.getProjectileEngine().activeCount(), NamedTextColor.GRAY));
+        sender.sendMessage(Component.text("Active Bullets: " + plugin.getBulletEngine().getActiveCount(), NamedTextColor.GRAY));
         sender.sendMessage(Component.text("Active Damage Auras: " + plugin.getDamageEngine().totalActiveAuraCount(), NamedTextColor.GRAY));
         sender.sendMessage(Component.text("Active Terminable Auras: " + plugin.getAuraEngine().getActiveCount(), NamedTextColor.GRAY));
         Map<ComponentDescriptor.ComponentType, Integer> counts = plugin.getComponentRegistry().countsByType();
@@ -330,7 +528,7 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
 
     private void sendUsage(CommandSender sender) {
         sender.sendMessage(Component.text(
-                "Usage: /mx <menu [list|<id>] | dialog <list|show <id>> | cmdskill <list|reload> | mobs browse|edit | items browse|edit | spawners browse|edit | weapon list|give | convert <packPath> | reload | debug [registry] | version>",
+                "Usage: /mx <menu [list|<id>] | dialog <list|show <id>> | cmdskill <list|reload> | camera <list|play|stop> | pin <list|add|remove|region> | mobs browse|edit | items browse|edit | spawners browse|edit | weapon list|give | convert <packPath|compile [pack]> | reload | debug [registry] | version>",
                 NamedTextColor.YELLOW
         ));
     }
@@ -338,7 +536,7 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
-            return filterPrefix(List.of("menu", "dialog", "cmdskill", "mobs", "items", "spawners", "weapon", "convert", "reload", "debug", "version"), args[0]);
+            return filterPrefix(List.of("menu", "dialog", "cmdskill", "camera", "pin", "mobs", "items", "spawners", "weapon", "convert", "reload", "debug", "version"), args[0]);
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("menu")) {
             List<String> opts = new ArrayList<>();
@@ -355,8 +553,28 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
         if (args.length == 2 && (args[0].equalsIgnoreCase("cmdskill") || args[0].equalsIgnoreCase("cmdskills"))) {
             return filterPrefix(List.of("list", "reload"), args[1]);
         }
+        if (args.length == 2 && (args[0].equalsIgnoreCase("camera") || args[0].equalsIgnoreCase("cinematic"))) {
+            return filterPrefix(List.of("list", "play", "stop"), args[1]);
+        }
+        if (args.length == 3 && (args[0].equalsIgnoreCase("camera") || args[0].equalsIgnoreCase("cinematic")) && args[1].equalsIgnoreCase("play")) {
+            return filterPrefix(new ArrayList<>(plugin.getCinematicEngine().listPathIds()), args[2]);
+        }
+        if (args.length == 2 && (args[0].equalsIgnoreCase("pin") || args[0].equalsIgnoreCase("pins"))) {
+            return filterPrefix(List.of("list", "add", "remove", "region"), args[1]);
+        }
+        if (args.length == 3 && (args[0].equalsIgnoreCase("pin") || args[0].equalsIgnoreCase("pins")) && args[1].equalsIgnoreCase("remove")) {
+            List<String> ids = new ArrayList<>(plugin.getPinEngine().listLocationIds());
+            ids.addAll(plugin.getPinEngine().listRegionIds());
+            return filterPrefix(ids, args[2]);
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("convert")) {
+            return filterPrefix(List.of("compile"), args[1]);
+        }
         if (args.length == 2 && (args[0].equalsIgnoreCase("mobs") || args[0].equalsIgnoreCase("items") || args[0].equalsIgnoreCase("spawners"))) {
             return filterPrefix(List.of("browse", "edit"), args[1]);
+        }
+        if (args.length == 4 && args[0].equalsIgnoreCase("items") && args[1].equalsIgnoreCase("edit")) {
+            return filterPrefix(List.of("lore", "enchants", "stats", "components"), args[3]);
         }
         if (args.length == 2 && (args[0].equalsIgnoreCase("weapon") || args[0].equalsIgnoreCase("weapons"))) {
             return filterPrefix(List.of("list", "give"), args[1]);

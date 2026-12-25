@@ -351,14 +351,64 @@ public final class AiAndBossEngine {
     ) {
         warnIfUnsupportedAi(mob, "goToLocationConditional");
         GoToLocationConditionalGoal goal = new GoToLocationConditionalGoal(
-                plugin, mob, x, y, z, relative, arrivalRadius, speed, stopOnArrival, selfCond, evaluator, config.getAiGoalTickInterval()
+                plugin, mob, x, y, z, relative, arrivalRadius, speed, stopOnArrival, selfCond, evaluator,
+                resolveGoalTickInterval(mob)
         );
         Bukkit.getMobGoals().removeGoal(mob, goal.getKey());
         Bukkit.getMobGoals().addGoal(mob, priority, goal);
     }
 
+    public void attachMeleeAttackConditional(
+            Mob mob, int priority, double range, double speed, double reach, int attackIntervalTicks,
+            ConditionExpressionParser.ConditionNode targetCond, ConditionExpressionParser.ConditionNode selfCond
+    ) {
+        warnIfUnsupportedAi(mob, "meleeAttackConditional");
+        double clampedRange = Math.min(range, config.getMaxAiDetectionRange());
+        MeleeAttackConditionalGoal goal = new MeleeAttackConditionalGoal(
+                plugin, mob, clampedRange, speed, reach, attackIntervalTicks, targetCond, selfCond, evaluator,
+                resolveGoalTickInterval(mob)
+        );
+        Bukkit.getMobGoals().removeGoal(mob, goal.getKey());
+        Bukkit.getMobGoals().addGoal(mob, priority, goal);
+    }
+
+    public void attachRangedAttackConditional(
+            Mob mob, int priority, RangedAttackConditionalGoal.RangedStyle style,
+            double minRange, double maxRange, double speed, int attackIntervalTicks, int chargeTicks,
+            ConditionExpressionParser.ConditionNode targetCond, ConditionExpressionParser.ConditionNode selfCond
+    ) {
+        warnIfUnsupportedAi(mob, style.goalKeyName());
+        double clampedMax = Math.min(maxRange, config.getMaxAiDetectionRange());
+        RangedAttackConditionalGoal goal = new RangedAttackConditionalGoal(
+                plugin, mob, style, minRange, clampedMax, speed, attackIntervalTicks, chargeTicks,
+                targetCond, selfCond, evaluator, resolveGoalTickInterval(mob)
+        );
+        Bukkit.getMobGoals().removeGoal(mob, goal.getKey());
+        Bukkit.getMobGoals().addGoal(mob, priority, goal);
+    }
+
+    public void attachMoveWithinConditional(
+            Mob mob, int priority, double range, double minDistance, double maxDistance, double speed,
+            ConditionExpressionParser.ConditionNode targetCond, ConditionExpressionParser.ConditionNode selfCond
+    ) {
+        warnIfUnsupportedAi(mob, "moveWithinConditional");
+        double clampedRange = Math.min(range, config.getMaxAiDetectionRange());
+        MoveWithinConditionalGoal goal = new MoveWithinConditionalGoal(
+                plugin, mob, clampedRange, minDistance, maxDistance, speed, targetCond, selfCond, evaluator,
+                resolveGoalTickInterval(mob)
+        );
+        Bukkit.getMobGoals().removeGoal(mob, goal.getKey());
+        Bukkit.getMobGoals().addGoal(mob, priority, goal);
+    }
+
+    private int resolveGoalTickInterval(Mob mob) {
+        return AdaptiveAiThrottle.defaults().resolveInterval(mob, config.getAiGoalTickInterval());
+    }
+
     /**
-     * Mechanic ({@code mxAiGoal}, {@code mxDoNothing}, {@code mxFleeIf}, {@code mxMoveIf}, {@code mxNearestIf}, {@code mxGoToIf}) attaching Paper AI goals.
+     * Mechanic ({@code mxAiGoal}, {@code mxDoNothing}, {@code mxFleeIf}, {@code mxMoveIf},
+     * {@code mxNearestIf}, {@code mxGoToIf}, {@code mxMeleeIf}, {@code mxArrowIf},
+     * {@code mxBowIf}, {@code mxCrossbowIf}, {@code mxMoveWithinIf}) attaching Paper AI goals.
      */
     public static final class MxAiGoalMechanic implements ITargetedEntitySkill, INoTargetSkill {
 
@@ -367,9 +417,13 @@ public final class AiAndBossEngine {
         private final int priority;
         private final int durationTicks;
         private final double range;
+        private final double minRange;
         private final double fleeDistance;
         private final double stopDistance;
         private final double speed;
+        private final double reach;
+        private final int attackInterval;
+        private final int chargeTicks;
         private final double destX;
         private final double destY;
         private final double destZ;
@@ -391,10 +445,14 @@ public final class AiAndBossEngine {
                     : config.getString(new String[]{"goal", "type", "g"}, "doNothing")).toLowerCase(Locale.ROOT);
             this.priority = config.getInteger(new String[]{"priority", "p"}, 0);
             this.durationTicks = config.getInteger(new String[]{"duration", "ticks", "d"}, 0);
-            this.range = config.getDouble(new String[]{"range", "radius", "r"}, 16.0);
+            this.range = config.getDouble(new String[]{"range", "maxRange", "maxDistance", "radius", "r"}, 16.0);
+            this.minRange = config.getDouble(new String[]{"minRange", "minDistance", "min"}, 4.0);
             this.fleeDistance = config.getDouble(new String[]{"distance", "fleeDistance", "fd"}, 10.0);
             this.stopDistance = config.getDouble(new String[]{"stopDistance", "sd"}, 2.5);
             this.speed = config.getDouble(new String[]{"speed", "s"}, 1.2);
+            this.reach = config.getDouble(new String[]{"reach", "attackReach"}, 2.5);
+            this.attackInterval = config.getInteger(new String[]{"attackInterval", "interval", "cooldown"}, 20);
+            this.chargeTicks = config.getInteger(new String[]{"chargeTicks", "charge"}, 0);
             this.destX = config.getDouble(new String[]{"x"}, 0.0);
             this.destY = config.getDouble(new String[]{"y"}, 0.0);
             this.destZ = config.getDouble(new String[]{"z"}, 0.0);
@@ -440,6 +498,19 @@ public final class AiAndBossEngine {
                 case "gotolocationconditional", "gotoif", "mxgotoif" ->
                         engine.attachGoToLocationConditional(mob, priority, destX, destY, destZ, relative, arrivalRadius, speed, stopOnArrival,
                                 selfConditions != null ? selfConditions : conditions);
+                case "meleeattackconditional", "meleeif", "mxmeleeif" ->
+                        engine.attachMeleeAttackConditional(mob, priority, range, speed, reach, attackInterval, conditions, selfConditions);
+                case "arrowattackconditional", "arrowif", "mxarrowif" ->
+                        engine.attachRangedAttackConditional(mob, priority, RangedAttackConditionalGoal.RangedStyle.ARROW,
+                                minRange, range, speed, attackInterval, chargeTicks, conditions, selfConditions);
+                case "bowattackconditional", "bowif", "mxbowif" ->
+                        engine.attachRangedAttackConditional(mob, priority, RangedAttackConditionalGoal.RangedStyle.BOW,
+                                minRange, range, speed, attackInterval, chargeTicks > 0 ? chargeTicks : 10, conditions, selfConditions);
+                case "crossbowattackconditional", "crossbowif", "mxcrossbowif" ->
+                        engine.attachRangedAttackConditional(mob, priority, RangedAttackConditionalGoal.RangedStyle.CROSSBOW,
+                                minRange, range, speed, attackInterval, chargeTicks > 0 ? chargeTicks : 15, conditions, selfConditions);
+                case "movewithinconditional", "movewithinif", "mxmovewithinif" ->
+                        engine.attachMoveWithinConditional(mob, priority, range, minRange, range, speed, conditions, selfConditions);
                 default -> {
                     return SkillResult.INVALID_CONFIG;
                 }

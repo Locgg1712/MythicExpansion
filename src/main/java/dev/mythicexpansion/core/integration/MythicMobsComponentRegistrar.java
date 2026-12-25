@@ -7,17 +7,23 @@ import dev.mythicexpansion.core.registry.ComponentRegistry;
 import dev.mythicexpansion.core.registry.ImplementationStatus;
 import dev.mythicexpansion.modules.ai.AiAndBossEngine;
 import dev.mythicexpansion.modules.aura.MxAuraMechanic;
+import dev.mythicexpansion.modules.cinematic.MxCameraMechanic;
 import dev.mythicexpansion.modules.damage.MxDamageMechanic;
 import dev.mythicexpansion.modules.damage.MxOnDamagedMechanic;
 import dev.mythicexpansion.modules.dialog.MxDialogMechanic;
 import dev.mythicexpansion.modules.drop.MxMathDrop;
 import dev.mythicexpansion.modules.menu.MxOpenMenuMechanic;
+import dev.mythicexpansion.modules.pin.MxBlocksInPinRegionTargeter;
+import dev.mythicexpansion.modules.pin.MxEntitiesNearPinTargeter;
+import dev.mythicexpansion.modules.pin.MxPinMechanic;
 import dev.mythicexpansion.modules.projectile.ChainMissileEngine;
 import dev.mythicexpansion.modules.projectile.MissileEngine;
+import dev.mythicexpansion.modules.projectile.MxBulletMechanic;
 import dev.mythicexpansion.modules.projectile.MxProjectileMechanic;
 import dev.mythicexpansion.modules.projectile.OrbitalEngine;
 import dev.mythicexpansion.modules.raytrace.RaytraceEngine;
 import dev.mythicexpansion.modules.skill.MxCapableCondition;
+import dev.mythicexpansion.modules.skill.MxCommonMechanics;
 import dev.mythicexpansion.modules.skill.MxExecMechanic;
 import dev.mythicexpansion.modules.skill.MxExprCondition;
 import dev.mythicexpansion.modules.skill.MxMathMechanic;
@@ -25,6 +31,7 @@ import dev.mythicexpansion.modules.skill.MxPlaceholderRegistrar;
 import dev.mythicexpansion.modules.skill.MxSkillMechanic;
 import dev.mythicexpansion.modules.skill.MxVarSkillMechanic;
 import dev.mythicexpansion.modules.targeter.MxBoundTargeter;
+import dev.mythicexpansion.modules.targeter.MxFilterTargeter;
 import dev.mythicexpansion.modules.targeter.MxFilteredEntityTargeter;
 import dev.mythicexpansion.modules.targeter.MxFilteredLocationTargeter;
 import dev.mythicexpansion.modules.weapon.MxDashMechanic;
@@ -164,7 +171,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 List.of("AiConditionAndBossPhaseTest")
         ));
         registry.register(new ComponentDescriptor(
-                ComponentDescriptor.ComponentType.MECHANIC, "mxDash", List.of("mxLeap", "mxVelocity"),
+                ComponentDescriptor.ComponentType.MECHANIC, "mxDash", List.of("mxLeap"),
                 "weapon-engine", CompatibilityLevel.FULL,
                 "Directional dash, backdash, and aerial leap mechanic with math expression velocity and fall reset",
                 "Player RPG class weapon mobility extension",
@@ -348,6 +355,143 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("SafeYamlPersistenceTest")
         ));
+        // v3.0.0 clean-room parity descriptors (T-01..T-14)
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.MECHANIC, "mxMeleeIf", List.of("mxMeleeAttackIf", "mxMeleeAttackConditional"),
+                "ai-engine", CompatibilityLevel.HIGH,
+                "Conditional melee attack AI goal using Paper Mob.attack/swingMainHand with reach and attack interval controls",
+                "v3.0.0 clean-room parity (T-01)",
+                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("V3AiAndTargeterTest")
+        ));
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.MECHANIC, "mxArrowIf", List.of("mxArrowAttackIf", "mxArrowAttackConditional"),
+                "ai-engine", CompatibilityLevel.HIGH,
+                "Conditional arrow ranged attack AI goal using Paper RangedEntity API",
+                "v3.0.0 clean-room parity (T-01)",
+                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("V3AiAndTargeterTest")
+        ));
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.MECHANIC, "mxBowIf", List.of("mxBowAttackIf", "mxBowAttackConditional"),
+                "ai-engine", CompatibilityLevel.HIGH,
+                "Conditional bow ranged attack AI goal with charge ticks",
+                "v3.0.0 clean-room parity (T-01)",
+                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("V3AiAndTargeterTest")
+        ));
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.MECHANIC, "mxCrossbowIf", List.of("mxCrossbowAttackIf", "mxCrossbowAttackConditional"),
+                "ai-engine", CompatibilityLevel.HIGH,
+                "Conditional crossbow ranged attack AI goal with charge ticks",
+                "v3.0.0 clean-room parity (T-01)",
+                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("V3AiAndTargeterTest")
+        ));
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.MECHANIC, "mxMoveWithinIf", List.of("mxMoveWithinConditional"),
+                "ai-engine", CompatibilityLevel.HIGH,
+                "Conditional distance-band AI goal (approach/retreat/hold)",
+                "v3.0.0 clean-room parity (T-01)",
+                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("V3AiAndTargeterTest")
+        ));
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.MECHANIC, "mxHeal", List.of("mxMathHeal"),
+                "common-mechanics", CompatibilityLevel.FULL,
+                "Math/placeholder-aware heal mechanic with clamping and overheal option",
+                "v3.0.0 clean-room parity (T-05)",
+                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("V3AiAndTargeterTest")
+        ));
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.MECHANIC, "mxPotion", List.of("mxMathPotion"),
+                "common-mechanics", CompatibilityLevel.FULL,
+                "Math/placeholder-aware potion effect mechanic",
+                "v3.0.0 clean-room parity (T-05)",
+                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("V3AiAndTargeterTest")
+        ));
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.MECHANIC, "mxParticle", List.of("mxMathParticle"),
+                "common-mechanics", CompatibilityLevel.FULL,
+                "Math/placeholder-aware particle spawning mechanic",
+                "v3.0.0 clean-room parity (T-05)",
+                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("V3AiAndTargeterTest")
+        ));
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.MECHANIC, "mxSound", List.of("mxMathSound"),
+                "common-mechanics", CompatibilityLevel.FULL,
+                "Math/placeholder-aware sound playback mechanic",
+                "v3.0.0 clean-room parity (T-05)",
+                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("V3AiAndTargeterTest")
+        ));
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.MECHANIC, "mxTeleport", List.of("mxMathTeleport"),
+                "common-mechanics", CompatibilityLevel.FULL,
+                "Math/placeholder-aware teleport mechanic with origin support",
+                "v3.0.0 clean-room parity (T-05)",
+                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("V3AiAndTargeterTest")
+        ));
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.MECHANIC, "mxVelocity", List.of("mxSetVelocity"),
+                "common-mechanics", CompatibilityLevel.FULL,
+                "Math/placeholder-aware velocity mechanic (SET/ADD/MULTIPLY with speed cap)",
+                "v3.0.0 clean-room parity (T-05)",
+                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("V3AiAndTargeterTest")
+        ));
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.MECHANIC, "mxBullet", List.of("mxDisplayBullet"),
+                "projectile-engine", CompatibilityLevel.HIGH,
+                "Physical 3D bullet backed by Paper ItemDisplay/TextDisplay entities and raycast stepping",
+                "v3.0.0 clean-room parity (T-12)",
+                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("V3BulletCameraPinFoliaTest")
+        ));
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.MECHANIC, "mxCamera", List.of("mxCinematic"),
+                "cinematic-engine", CompatibilityLevel.HIGH,
+                "Camera cinematic path playback via SPECTATOR interpolation with safe GameMode/Location restore",
+                "v3.0.0 clean-room parity (T-13)",
+                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("V3BulletCameraPinFoliaTest")
+        ));
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.MECHANIC, "mxPin", List.of("mxSetPin"),
+                "pin-engine", CompatibilityLevel.FULL,
+                "Persistent pinned location and region management backed by pins.yml",
+                "v3.0.0 clean-room parity (T-14)",
+                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("V3BulletCameraPinFoliaTest")
+        ));
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.TARGETER, "mxFilter", List.of("mxTargetFilter"),
+                "targeter-engine", CompatibilityLevel.HIGH,
+                "General-purpose targeter wrapper with inline conditions, fallback targeter, sudo context, sort, and limit",
+                "v3.0.0 clean-room parity (T-03)",
+                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("V3AiAndTargeterTest")
+        ));
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.TARGETER, "mxEntitiesNearPin", List.of("mxNearPin"),
+                "pin-engine", CompatibilityLevel.FULL,
+                "Selects entities near a persistent pinned location",
+                "v3.0.0 clean-room parity (T-14)",
+                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("V3BulletCameraPinFoliaTest")
+        ));
+        registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.TARGETER, "mxBlocksInPinRegion", List.of("mxPinRegionBlocks"),
+                "pin-engine", CompatibilityLevel.FULL,
+                "Selects block locations inside a persistent pinned region with stride and limit cap",
+                "v3.0.0 clean-room parity (T-14)",
+                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("V3BulletCameraPinFoliaTest")
+        ));
     }
 
     @EventHandler
@@ -380,6 +524,12 @@ public final class MythicMobsComponentRegistrar implements Listener {
                     event.register(new MxAuraMechanic.MxRemoveAuraMechanic(plugin.getAuraEngine(), cfg));
             case "mxprojectile", "mxbounceprojectile" ->
                     event.register(new MxProjectileMechanic(plugin.getProjectileEngine(), plugin.getVariableResolver(), cfg));
+            case "mxbullet", "mxdisplaybullet" ->
+                    event.register(new MxBulletMechanic(plugin.getBulletEngine(), cfg));
+            case "mxcamera", "mxcinematic" ->
+                    event.register(new MxCameraMechanic(plugin.getCinematicEngine(), cfg));
+            case "mxpin", "mxsetpin" ->
+                    event.register(new MxPinMechanic(plugin.getPinEngine(), cfg));
             case "mxorbital", "mxorbit" ->
                     event.register(new OrbitalEngine.MxOrbitalMechanic(plugin.getOrbitalEngine(), cfg));
             case "mxmissile", "mxhomingmissile" ->
@@ -410,11 +560,33 @@ public final class MythicMobsComponentRegistrar implements Listener {
                     event.register(new AiAndBossEngine.MxAiGoalMechanic(plugin.getAiAndBossEngine(), "goToLocationConditional", cfg));
             case "mxnearestif", "mxnearestconditionaltarget" ->
                     event.register(new AiAndBossEngine.MxAiGoalMechanic(plugin.getAiAndBossEngine(), "nearestConditionalTarget", cfg));
+            case "mxmeleeif", "mxmeleeattackif", "mxmeleeattackconditional" ->
+                    event.register(new AiAndBossEngine.MxAiGoalMechanic(plugin.getAiAndBossEngine(), "meleeIf", cfg));
+            case "mxarrowif", "mxarrowattackif", "mxarrowattackconditional" ->
+                    event.register(new AiAndBossEngine.MxAiGoalMechanic(plugin.getAiAndBossEngine(), "arrowIf", cfg));
+            case "mxbowif", "mxbowattackif", "mxbowattackconditional" ->
+                    event.register(new AiAndBossEngine.MxAiGoalMechanic(plugin.getAiAndBossEngine(), "bowIf", cfg));
+            case "mxcrossbowif", "mxcrossbowattackif", "mxcrossbowattackconditional" ->
+                    event.register(new AiAndBossEngine.MxAiGoalMechanic(plugin.getAiAndBossEngine(), "crossbowIf", cfg));
+            case "mxmovewithinif", "mxmovewithinconditional" ->
+                    event.register(new AiAndBossEngine.MxAiGoalMechanic(plugin.getAiAndBossEngine(), "moveWithinIf", cfg));
+            case "mxheal", "mxmathheal" ->
+                    event.register(new MxCommonMechanics.MxHealMechanic(plugin.getVariableResolver(), cfg));
+            case "mxpotion", "mxmathpotion" ->
+                    event.register(new MxCommonMechanics.MxPotionMechanic(plugin.getVariableResolver(), cfg));
+            case "mxparticle", "mxmathparticle" ->
+                    event.register(new MxCommonMechanics.MxParticleMechanic(plugin.getVariableResolver(), cfg));
+            case "mxsound", "mxmathsound" ->
+                    event.register(new MxCommonMechanics.MxSoundMechanic(plugin.getVariableResolver(), cfg));
+            case "mxteleport", "mxmathteleport" ->
+                    event.register(new MxCommonMechanics.MxTeleportMechanic(plugin.getVariableResolver(), cfg));
+            case "mxvelocity", "mxsetvelocity" ->
+                    event.register(new MxCommonMechanics.MxVelocityMechanic(plugin.getVariableResolver(), cfg));
             case "mxbossphase", "mxphase" ->
                     event.register(new AiAndBossEngine.MxBossPhaseMechanic(plugin.getAiAndBossEngine(), cfg));
             case "mxbossthreat", "mxthreat" ->
                     event.register(new AiAndBossEngine.MxBossThreatMechanic(plugin.getAiAndBossEngine(), plugin.getVariableResolver(), cfg));
-            case "mxdash", "mxleap", "mxvelocity" ->
+            case "mxdash", "mxleap" ->
                     event.register(new MxDashMechanic(plugin.getVariableResolver(), cfg));
             case "mxform", "mxswitchform", "mxstance" ->
                     event.register(new MxFormMechanic(plugin.getWeaponRegistry(), plugin.getWeaponSkillEngine(), cfg));
@@ -454,6 +626,12 @@ public final class MythicMobsComponentRegistrar implements Listener {
                     event.register(new MxFilteredLocationTargeter(plugin.getTargeterConditionEvaluator(), plugin.getVariableResolver(), cfg));
             case "mxbound", "mxbounds" ->
                     event.register(new MxBoundTargeter(plugin.getTargeterConditionEvaluator(), plugin.getVariableResolver(), cfg));
+            case "mxfilter", "mxtargetfilter" ->
+                    event.register(new MxFilterTargeter(plugin.getTargeterConditionEvaluator(), plugin.getVariableResolver(), cfg));
+            case "mxentitiesnearpin", "mxnearpin" ->
+                    event.register(new MxEntitiesNearPinTargeter(plugin.getPinEngine(), cfg));
+            case "mxblocksinpinregion", "mxpinregionblocks" ->
+                    event.register(new MxBlocksInPinRegionTargeter(plugin.getPinEngine(), cfg));
             default -> {}
         }
     }

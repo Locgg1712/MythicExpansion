@@ -88,6 +88,15 @@ public final class PluginConfig {
     private final String dialogsDirectory;
     private final String commandsDirectory;
 
+    // v3.0.0 adaptive AI throttling & content directories
+    private final boolean aiAdaptiveThrottlingEnabled;
+    private final double aiNearRadius;
+    private final double aiFarRadius;
+    private final int aiMaxTickInterval;
+    private final int aiAsyncWorkerThreads;
+    private final String cinematicsDirectory;
+    private final String sourcePacksDirectory;
+
     public record MobDamageProfileConfig(
             Map<String, Double> resistances,
             Set<String> immunities,
@@ -154,7 +163,14 @@ public final class PluginConfig {
             int holdShiftTicks,
             String menusDirectory,
             String dialogsDirectory,
-            String commandsDirectory
+            String commandsDirectory,
+            boolean aiAdaptiveThrottlingEnabled,
+            double aiNearRadius,
+            double aiFarRadius,
+            int aiMaxTickInterval,
+            int aiAsyncWorkerThreads,
+            String cinematicsDirectory,
+            String sourcePacksDirectory
     ) {
         this.debug = debug;
         this.enableFallbackAliases = enableFallbackAliases;
@@ -205,6 +221,13 @@ public final class PluginConfig {
         this.menusDirectory = menusDirectory;
         this.dialogsDirectory = dialogsDirectory;
         this.commandsDirectory = commandsDirectory;
+        this.aiAdaptiveThrottlingEnabled = aiAdaptiveThrottlingEnabled;
+        this.aiNearRadius = aiNearRadius;
+        this.aiFarRadius = aiFarRadius;
+        this.aiMaxTickInterval = aiMaxTickInterval;
+        this.aiAsyncWorkerThreads = aiAsyncWorkerThreads;
+        this.cinematicsDirectory = cinematicsDirectory;
+        this.sourcePacksDirectory = sourcePacksDirectory;
     }
 
     public static PluginConfig defaults() {
@@ -223,7 +246,9 @@ public final class PluginConfig {
                 2, 64.0,
                 "backups", 10, 45,
                 true, "weapons", true, 350L, 20,
-                "menus", "dialogs", "commands"
+                "menus", "dialogs", "commands",
+                true, 16.0, 48.0, 10, 2,
+                "cinematics", "source-packs"
         );
     }
 
@@ -338,6 +363,14 @@ public final class PluginConfig {
         String dialogsDir = nonBlank(cfg.getString("dialogs.directory"), "dialogs");
         String commandsDir = nonBlank(cfg.getString("commands.directory"), "commands");
 
+        boolean aiAdaptive = cfg.getBoolean("ai.adaptive-throttling.enabled", true);
+        double aiNearRadius = clampDouble(cfg.getDouble("ai.adaptive-throttling.near-radius", 16.0), 1.0, 256.0, "ai.adaptive-throttling.near-radius", warnings);
+        double aiFarRadius = clampDouble(cfg.getDouble("ai.adaptive-throttling.far-radius", 48.0), aiNearRadius, 512.0, "ai.adaptive-throttling.far-radius", warnings);
+        int aiMaxInterval = clampInt(cfg.getInt("ai.adaptive-throttling.max-tick-interval", 10), 1, 100, "ai.adaptive-throttling.max-tick-interval", warnings);
+        int aiAsyncThreads = clampInt(cfg.getInt("ai.adaptive-throttling.async-worker-threads", 2), 1, 8, "ai.adaptive-throttling.async-worker-threads", warnings);
+        String cinematicsDir = nonBlank(cfg.getString("cinematics.directory"), "cinematics");
+        String sourcePacksDir = nonBlank(cfg.getString("source-packs.directory"), "source-packs");
+
         if (logger != null) {
             for (String warning : warnings) {
                 logger.warning("[Config] " + warning);
@@ -355,7 +388,9 @@ public final class PluginConfig {
                 aiTick, maxAiRange,
                 backupDir, maxBackups, itemsPerPage,
                 weaponsEnabled, weaponsDir, weaponHud, doubleShiftMs, holdShiftTicks,
-                menusDir, dialogsDir, commandsDir
+                menusDir, dialogsDir, commandsDir,
+                aiAdaptive, aiNearRadius, aiFarRadius, aiMaxInterval, aiAsyncThreads,
+                cinematicsDir, sourcePacksDir
         );
     }
 
@@ -463,4 +498,11 @@ public final class PluginConfig {
     public String getMenusDirectory() { return menusDirectory; }
     public String getDialogsDirectory() { return dialogsDirectory; }
     public String getCommandsDirectory() { return commandsDirectory; }
+    public boolean isAiAdaptiveThrottlingEnabled() { return aiAdaptiveThrottlingEnabled; }
+    public double getAiNearRadius() { return aiNearRadius; }
+    public double getAiFarRadius() { return aiFarRadius; }
+    public int getAiMaxTickInterval() { return aiMaxTickInterval; }
+    public int getAiAsyncWorkerThreads() { return aiAsyncWorkerThreads; }
+    public String getCinematicsDirectory() { return cinematicsDirectory; }
+    public String getSourcePacksDirectory() { return sourcePacksDirectory; }
 }

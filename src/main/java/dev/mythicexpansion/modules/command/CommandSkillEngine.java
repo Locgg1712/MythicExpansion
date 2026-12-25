@@ -274,6 +274,22 @@ public final class CommandSkillEngine {
         return definitions.size();
     }
 
+    public enum SenderMode {
+        PLAYER,
+        CONSOLE_ALLOWED,
+        REJECTED_CONSOLE
+    }
+
+    /**
+     * Pure testable helper determining how a command sender should be handled for a {@link CommandSkillDefinition}.
+     */
+    public static SenderMode resolveSenderMode(boolean isPlayer, boolean playerOnly) {
+        if (isPlayer) {
+            return SenderMode.PLAYER;
+        }
+        return playerOnly ? SenderMode.REJECTED_CONSOLE : SenderMode.CONSOLE_ALLOWED;
+    }
+
     private final class DynamicSkillCommand extends BukkitCommand {
         private final CommandSkillDefinition def;
 
@@ -291,7 +307,8 @@ public final class CommandSkillEngine {
                 sender.sendMessage(Component.text("You lack permission: " + def.permission(), NamedTextColor.RED));
                 return true;
             }
-            if (def.playerOnly() && !(sender instanceof Player)) {
+            SenderMode mode = resolveSenderMode(sender instanceof Player, def.playerOnly());
+            if (mode == SenderMode.REJECTED_CONSOLE) {
                 sender.sendMessage(Component.text("This command can only be executed by a player.", NamedTextColor.RED));
                 return true;
             }
@@ -306,24 +323,60 @@ public final class CommandSkillEngine {
                     return true;
                 }
             }
-            if (skillService == null || !(sender instanceof Player player)) {
+            if (skillService == null) {
                 return true;
             }
-            AbstractEntity absPlayer = BukkitAdapter.adapt(player);
             Map<String, String> params = buildParameterMap(def, args);
             params.put("command_name", def.commandName());
+
+            org.bukkit.entity.Entity targetEntity = null;
+            if (mode == SenderMode.PLAYER) {
+                targetEntity = (Player) sender;
+                params.put("sender_type", "PLAYER");
+            } else {
+                params.put("sender_type", "CONSOLE");
+                if (args.length > 0 && !args[0].isBlank()) {
+                    if ("@p".equalsIgnoreCase(args[0])) {
+                        var it = Bukkit.getOnlinePlayers().iterator();
+                        if (it.hasNext()) {
+                            targetEntity = it.next();
+                        }
+                    } else {
+                        targetEntity = Bukkit.getPlayerExact(args[0]);
+                    }
+                }
+                if (targetEntity == null && sender instanceof org.bukkit.command.BlockCommandSender bcs) {
+                    org.bukkit.Location blockLoc = bcs.getBlock().getLocation();
+                    double bestDist = Double.MAX_VALUE;
+                    for (Player online : Bukkit.getOnlinePlayers()) {
+                        if (online.getWorld().equals(blockLoc.getWorld())) {
+                            double d = online.getLocation().distanceSquared(blockLoc);
+                            if (d < bestDist) {
+                                bestDist = d;
+                                targetEntity = online;
+                            }
+                        }
+                    }
+                }
+                if (targetEntity == null) {
+                    sender.sendMessage(Component.text("Console execution requires an online player target in arg[0] (or @p).", NamedTextColor.RED));
+                    return true;
+                }
+            }
+
+            AbstractEntity absTarget = BukkitAdapter.adapt(targetEntity);
             try {
-                var caster = MythicBukkit.inst().getSkillManager().getCaster(absPlayer);
+                var caster = MythicBukkit.inst().getSkillManager().getCaster(absTarget);
                 SkillMetadata meta = new SkillMetadataImpl(
                         SkillTriggers.API,
                         caster,
-                        absPlayer,
-                        absPlayer.getLocation(),
-                        List.of(absPlayer),
-                        List.of(absPlayer.getLocation()),
+                        absTarget,
+                        absTarget.getLocation(),
+                        List.of(absTarget),
+                        List.of(absTarget.getLocation()),
                         1.0f
                 );
-                skillService.invokeSkill(def.skill(), meta, absPlayer, absPlayer.getLocation(), params, true, null);
+                skillService.invokeSkill(def.skill(), meta, absTarget, absTarget.getLocation(), params, true, null);
             } catch (Throwable ex) {
                 if (logger != null) {
                     logger.warning("[CommandSkill] Error invoking skill '" + def.skill() + "' for /" + def.commandName() + ": " + ex.getMessage());

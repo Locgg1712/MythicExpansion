@@ -469,3 +469,22 @@ Triển khai bằng API chính thức **Paper `Bukkit.getMobGoals()`** (không d
   Chạy `/mx debug` và `/mx debug registry` trong game hoặc console.
 - **Xem thêm ví dụ chạy được ngay ở đâu?**  
   Tham khảo thư mục `examples/` (`examples/mobs/`, `examples/skills/`, `examples/items/`, `examples/drops/`, `examples/conditions/`).
+
+---
+
+## 17. Tính Năng Mới Trong `v3.0.0` (`T-01` → `T-15` & Folia)
+
+- **10/10 AI Goals Có Điều Kiện (`T-01`):** `mxMeleeIf`, `mxArrowIf`, `mxBowIf`, `mxCrossbowIf`, `mxMoveWithinIf` (tự gắn qua `MythicExpansion.AIGoals`).
+- **Tối Ưu Hiệu Năng AI Zero-NMS (`T-02`):** `AdaptiveAiThrottle` + `AsyncAiSnapshotExecutor` (cấu hình trong `config.yml` mục `ai.adaptive-throttling`).
+- **Targeter Lọc Đa Năng (`T-03`):** `@mxFilter{targeter=@PIR{r=8};conditions="...";fallback=@self;limit=3;sudoParent=false;sudoOwner=false;sudoTrigger=false}`.
+- **Convert & Biên Dịch Pack (`T-04`):** Tự gỡ phụ thuộc `MythicMobsPremium` khỏi `packinfo.yml` bản sao và thêm lệnh `/mx convert compile [tenPack]` (đọc từ `source-packs/` → ghi vào `plugins/MythicMobs/Packs/<tenPack>_mx/`).
+- **6 Mechanic Phổ Biến (`T-05`):** `mxHeal`, `mxPotion`, `mxParticle`, `mxSound`, `mxTeleport`, `mxVelocity` hỗ trợ toán inline trực tiếp mà không cần bọc `mxExec`.
+- **Dialog & Menu `v3` (`T-06`, `T-07`):** Hỗ trợ `DIALOG_LIST`, `SERVER_LINKS`, `body-items`, input `SELECT`, sự kiện `MxDialogOpenEvent`/`MxDialogClickEvent`; menu hỗ trợ lore điều kiện (`?cond::text`, `lore-sections`) và tự làm mới (`refresh-interval-ticks`).
+- **Aura `v3` (`T-08`):** Hỗ trợ `deep=true` huỷ đệ quy aura con theo `parentAura`, component `GLOW`/`FLY`/`STUN`/`FEAR`/`STAT`/`CHUNK_LOAD` và 6 hook mới (`onBlockBreak`, `onBlockPlace`, `onInteract`, `onLeftClick`, `onChat`, `onPlayerInput`).
+- **Item Stats & MC 26.3 Components (`T-09`, `T-11`):** GUI chỉnh `MythicExpansion.Stats` & 16 component MC 26.3; lệnh nhanh `/mx items edit <item> <lore|enchants|stats|components> ...`; toán động cho `MythicExpansion.DynamicOptions` của mob và `CustomModelData`/`MaxStackSize`.
+- **CommandSkill Console (`T-10`):** Đặt `player-only: false` để chạy từ console / command block (dùng `args[0]` là tên người chơi hoặc `@p`).
+- **Đạn 3D, Cinematic & Pin (`T-12`–`T-14`):**
+  - `mxBullet{display=ITEM|TEXT;material=ARROW;speed=1.5;gravity=0.05;scale=0.6}`
+  - `mxCamera{path=example_cinematic}` / `/mx camera <list|play <id> [player]|stop [player]>`
+  - `mxPin{id=boss_spawn;radius=8}` / `/mx pin <list|add <id>|remove <id>|region <id> <radius>>` kèm targeter `@mxEntitiesNearPin` và `@mxBlocksInPinRegion`.
+- **Hỗ Trợ Folia (`T-15`):** Đã bật `folia-supported: true` trong `plugin.yml`, tự động chọn `SchedulerAdapter` (xem tại `/mx debug`).

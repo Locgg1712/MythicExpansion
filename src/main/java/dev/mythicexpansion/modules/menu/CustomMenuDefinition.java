@@ -13,7 +13,8 @@ public record CustomMenuDefinition(
         int rows,
         String fillMaterial,
         String fillName,
-        Map<Integer, MenuButton> buttons
+        Map<Integer, MenuButton> buttons,
+        int refreshIntervalTicks
 ) {
     public CustomMenuDefinition {
         id = (id == null || id.isBlank()) ? "menu" : id.trim().toLowerCase(Locale.ROOT);
@@ -22,10 +23,29 @@ public record CustomMenuDefinition(
         fillMaterial = fillMaterial == null ? "" : fillMaterial.trim();
         fillName = fillName == null ? " " : fillName;
         buttons = buttons == null ? Map.of() : Map.copyOf(buttons);
+        refreshIntervalTicks = Math.max(0, Math.min(6000, refreshIntervalTicks));
+    }
+
+    public CustomMenuDefinition(
+            String id,
+            String title,
+            int rows,
+            String fillMaterial,
+            String fillName,
+            Map<Integer, MenuButton> buttons
+    ) {
+        this(id, title, rows, fillMaterial, fillName, buttons, 0);
     }
 
     public int size() {
         return rows * 9;
+    }
+
+    public record ConditionalLoreLine(String condition, String text) {
+        public ConditionalLoreLine {
+            condition = condition == null ? "" : condition.trim();
+            text = text == null ? "" : text;
+        }
     }
 
     public record MenuButton(
@@ -41,7 +61,8 @@ public record CustomMenuDefinition(
             String onClickSkill,
             String onRightClickSkill,
             List<String> commands,
-            boolean closeOnClick
+            boolean closeOnClick,
+            List<ConditionalLoreLine> conditionalLore
     ) {
         public MenuButton {
             material = (material == null || material.isBlank()) ? "STONE" : material.trim().toUpperCase(Locale.ROOT);
@@ -53,6 +74,27 @@ public record CustomMenuDefinition(
             onClickSkill = onClickSkill == null ? "" : onClickSkill.trim();
             onRightClickSkill = onRightClickSkill == null ? "" : onRightClickSkill.trim();
             commands = commands == null ? List.of() : List.copyOf(commands);
+            conditionalLore = conditionalLore == null ? List.of() : List.copyOf(conditionalLore);
+        }
+
+        public MenuButton(
+                int slot,
+                String material,
+                int amount,
+                String name,
+                List<String> lore,
+                int customModelData,
+                boolean enchanted,
+                String viewConditions,
+                String clickConditions,
+                String onClickSkill,
+                String onRightClickSkill,
+                List<String> commands,
+                boolean closeOnClick
+        ) {
+            this(slot, material, amount, name, lore, customModelData, enchanted,
+                    viewConditions, clickConditions, onClickSkill, onRightClickSkill,
+                    commands, closeOnClick, List.of());
         }
     }
 }

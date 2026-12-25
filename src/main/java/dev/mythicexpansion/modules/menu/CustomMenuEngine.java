@@ -1,6 +1,7 @@
 package dev.mythicexpansion.modules.menu;
 
 import dev.mythicexpansion.core.integration.MythicMobsContextBuilder;
+import dev.mythicexpansion.core.scheduler.SchedulerAdapter;
 import dev.mythicexpansion.modules.skill.MetaSkillParameterService;
 import dev.mythicexpansion.modules.targeter.ConditionExpressionParser;
 import dev.mythicexpansion.modules.targeter.TargeterConditionEvaluator;
@@ -24,11 +25,14 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.plugin.Plugin;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -44,6 +48,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 import java.util.stream.Stream;
@@ -62,6 +67,9 @@ public final class CustomMenuEngine implements Listener {
     private final MetaSkillParameterService skillService;
     private final Logger logger;
     private final Map<String, CustomMenuDefinition> menus = new ConcurrentHashMap<>();
+    private final Map<UUID, SchedulerAdapter.CancellableTask> refreshTasks = new ConcurrentHashMap<>();
+    private Plugin plugin;
+    private SchedulerAdapter schedulerAdapter;
 
     public static final class CustomMenuHolder implements InventoryHolder {
         private final String menuId;
@@ -109,6 +117,15 @@ public final class CustomMenuEngine implements Listener {
         this.logger = logger;
     }
 
+    public void setSchedulerAdapter(Plugin plugin, SchedulerAdapter schedulerAdapter) {
+        this.plugin = plugin;
+        this.schedulerAdapter = schedulerAdapter;
+    }
+
+    public void setSchedulerAdapter(SchedulerAdapter schedulerAdapter) {
+        this.schedulerAdapter = schedulerAdapter;
+    }
+
     /**
      * Parses a single menu definition from YAML. Supports either top-level menu fields or nested sections.
      */
@@ -133,6 +150,7 @@ public final class CustomMenuEngine implements Listener {
         if (root.contains("size") && !root.contains("rows")) {
             rows = Math.max(1, (int) Math.ceil(root.getInt("size", 27) / 9.0));
         }
+        int refreshTicks = root.getInt("refresh-interval-ticks", root.getInt("refresh", 0));
 
         String fillMaterial = "";
         String fillName = " ";
@@ -161,7 +179,30 @@ public final class CustomMenuEngine implements Listener {
                 String mat = b.getString("material", "STONE");
                 int amount = b.getInt("amount", 1);
                 String name = b.getString("name", b.getString("display", ""));
-                List<String> lore = b.getStringList("lore");
+                List<String> staticLore = new ArrayList<>();
+                List<CustomMenuDefinition.ConditionalLoreLine> condLore = new ArrayList<>();
+                for (String rawLine : b.getStringList("lore")) {
+                    if (rawLine != null && rawLine.startsWith("?") && rawLine.contains("::")) {
+                        int sep = rawLine.indexOf("::");
+                        condLore.add(new CustomMenuDefinition.ConditionalLoreLine(
+                                rawLine.substring(1, sep).trim(),
+                                rawLine.substring(sep + 2)
+                        ));
+                    } else {
+                        staticLore.add(rawLine);
+                    }
+                }
+                ConfigurationSection loreSections = b.getConfigurationSection("lore-sections");
+                if (loreSections != null) {
+                    for (String secKey : loreSections.getKeys(false)) {
+                        ConfigurationSection ls = loreSections.getConfigurationSection(secKey);
+                        if (ls == null) continue;
+                        String secCond = ls.getString("conditions", ls.getString("condition", "true"));
+                        for (String secLine : ls.getStringList("lines")) {
+                            condLore.add(new CustomMenuDefinition.ConditionalLoreLine(secCond, secLine));
+                        }
+                    }
+                }
                 int cmd = b.getInt("custom-model-data", b.getInt("model-data", 0));
                 boolean enchanted = b.getBoolean("enchanted", b.getBoolean("glow", false));
                 String viewCond = b.getString("view-conditions", b.getString("viewConditions", ""));
@@ -175,13 +216,35 @@ public final class CustomMenuEngine implements Listener {
                 }
                 boolean closeOnClick = b.getBoolean("close-on-click", b.getBoolean("closeOnClick", false));
                 buttons.put(slot, new CustomMenuDefinition.MenuButton(
-                        slot, mat, amount, name, lore, cmd, enchanted,
-                        viewCond, clickCond, onClickSkill, onRightClickSkill, cmds, closeOnClick
+                        slot, mat, amount, name, staticLore, cmd, enchanted,
+                        viewCond, clickCond, onClickSkill, onRightClickSkill, cmds, closeOnClick, condLore
                 ));
             }
         }
 
-        return new CustomMenuDefinition(effectiveId, title, rows, fillMaterial, fillName, buttons);
+        return new CustomMenuDefinition(effectiveId, title, rows, fillMaterial, fillName, buttons, refreshTicks);
+    }
+
+    /**
+     * Pure testable helper resolving static lore + conditional lore template lines.
+     */
+    public static List<String> resolveConditionalLore(
+            List<String> staticLore,
+            List<CustomMenuDefinition.ConditionalLoreLine> conditionalLore,
+            java.util.function.Predicate<String> conditionTester
+    ) {
+        List<String> out = new ArrayList<>();
+        if (staticLore != null) {
+            out.addAll(staticLore);
+        }
+        if (conditionalLore != null) {
+            for (CustomMenuDefinition.ConditionalLoreLine entry : conditionalLore) {
+                if (entry.condition().isBlank() || conditionTester == null || conditionTester.test(entry.condition())) {
+                    out.add(entry.text());
+                }
+            }
+        }
+        return out;
     }
 
     public int loadFromDirectory(Path dir) {
@@ -270,13 +333,37 @@ public final class CustomMenuEngine implements Listener {
             return false;
         }
         CustomMenuDefinition def = opt.get();
+        cancelRefresh(player.getUniqueId());
         VariableContext ctx = buildContext(player, optionalMeta);
 
         String resolvedTitle = resolveText(def.title(), ctx, player);
-        Map<Integer, CustomMenuDefinition.MenuButton> visibleButtons = new HashMap<>();
+        Map<Integer, CustomMenuDefinition.MenuButton> visibleButtons = new ConcurrentHashMap<>();
         CustomMenuHolder holder = new CustomMenuHolder(def.id(), def, visibleButtons, optionalMeta);
         Inventory inv = Bukkit.createInventory(holder, def.size(), parseComponent(resolvedTitle));
         holder.setInventory(inv);
+
+        renderInto(inv, holder, player);
+        player.openInventory(inv);
+
+        if (def.refreshIntervalTicks() > 0 && schedulerAdapter != null && plugin != null && plugin.isEnabled()) {
+            long period = def.refreshIntervalTicks();
+            SchedulerAdapter.CancellableTask task = schedulerAdapter.runAtEntityRepeating(plugin, player, () -> {
+                if (!player.isOnline() || player.getOpenInventory().getTopInventory().getHolder() != holder) {
+                    cancelRefresh(player.getUniqueId());
+                    return;
+                }
+                renderInto(inv, holder, player);
+            }, period, period);
+            refreshTasks.put(player.getUniqueId(), task);
+        }
+        return true;
+    }
+
+    private void renderInto(Inventory inv, CustomMenuHolder holder, Player player) {
+        CustomMenuDefinition def = holder.getDefinition();
+        VariableContext ctx = buildContext(player, holder.getOriginMeta());
+        inv.clear();
+        holder.getRenderedButtons().clear();
 
         if (!def.fillMaterial().isBlank()) {
             Material fillMat = parseMaterial(def.fillMaterial(), Material.GRAY_STAINED_GLASS_PANE);
@@ -300,11 +387,41 @@ public final class CustomMenuEngine implements Listener {
             }
             ItemStack stack = buildButtonItem(btn, ctx, player);
             inv.setItem(slot, stack);
-            visibleButtons.put(slot, btn);
+            holder.getRenderedButtons().put(slot, btn);
         }
+    }
 
-        player.openInventory(inv);
-        return true;
+    public void cancelRefresh(UUID playerId) {
+        if (playerId == null) {
+            return;
+        }
+        SchedulerAdapter.CancellableTask task = refreshTasks.remove(playerId);
+        if (task != null) {
+            task.cancel();
+        }
+    }
+
+    public int getActiveRefreshCount() {
+        return refreshTasks.size();
+    }
+
+    public void shutdown() {
+        for (SchedulerAdapter.CancellableTask task : refreshTasks.values()) {
+            task.cancel();
+        }
+        refreshTasks.clear();
+    }
+
+    @EventHandler
+    public void onInventoryClose(InventoryCloseEvent event) {
+        if (event.getInventory().getHolder() instanceof CustomMenuHolder) {
+            cancelRefresh(event.getPlayer().getUniqueId());
+        }
+    }
+
+    @EventHandler
+    public void onPlayerQuit(PlayerQuitEvent event) {
+        cancelRefresh(event.getPlayer().getUniqueId());
     }
 
     @EventHandler
@@ -372,9 +489,12 @@ public final class CustomMenuEngine implements Listener {
             if (!btn.name().isBlank()) {
                 meta.displayName(parseComponent(resolveText(btn.name(), ctx, player)));
             }
-            if (!btn.lore().isEmpty()) {
-                List<Component> loreLines = new ArrayList<>(btn.lore().size());
-                for (String line : btn.lore()) {
+            List<String> resolvedLore = resolveConditionalLore(
+                    btn.lore(), btn.conditionalLore(), c -> evaluateCondition(c, player, ctx)
+            );
+            if (!resolvedLore.isEmpty()) {
+                List<Component> loreLines = new ArrayList<>(resolvedLore.size());
+                for (String line : resolvedLore) {
                     loreLines.add(parseComponent(resolveText(line, ctx, player)));
                 }
                 meta.lore(loreLines);

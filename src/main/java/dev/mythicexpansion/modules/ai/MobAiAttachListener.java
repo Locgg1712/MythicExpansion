@@ -112,6 +112,25 @@ public final class MobAiAttachListener implements Listener {
                 aiEngine.attachGoToLocationConditional(mob, priority, x, y, z, rel, arrival, speed, stopOnArrival,
                         selfCond != null ? selfCond : cond);
             }
+            case "meleeattackconditional", "meleeif", "mxmeleeif" -> {
+                double reach = parseDouble(params.getOrDefault("reach", "2.5"), 2.5);
+                int interval = parseInt(params.getOrDefault("interval", params.getOrDefault("cooldown", "20")), 20);
+                aiEngine.attachMeleeAttackConditional(mob, priority, range, speed, reach, interval, cond, selfCond);
+            }
+            case "arrowattackconditional", "arrowif", "mxarrowif",
+                 "bowattackconditional", "bowif", "mxbowif",
+                 "crossbowattackconditional", "crossbowif", "mxcrossbowif" -> {
+                double minRange = parseDouble(params.getOrDefault("minrange", params.getOrDefault("min", "4.0")), 4.0);
+                int interval = parseInt(params.getOrDefault("interval", params.getOrDefault("cooldown", "25")), 25);
+                int charge = parseInt(params.getOrDefault("chargeticks", params.getOrDefault("charge", "0")), 0);
+                var style = RangedAttackConditionalGoal.RangedStyle.parse(type);
+                aiEngine.attachRangedAttackConditional(mob, priority, style, minRange, range, speed, interval, charge, cond, selfCond);
+            }
+            case "movewithinconditional", "movewithinif", "mxmovewithinif" -> {
+                double minDist = parseDouble(params.getOrDefault("mindistance", params.getOrDefault("min", "4.0")), 4.0);
+                double maxDist = parseDouble(params.getOrDefault("maxdistance", params.getOrDefault("max", String.valueOf(range))), range);
+                aiEngine.attachMoveWithinConditional(mob, priority, range, minDist, maxDist, speed, cond, selfCond);
+            }
             default -> {
                 return false;
             }

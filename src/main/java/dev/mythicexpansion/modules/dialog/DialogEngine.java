@@ -93,10 +93,32 @@ public final class DialogEngine {
                         s.getString("label", key),
                         s.getString("initial", ""),
                         (float) s.getDouble("min", 0.0),
-                        (float) s.getDouble("max", 100.0)
+                        (float) s.getDouble("max", 100.0),
+                        s.getStringList("options")
                 ));
             }
         }
+
+        List<DialogDefinition.DialogBodyItemDef> bodyItems = new ArrayList<>();
+        ConfigurationSection bodyItemsSec = yaml.getConfigurationSection("body-items");
+        if (bodyItemsSec == null) bodyItemsSec = yaml.getConfigurationSection("bodyItems");
+        if (bodyItemsSec != null) {
+            for (String key : bodyItemsSec.getKeys(false)) {
+                ConfigurationSection s = bodyItemsSec.getConfigurationSection(key);
+                if (s == null) continue;
+                bodyItems.add(new DialogDefinition.DialogBodyItemDef(
+                        s.getString("material", "STONE"),
+                        s.getString("description", ""),
+                        s.getBoolean("show-decorations", true),
+                        s.getBoolean("show-tooltip", true),
+                        s.getInt("width", 16),
+                        s.getInt("height", 16)
+                ));
+            }
+        }
+
+        List<String> dialogListIds = yaml.getStringList("dialogs");
+        if (dialogListIds.isEmpty()) dialogListIds = yaml.getStringList("dialog-list");
 
         List<DialogDefinition.DialogButtonDef> buttons = new ArrayList<>();
         ConfigurationSection btnSec = yaml.getConfigurationSection("buttons");
@@ -118,7 +140,7 @@ public final class DialogEngine {
         }
 
         return new DialogDefinition(effectiveId, kind, title, externalTitle, bodyLines,
-                canClose, pause, columns, inputs, buttons, exitButton);
+                canClose, pause, columns, inputs, buttons, exitButton, bodyItems, dialogListIds);
     }
 
     private static DialogDefinition.DialogButtonDef parseButton(String id, ConfigurationSection s) {
@@ -223,6 +245,13 @@ public final class DialogEngine {
             return false;
         }
         DialogDefinition def = opt.get();
+        if (Bukkit.getServer() != null) {
+            MxDialogOpenEvent openEvent = new MxDialogOpenEvent(player, def);
+            Bukkit.getPluginManager().callEvent(openEvent);
+            if (openEvent.isCancelled()) {
+                return false;
+            }
+        }
         VariableContext ctx = buildContext(player, optionalMeta);
 
         try {
@@ -244,6 +273,22 @@ public final class DialogEngine {
         for (String line : def.bodyLines()) {
             bodies.add(DialogBody.plainMessage(CustomMenuEngine.parseComponent(resolveText(line, ctx, player))));
         }
+        for (DialogDefinition.DialogBodyItemDef itemDef : def.bodyItems()) {
+            org.bukkit.Material mat = org.bukkit.Material.matchMaterial(itemDef.material());
+            if (mat == null) mat = org.bukkit.Material.STONE;
+            org.bukkit.inventory.ItemStack stack = new org.bukkit.inventory.ItemStack(mat);
+            var itemBuilder = DialogBody.item(stack)
+                    .showDecorations(itemDef.showDecorations())
+                    .showTooltip(itemDef.showTooltip())
+                    .width(itemDef.width())
+                    .height(itemDef.height());
+            if (!itemDef.description().isBlank()) {
+                itemBuilder.description(DialogBody.plainMessage(
+                        CustomMenuEngine.parseComponent(resolveText(itemDef.description(), ctx, player))
+                ));
+            }
+            bodies.add(itemBuilder.build());
+        }
 
         List<DialogInput> inputs = new ArrayList<>();
         for (DialogDefinition.DialogInputDef in : def.inputs()) {
@@ -258,6 +303,19 @@ public final class DialogEngine {
                     inputs.add(DialogInput.numberRange(in.key(), labelComp, in.min(), in.max())
                             .initial(Math.max(in.min(), Math.min(in.max(), initVal)))
                             .build());
+                }
+                case "SINGLE_OPTION", "OPTION", "DROPDOWN", "SELECT" -> {
+                    List<io.papermc.paper.registry.data.dialog.input.SingleOptionDialogInput.OptionEntry> entries = new ArrayList<>();
+                    for (int i = 0; i < in.options().size(); i++) {
+                        String optVal = in.options().get(i);
+                        boolean isInitial = in.initial().isBlank() ? (i == 0) : optVal.equalsIgnoreCase(in.initial());
+                        entries.add(io.papermc.paper.registry.data.dialog.input.SingleOptionDialogInput.OptionEntry.create(
+                                optVal, CustomMenuEngine.parseComponent(resolveText(optVal, ctx, player)), isInitial
+                        ));
+                    }
+                    if (!entries.isEmpty()) {
+                        inputs.add(DialogInput.singleOption(in.key(), labelComp, entries).build());
+                    }
                 }
                 default -> inputs.add(DialogInput.text(in.key(), labelComp).initial(in.initial()).build());
             }
@@ -292,6 +350,24 @@ public final class DialogEngine {
                         : (exitAction != null ? exitAction : ActionButton.builder(CustomMenuEngine.parseComponent("<red>Cancel</red>")).build());
                 yield DialogType.confirmation(yes, no);
             }
+            case SERVER_LINKS -> DialogType.serverLinks(exitAction, def.columns(), 150);
+            case DIALOG_LIST -> {
+                List<ActionButton> listBtns = new ArrayList<>(builtButtons);
+                for (String targetId : def.dialogListIds()) {
+                    DialogDefinition sub = dialogs.get(targetId.trim().toLowerCase(Locale.ROOT));
+                    String lbl = sub != null ? sub.title() : targetId;
+                    DialogDefinition.DialogButtonDef linkBtn = new DialogDefinition.DialogButtonDef(
+                            "open_" + targetId, lbl, "Open " + targetId, 150, "", List.of("mx dialog show " + targetId)
+                    );
+                    listBtns.add(buildActionButton(linkBtn, def, player, ctx, optionalMeta));
+                }
+                if (listBtns.isEmpty()) {
+                    listBtns.add(ActionButton.builder(CustomMenuEngine.parseComponent("<gray>Close</gray>")).build());
+                }
+                var multi = DialogType.multiAction(listBtns).columns(def.columns());
+                if (exitAction != null) multi.exitAction(exitAction);
+                yield multi.build();
+            }
             case MULTI_ACTION -> {
                 List<ActionButton> actionList = !builtButtons.isEmpty()
                         ? builtButtons
@@ -323,7 +399,7 @@ public final class DialogEngine {
             builder.tooltip(CustomMenuEngine.parseComponent(resolveText(btn.tooltip(), ctx, player)));
         }
 
-        boolean hasHandler = !btn.onClickSkill().isBlank() || !btn.commands().isEmpty();
+        boolean hasHandler = !btn.onClickSkill().isBlank() || !btn.commands().isEmpty() || Bukkit.getServer() != null;
         if (hasHandler) {
             ClickCallback.Options options = ClickCallback.Options.builder()
                     .uses(1)
@@ -333,7 +409,7 @@ public final class DialogEngine {
                 Map<String, String> params = extractInputs(def, view);
                 params.put("dialog_id", def.id());
                 params.put("dialog_button", btn.id());
-                Runnable task = () -> executeButtonAction(player, btn, params, optionalMeta);
+                Runnable task = () -> executeButtonAction(player, def.id(), btn, params, optionalMeta);
                 if (plugin != null && plugin.isEnabled() && Bukkit.getServer() != null) {
                     plugin.getServer().getScheduler().runTask(plugin, task);
                 } else {
@@ -346,12 +422,16 @@ public final class DialogEngine {
 
     private void executeButtonAction(
             Player player,
+            String dialogId,
             DialogDefinition.DialogButtonDef btn,
             Map<String, String> params,
             SkillMetadata optionalMeta
     ) {
         if (!player.isOnline()) {
             return;
+        }
+        if (Bukkit.getServer() != null) {
+            Bukkit.getPluginManager().callEvent(new MxDialogClickEvent(player, dialogId, btn.id(), params));
         }
         if (!btn.onClickSkill().isBlank() && skillService != null && optionalMeta != null) {
             AbstractEntity absPlayer = safeAdapt(player);

@@ -104,6 +104,34 @@ public final class PackConverterEngine {
                 replacedMech = "mxVarSkill";
             } else if (lowerMech.equals("gotolocationconditional")) {
                 replacedMech = "mxGoToIf";
+            } else if (lowerMech.equals("meleeattackconditional")) {
+                replacedMech = "mxMeleeIf";
+            } else if (lowerMech.equals("arrowattackconditional")) {
+                replacedMech = "mxArrowIf";
+            } else if (lowerMech.equals("bowattackconditional")) {
+                replacedMech = "mxBowIf";
+            } else if (lowerMech.equals("crossbowattackconditional")) {
+                replacedMech = "mxCrossbowIf";
+            } else if (lowerMech.equals("movewithinconditional")) {
+                replacedMech = "mxMoveWithinIf";
+            } else if (lowerMech.equals("bullet")) {
+                replacedMech = "mxBullet";
+            } else if (lowerMech.equals("camera") || lowerMech.equals("cinematic")) {
+                replacedMech = "mxCamera";
+            } else if (lowerMech.equals("pin")) {
+                replacedMech = "mxPin";
+            } else if (lowerMech.equals("heal") && (lowerArgs.contains("origin=@") || hasInlineMath(args))) {
+                replacedMech = "mxHeal";
+            } else if (lowerMech.equals("potion") && (lowerArgs.contains("origin=@") || hasInlineMath(args))) {
+                replacedMech = "mxPotion";
+            } else if (lowerMech.equals("particle") && (lowerArgs.contains("origin=@") || hasInlineMath(args))) {
+                replacedMech = "mxParticle";
+            } else if (lowerMech.equals("sound") && (lowerArgs.contains("origin=@") || hasInlineMath(args))) {
+                replacedMech = "mxSound";
+            } else if (lowerMech.equals("teleport") && (lowerArgs.contains("origin=@") || hasInlineMath(args))) {
+                replacedMech = "mxTeleport";
+            } else if (lowerMech.equals("velocity") && (lowerArgs.contains("origin=@") || hasInlineMath(args))) {
+                replacedMech = "mxVelocity";
             } else if ((lowerMech.equals("skill") || lowerMech.equals("metaskill"))
                     && (lowerArgs.contains("origin=@") || hasInlineMath(args))) {
                 replacedMech = "mxSkill";
@@ -149,6 +177,17 @@ public final class PackConverterEngine {
     }
 
     /**
+     * Pure testable helper rewriting {@code MythicMobsPremium} dependency references in a converted
+     * copy of {@code packinfo.yml} to {@code MythicExpansion} (never mutates original files).
+     */
+    public static String convertPackInfoContent(String raw) {
+        if (raw == null || raw.isEmpty()) {
+            return "";
+        }
+        return raw.replaceAll("(?i)\\bMythicMobsPremium\\b", "MythicExpansion");
+    }
+
+    /**
      * Converts all {@code .yml} / {@code .yaml} files in {@code sourceDir} into {@code outputDir}
      * non-destructively and generates {@code MIGRATION_REPORT.md}.
      */
@@ -185,6 +224,19 @@ public final class PackConverterEngine {
                 Path rel = sourceDir.relativize(src);
                 Path dst = outputDir.resolve(rel);
                 Files.createDirectories(dst.getParent());
+
+                String fileNameLower = src.getFileName().toString().toLowerCase(Locale.ROOT);
+                if (fileNameLower.equals("packinfo.yml") || fileNameLower.equals("packinfo.yaml")) {
+                    String original = Files.readString(src, StandardCharsets.UTF_8);
+                    String updated = convertPackInfoContent(original);
+                    if (!original.equals(updated)) {
+                        linesConverted++;
+                        reportLines.add("| `" + rel + "` | 1 | packinfo dependency `MythicMobsPremium` -> `MythicExpansion` (converted copy only) |");
+                    }
+                    Files.writeString(dst, updated, StandardCharsets.UTF_8);
+                    filesWritten++;
+                    continue;
+                }
 
                 List<String> inLines = Files.readAllLines(src, StandardCharsets.UTF_8);
                 List<String> outLines = new ArrayList<>(inLines.size());

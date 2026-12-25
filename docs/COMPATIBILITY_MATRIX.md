@@ -102,4 +102,34 @@ The following features are **MythicExpansion product extensions** and are explic
   - `mxOrbital` (`mxOrbit`), `mxMissile` (`mxHomingMissile`), `VectorMathEngine`, `mxExec` (`mxRun`, `mxDynamic`), `mxMoveIf` (`mxMoveTowardsConditional`).
   - `/mx convert <packPath>` (`PackConverterEngine`) — expanded non-destructive converter covering `showDialog`, `openCustomMenu`, `aura`/`terminable`, `metavariableskill`, `goToLocationConditional`, `@bound`, parameterized `skill`/`metaskill`, and `bonusDamage`/`tags`.
 
+---
+
+## 7. v3.0.0 Clean-Room Parity Completion (`T-01` → `T-15` & Folia)
+
+| Component | Type | Aliases | Roadmap ID | Tests | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `mxMeleeIf` | MECHANIC | `mxMeleeAttackIf`, `mxMeleeAttackConditional` | `T-01` | `V3AiAndTargeterTest` | Paper `Mob.attack`/`swingMainHand` conditional goal |
+| `mxArrowIf` | MECHANIC | `mxArrowAttackIf`, `mxArrowAttackConditional` | `T-01` | `V3AiAndTargeterTest` | Paper `RangedEntity` arrow goal |
+| `mxBowIf` | MECHANIC | `mxBowAttackIf`, `mxBowAttackConditional` | `T-01` | `V3AiAndTargeterTest` | Bow ranged goal with `chargeTicks` |
+| `mxCrossbowIf` | MECHANIC | `mxCrossbowAttackIf`, `mxCrossbowAttackConditional` | `T-01` | `V3AiAndTargeterTest` | Crossbow ranged goal with `chargeTicks` |
+| `mxMoveWithinIf` | MECHANIC | `mxMoveWithinConditional` | `T-01` | `V3AiAndTargeterTest` | Approach/retreat/hold distance band |
+| `AdaptiveAiThrottle` / `AsyncAiSnapshotExecutor` | RUNTIME | — | `T-02` | `V3AiAndTargeterTest` | Zero-NMS adaptive interval + bounded async snapshot scoring |
+| `@mxFilter` | TARGETER | `@mxTargetFilter` | `T-03` | `V3AiAndTargeterTest` | Condition filter wrapper with `fallback`, `sudo*`, `sort`, `limit` |
+| `/mx convert compile` | COMMAND | `packinfo.yml` | `T-04` | `V3AiAndTargeterTest` | Strips `MythicMobsPremium` dependency on copy & compiles `source-packs/` |
+| `mxHeal`, `mxPotion`, `mxParticle`, `mxSound`, `mxTeleport`, `mxVelocity` | MECHANIC | `mxMath*`, `mxSetVelocity` | `T-05` | `V3AiAndTargeterTest` | Inline math/origin common mechanics (`mxVelocity` alias moved off `mxDash`) |
+| `DialogEngine` v3 | ENGINE | `DIALOG_LIST`, `SERVER_LINKS`, `body-items`, `SELECT` | `T-06` | `V3DialogMenuAuraItemTest` | Fires `MxDialogOpenEvent` / `MxDialogClickEvent` |
+| `CustomMenuEngine` v3 | ENGINE | `?cond::text`, `lore-sections`, `refresh-interval-ticks` | `T-07` | `V3DialogMenuAuraItemTest` | Folia-safe live refresh with close/quit/shutdown cleanup |
+| `AuraEngine` v3 | ENGINE | `deep=true`, 6 components, 6 hooks | `T-08` | `V3DialogMenuAuraItemTest` | `GLOW`/`FLY`/`STUN`/`FEAR`/`STAT`/`CHUNK_LOAD`, block/interact/chat/input hooks |
+| Item Stats & MC 26.3 Components | GUI / CLI | `/mx items edit` | `T-09` | `SafeYamlPersistenceTest` | 16 MC 26.3 components + Stats editor GUI & CLI |
+| `CommandSkillEngine` v3 | ENGINE | `player-only: false` | `T-10` | `V3DialogMenuAuraItemTest` | Console / command-block / `@p` targeting |
+| Dynamic Options & Item Components | ENGINE | `MythicExpansion.DynamicOptions` / `.Components` | `T-11` | `V3DialogMenuAuraItemTest` | Mob `FollowRange`/`KnockbackResistance`/`MovementSpeed`/`Scale` + item `CustomModelData`/`MaxStackSize` |
+| `mxBullet` | MECHANIC | `mxDisplayBullet` | `T-12` | `V3BulletCameraPinFoliaTest` | Paper `ItemDisplay`/`TextDisplay` raycast bullets |
+| `mxCamera` | MECHANIC | `mxCinematic`, `/mx camera` | `T-13` | `V3BulletCameraPinFoliaTest` | `SPECTATOR` camera interpolation with guaranteed state restore |
+| `mxPin` | MECHANIC | `mxSetPin`, `/mx pin` | `T-14` | `V3BulletCameraPinFoliaTest` | Persistent `pins.yml` locations & regions |
+| `@mxEntitiesNearPin` | TARGETER | `@mxNearPin` | `T-14` | `V3BulletCameraPinFoliaTest` | Selects entities near a pinned location |
+| `@mxBlocksInPinRegion` | TARGETER | `@mxPinRegionBlocks` | `T-14` | `V3BulletCameraPinFoliaTest` | Selects block locations inside a pinned region |
+| `SchedulerAdapter` | RUNTIME | `folia-supported: true` | `T-15` | `V3BulletCameraPinFoliaTest` | Auto-detects Folia vs Paper across scheduled engines |
+
+- **Verified Release Artifact:** `releases/MythicExpansion-3.0.0.jar` (`681K`, SHA-256 `efd4cd3ec62c1dc0e6e1fc0dc416ca04eb000137e0e389e77e152331b836e2ef`, `0` `io/lumine/` entries, `101/101` JUnit 5 tests passing, `55` registered component descriptors).
+
 

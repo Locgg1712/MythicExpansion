@@ -42,8 +42,55 @@ public final class MxAuraMechanic implements ITargetedEntitySkill, INoTargetSkil
                 mlc.getString(new String[]{"onAttackSkill", "onAttack", "oa"}, ""),
                 mlc.getString(new String[]{"onShootSkill", "onShoot", "osh"}, ""),
                 mlc.getString(new String[]{"onDeathSkill", "onDeath", "od"}, ""),
-                mlc.getBoolean(new String[]{"rebound", "reboundProjectiles", "reflect"}, false)
+                mlc.getBoolean(new String[]{"rebound", "reboundProjectiles", "reflect"}, false),
+                mlc.getBoolean(new String[]{"deep", "terminateChildren", "cascade"}, false),
+                parseComponents(mlc.getString(new String[]{"components", "comp", "effects"}, "")),
+                parseStatModifiers(mlc.getString(new String[]{"statModifiers", "stats", "stat"}, "")),
+                mlc.getString(new String[]{"parentAura", "parent", "pa"}, ""),
+                mlc.getString(new String[]{"onBlockBreakSkill", "onBlockBreak", "obb"}, ""),
+                mlc.getString(new String[]{"onBlockPlaceSkill", "onBlockPlace", "obp"}, ""),
+                mlc.getString(new String[]{"onInteractSkill", "onInteract", "oint"}, ""),
+                mlc.getString(new String[]{"onLeftClickSkill", "onLeftClick", "olc"}, ""),
+                mlc.getString(new String[]{"onChatSkill", "onChat", "och"}, ""),
+                mlc.getString(new String[]{"onPlayerInputSkill", "onInput", "onPlayerInput", "opi"}, "")
         );
+    }
+
+    public static java.util.Set<String> parseComponents(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return java.util.Set.of();
+        }
+        java.util.Set<String> set = new java.util.LinkedHashSet<>();
+        for (String part : raw.split("[,;]")) {
+            String trimmed = part.trim().toUpperCase(java.util.Locale.ROOT);
+            if (!trimmed.isEmpty()) {
+                set.add(trimmed);
+            }
+        }
+        return set;
+    }
+
+    public static java.util.Map<String, Double> parseStatModifiers(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return java.util.Map.of();
+        }
+        java.util.Map<String, Double> map = new java.util.LinkedHashMap<>();
+        for (String part : raw.split("[,;]")) {
+            String trimmed = part.trim();
+            int sep = trimmed.indexOf(':');
+            if (sep <= 0) sep = trimmed.indexOf('=');
+            if (sep <= 0 || sep >= trimmed.length() - 1) continue;
+            String key = trimmed.substring(0, sep).trim().toUpperCase(java.util.Locale.ROOT);
+            try {
+                double val = Double.parseDouble(trimmed.substring(sep + 1).trim());
+                if (Double.isFinite(val)) {
+                    map.put(key, val);
+                }
+            } catch (NumberFormatException ignored) {
+                // Skip invalid number entries
+            }
+        }
+        return map;
     }
 
     @Override

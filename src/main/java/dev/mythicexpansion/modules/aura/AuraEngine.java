@@ -1,6 +1,7 @@
 package dev.mythicexpansion.modules.aura;
 
 import dev.mythicexpansion.core.integration.MythicMobsContextBuilder;
+import dev.mythicexpansion.core.scheduler.SchedulerAdapter;
 import dev.mythicexpansion.modules.skill.MetaSkillParameterService;
 import dev.mythicexpansion.modules.targeter.ConditionExpressionParser;
 import dev.mythicexpansion.modules.targeter.TargeterConditionEvaluator;
@@ -11,15 +12,28 @@ import io.lumine.mythic.bukkit.BukkitAdapter;
 import io.lumine.mythic.bukkit.MythicBukkit;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Registry;
+import org.bukkit.World;
+import org.bukkit.attribute.Attributable;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
-import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.LongSupplier;
@@ -49,7 +63,17 @@ public final class AuraEngine {
             String onAttackSkill,
             String onShootSkill,
             String onDeathSkill,
-            boolean reboundProjectiles
+            boolean reboundProjectiles,
+            boolean deep,
+            java.util.Set<String> components,
+            Map<String, Double> statModifiers,
+            String parentAura,
+            String onBlockBreakSkill,
+            String onBlockPlaceSkill,
+            String onInteractSkill,
+            String onLeftClickSkill,
+            String onChatSkill,
+            String onPlayerInputSkill
     ) {
         public AuraConfig {
             name = (name == null || name.isBlank()) ? "mx_aura" : name.trim().toLowerCase(Locale.ROOT);
@@ -65,6 +89,41 @@ public final class AuraEngine {
             onAttackSkill = onAttackSkill == null ? "" : onAttackSkill.trim();
             onShootSkill = onShootSkill == null ? "" : onShootSkill.trim();
             onDeathSkill = onDeathSkill == null ? "" : onDeathSkill.trim();
+            components = components == null ? java.util.Set.of() : java.util.Set.copyOf(components);
+            statModifiers = statModifiers == null ? Map.of() : Map.copyOf(statModifiers);
+            parentAura = parentAura == null ? "" : parentAura.trim().toLowerCase(Locale.ROOT);
+            onBlockBreakSkill = onBlockBreakSkill == null ? "" : onBlockBreakSkill.trim();
+            onBlockPlaceSkill = onBlockPlaceSkill == null ? "" : onBlockPlaceSkill.trim();
+            onInteractSkill = onInteractSkill == null ? "" : onInteractSkill.trim();
+            onLeftClickSkill = onLeftClickSkill == null ? "" : onLeftClickSkill.trim();
+            onChatSkill = onChatSkill == null ? "" : onChatSkill.trim();
+            onPlayerInputSkill = onPlayerInputSkill == null ? "" : onPlayerInputSkill.trim();
+        }
+
+        public AuraConfig(
+                String name,
+                int durationTicks,
+                int intervalTicks,
+                int maxStacks,
+                int charges,
+                String onStartSkill,
+                String onTickSkill,
+                String onEndSkill,
+                String terminateConditionsRaw,
+                String onTerminateSkill,
+                boolean cancelOnDeath,
+                boolean cancelOnDamage,
+                boolean cancelOnMove,
+                String onAttackSkill,
+                String onShootSkill,
+                String onDeathSkill,
+                boolean reboundProjectiles
+        ) {
+            this(name, durationTicks, intervalTicks, maxStacks, charges,
+                    onStartSkill, onTickSkill, onEndSkill, terminateConditionsRaw, onTerminateSkill,
+                    cancelOnDeath, cancelOnDamage, cancelOnMove,
+                    onAttackSkill, onShootSkill, onDeathSkill, reboundProjectiles,
+                    false, java.util.Set.of(), Map.of(), "", "", "", "", "", "", "");
         }
 
         public AuraConfig(
@@ -106,6 +165,13 @@ public final class AuraEngine {
         public int stacks;
         public int elapsedTicks;
         public Location startLocation;
+        public Boolean previousGlow;
+        public Boolean previousAllowFlight;
+        public final List<AttributeModifierRecord> appliedModifiers = new ArrayList<>();
+        public World ticketWorld;
+        public int ticketChunkX;
+        public int ticketChunkZ;
+        public boolean hasChunkTicket;
 
         ActiveAura(UUID targetId, AuraConfig config, SkillMetadata originMeta,
                    ConditionExpressionParser.ConditionNode terminateNode, long nowMillis, Location startLocation) {
@@ -121,12 +187,16 @@ public final class AuraEngine {
         }
     }
 
+    public record AttributeModifierRecord(Attribute attribute, NamespacedKey key) {}
+
     private final Plugin plugin;
     private final TargeterConditionEvaluator conditionEvaluator;
     private final MetaSkillParameterService skillService;
     private final LongSupplier clockMillis;
     private final Map<UUID, Map<String, ActiveAura>> activeByEntity = new ConcurrentHashMap<>();
-    private BukkitTask tickTask;
+    private final Set<UUID> stunnedEntities = ConcurrentHashMap.newKeySet();
+    private SchedulerAdapter schedulerAdapter;
+    private SchedulerAdapter.CancellableTask tickTask;
 
     public AuraEngine(
             Plugin plugin,
@@ -146,6 +216,34 @@ public final class AuraEngine {
         this.conditionEvaluator = conditionEvaluator;
         this.skillService = skillService;
         this.clockMillis = clockMillis != null ? clockMillis : System::currentTimeMillis;
+        this.schedulerAdapter = new SchedulerAdapter();
+    }
+
+    public void setSchedulerAdapter(SchedulerAdapter schedulerAdapter) {
+        if (schedulerAdapter != null) {
+            this.schedulerAdapter = schedulerAdapter;
+        }
+    }
+
+    public boolean isStunned(UUID entityId) {
+        return entityId != null && stunnedEntities.contains(entityId);
+    }
+
+    /**
+     * Pure testable helper computing a flee velocity pointing away from a threat location.
+     */
+    public static Vector computeFearVelocity(Location entityLoc, Location threatLoc, double speed) {
+        if (entityLoc == null || threatLoc == null) {
+            return new Vector(0, 0, 0);
+        }
+        double dx = entityLoc.getX() - threatLoc.getX();
+        double dz = entityLoc.getZ() - threatLoc.getZ();
+        double len = Math.hypot(dx, dz);
+        double effectiveSpeed = Double.isFinite(speed) && speed > 0 ? speed : 0.35;
+        if (len < 1e-4) {
+            return new Vector(effectiveSpeed, 0.08, 0);
+        }
+        return new Vector((dx / len) * effectiveSpeed, 0.08, (dz / len) * effectiveSpeed);
     }
 
     /**
@@ -193,6 +291,7 @@ public final class AuraEngine {
         SkillMetadata clonedMeta = originMeta != null ? originMeta.deepClone() : null;
         ActiveAura created = new ActiveAura(targetId, config, clonedMeta, node, now, startLocation);
         map.put(key, created);
+        applyComponents(created);
         fireSkill(created, config.onStartSkill());
         ensureTaskRunning();
         return created;
@@ -232,25 +331,50 @@ public final class AuraEngine {
 
     /**
      * Removes an aura immediately, invoking {@code onTerminateSkill} if terminated or {@code onEndSkill} otherwise.
+     * When the aura has {@code deep=true}, recursively terminates all active child auras whose {@code parentAura}
+     * matches this aura's name.
      */
     public boolean removeAura(UUID entityId, String auraName, boolean terminated) {
+        return removeAuraInternal(entityId, auraName, terminated, new HashSet<>());
+    }
+
+    private boolean removeAuraInternal(UUID entityId, String auraName, boolean terminated, Set<String> visited) {
         if (entityId == null || auraName == null || auraName.isBlank()) {
+            return false;
+        }
+        String normalized = auraName.trim().toLowerCase(Locale.ROOT);
+        String visitKey = entityId + ":" + normalized;
+        if (!visited.add(visitKey)) {
             return false;
         }
         Map<String, ActiveAura> map = activeByEntity.get(entityId);
         if (map == null) {
             return false;
         }
-        ActiveAura removed = map.remove(auraName.trim().toLowerCase(Locale.ROOT));
+        ActiveAura removed = map.remove(normalized);
         if (removed == null) {
             return false;
         }
         if (map.isEmpty()) {
             activeByEntity.remove(entityId);
         }
+        revertComponents(removed);
         fireSkill(removed, terminated && !removed.config.onTerminateSkill().isBlank()
                 ? removed.config.onTerminateSkill()
                 : removed.config.onEndSkill());
+        if (removed.config.deep()) {
+            List<Map.Entry<UUID, String>> children = new ArrayList<>();
+            for (Map.Entry<UUID, Map<String, ActiveAura>> outer : activeByEntity.entrySet()) {
+                for (ActiveAura candidate : outer.getValue().values()) {
+                    if (normalized.equals(candidate.config.parentAura())) {
+                        children.add(Map.entry(outer.getKey(), candidate.config.name()));
+                    }
+                }
+            }
+            for (Map.Entry<UUID, String> child : children) {
+                removeAuraInternal(child.getKey(), child.getValue(), true, visited);
+            }
+        }
         return true;
     }
 
@@ -399,11 +523,80 @@ public final class AuraEngine {
         return false;
     }
 
+    /**
+     * Triggers {@code onBlockBreakSkill} for active auras on a player breaking a block.
+     */
+    public List<String> onBlockBreak(UUID playerId) {
+        return dispatchAuraHook(playerId, cfg -> cfg.onBlockBreakSkill(), Map.of());
+    }
+
+    /**
+     * Triggers {@code onBlockPlaceSkill} for active auras on a player placing a block.
+     */
+    public List<String> onBlockPlace(UUID playerId) {
+        return dispatchAuraHook(playerId, cfg -> cfg.onBlockPlaceSkill(), Map.of());
+    }
+
+    /**
+     * Triggers {@code onInteractSkill} for active auras on a player interacting.
+     */
+    public List<String> onInteract(UUID playerId) {
+        return dispatchAuraHook(playerId, cfg -> cfg.onInteractSkill(), Map.of());
+    }
+
+    /**
+     * Triggers {@code onLeftClickSkill} for active auras on a player left-clicking.
+     */
+    public List<String> onLeftClick(UUID playerId) {
+        return dispatchAuraHook(playerId, cfg -> cfg.onLeftClickSkill(), Map.of());
+    }
+
+    /**
+     * Triggers {@code onChatSkill} for active auras on a player sending a chat message.
+     */
+    public List<String> onChat(UUID playerId, String message) {
+        return dispatchAuraHook(playerId, cfg -> cfg.onChatSkill(),
+                Map.of("chat_message", message == null ? "" : message));
+    }
+
+    /**
+     * Triggers {@code onPlayerInputSkill} for active auras on Paper {@code PlayerInputEvent}.
+     */
+    public List<String> onPlayerInput(UUID playerId, String inputSummary) {
+        return dispatchAuraHook(playerId, cfg -> cfg.onPlayerInputSkill(),
+                Map.of("input", inputSummary == null ? "" : inputSummary));
+    }
+
+    private List<String> dispatchAuraHook(
+            UUID entityId,
+            java.util.function.Function<AuraConfig, String> skillExtractor,
+            Map<String, String> extraParams
+    ) {
+        if (entityId == null) return List.of();
+        Map<String, ActiveAura> map = activeByEntity.get(entityId);
+        if (map == null || map.isEmpty()) return List.of();
+        long now = clockMillis.getAsLong();
+        List<String> triggered = new ArrayList<>();
+        Entity entity = safeGetEntity(entityId);
+        for (ActiveAura aura : new ArrayList<>(map.values())) {
+            if (now >= aura.expiresAtMillis) continue;
+            String skill = skillExtractor.apply(aura.config);
+            if (skill != null && !skill.isBlank()) {
+                triggered.add(skill);
+                if (entity != null) {
+                    fireSkill(aura, skill, entity, extraParams);
+                }
+            }
+        }
+        return triggered;
+    }
+
     public void clearEntity(UUID entityId) {
         if (entityId == null) return;
         Map<String, ActiveAura> map = activeByEntity.remove(entityId);
         if (map != null) {
             for (ActiveAura aura : map.values()) {
+                revertComponents(aura);
                 if (aura.config.cancelOnDeath()) {
                     fireSkill(aura, aura.config.onTerminateSkill().isBlank()
                             ? aura.config.onEndSkill()
@@ -411,6 +604,7 @@ public final class AuraEngine {
                 }
             }
         }
+        stunnedEntities.remove(entityId);
     }
 
     public void shutdown() {
@@ -418,7 +612,13 @@ public final class AuraEngine {
             tickTask.cancel();
             tickTask = null;
         }
+        for (Map<String, ActiveAura> map : activeByEntity.values()) {
+            for (ActiveAura aura : map.values()) {
+                revertComponents(aura);
+            }
+        }
         activeByEntity.clear();
+        stunnedEntities.clear();
     }
 
     public int getActiveCount() {
@@ -453,7 +653,7 @@ public final class AuraEngine {
             return;
         }
         try {
-            tickTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tickAll, 1L, 1L);
+            tickTask = schedulerAdapter.runGlobalRepeating(plugin, this::tickAll, 1L, 1L);
         } catch (Throwable ignored) {
             // Safe when invoked in headless JUnit tests without a live Paper scheduler
         }
@@ -474,7 +674,11 @@ public final class AuraEngine {
             UUID entityId = entry.getKey();
             Entity entity = safeGetEntity(entityId);
             if (entity == null || !entity.isValid() || entity.isDead()) {
+                for (ActiveAura aura : entry.getValue().values()) {
+                    revertComponents(aura);
+                }
                 outer.remove();
+                stunnedEntities.remove(entityId);
                 continue;
             }
             Iterator<Map.Entry<String, ActiveAura>> inner = entry.getValue().entrySet().iterator();
@@ -485,12 +689,14 @@ public final class AuraEngine {
                 TickOutcome outcome = evaluateTick(aura, now, terminateMatched);
                 if (outcome != TickOutcome.CONTINUE) {
                     inner.remove();
+                    revertComponents(aura);
                     String endSkill = (outcome == TickOutcome.TERMINATED && !aura.config.onTerminateSkill().isBlank())
                             ? aura.config.onTerminateSkill()
                             : aura.config.onEndSkill();
                     fireSkill(aura, endSkill, entity);
                     continue;
                 }
+                tickComponents(aura, entity);
                 if (aura.elapsedTicks % aura.config.intervalTicks() == 0) {
                     fireSkill(aura, aura.config.onTickSkill(), entity);
                 }
@@ -499,6 +705,137 @@ public final class AuraEngine {
                 outer.remove();
             }
         }
+    }
+
+    private void applyComponents(ActiveAura aura) {
+        if (aura == null || aura.config.components().isEmpty()) {
+            return;
+        }
+        Set<String> comps = aura.config.components();
+        if (comps.contains("STUN")) {
+            stunnedEntities.add(aura.targetId);
+        }
+        Entity entity = safeGetEntity(aura.targetId);
+        if (entity == null) {
+            return;
+        }
+        if (comps.contains("GLOW")) {
+            aura.previousGlow = entity.isGlowing();
+            entity.setGlowing(true);
+        }
+        if (comps.contains("FLY") && entity instanceof Player player) {
+            aura.previousAllowFlight = player.getAllowFlight();
+            player.setAllowFlight(true);
+        }
+        if (comps.contains("STAT") && entity instanceof Attributable attributable && plugin != null) {
+            for (Map.Entry<String, Double> stat : aura.config.statModifiers().entrySet()) {
+                Attribute attr = resolveAttribute(stat.getKey());
+                if (attr == null) continue;
+                AttributeInstance inst = attributable.getAttribute(attr);
+                if (inst == null) continue;
+                String safeKey = "mx_aura_" + aura.config.name().replaceAll("[^a-z0-9_.-]", "_")
+                        + "_" + stat.getKey().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_.-]", "_");
+                NamespacedKey key = new NamespacedKey(plugin, safeKey);
+                inst.removeModifier(key);
+                inst.addTransientModifier(new AttributeModifier(key, stat.getValue(), AttributeModifier.Operation.ADD_NUMBER));
+                aura.appliedModifiers.add(new AttributeModifierRecord(attr, key));
+            }
+        }
+        if (comps.contains("CHUNK_LOAD") && plugin != null && entity.getLocation().getWorld() != null) {
+            World world = entity.getLocation().getWorld();
+            int cx = entity.getLocation().getBlockX() >> 4;
+            int cz = entity.getLocation().getBlockZ() >> 4;
+            if (world.addPluginChunkTicket(cx, cz, plugin)) {
+                aura.ticketWorld = world;
+                aura.ticketChunkX = cx;
+                aura.ticketChunkZ = cz;
+                aura.hasChunkTicket = true;
+            }
+        }
+    }
+
+    private void tickComponents(ActiveAura aura, Entity entity) {
+        Set<String> comps = aura.config.components();
+        if (comps.isEmpty()) {
+            return;
+        }
+        if (comps.contains("FEAR") && aura.originMeta != null && aura.originMeta.getCaster() != null
+                && aura.originMeta.getCaster().getEntity() != null) {
+            Entity caster = aura.originMeta.getCaster().getEntity().getBukkitEntity();
+            if (caster != null && caster.getWorld().equals(entity.getWorld())) {
+                entity.setVelocity(computeFearVelocity(entity.getLocation(), caster.getLocation(), 0.35));
+            }
+        }
+        if (comps.contains("CHUNK_LOAD") && plugin != null && entity.getLocation().getWorld() != null) {
+            World world = entity.getLocation().getWorld();
+            int cx = entity.getLocation().getBlockX() >> 4;
+            int cz = entity.getLocation().getBlockZ() >> 4;
+            if (!aura.hasChunkTicket || !world.equals(aura.ticketWorld)
+                    || cx != aura.ticketChunkX || cz != aura.ticketChunkZ) {
+                releaseChunkTicket(aura);
+                if (world.addPluginChunkTicket(cx, cz, plugin)) {
+                    aura.ticketWorld = world;
+                    aura.ticketChunkX = cx;
+                    aura.ticketChunkZ = cz;
+                    aura.hasChunkTicket = true;
+                }
+            }
+        }
+    }
+
+    private void revertComponents(ActiveAura aura) {
+        if (aura == null || aura.config.components().isEmpty()) {
+            return;
+        }
+        if (aura.config.components().contains("STUN")) {
+            stunnedEntities.remove(aura.targetId);
+        }
+        Entity entity = safeGetEntity(aura.targetId);
+        if (entity != null) {
+            if (aura.previousGlow != null) {
+                entity.setGlowing(aura.previousGlow);
+            }
+            if (aura.previousAllowFlight != null && entity instanceof Player player) {
+                player.setAllowFlight(aura.previousAllowFlight);
+                if (!aura.previousAllowFlight) {
+                    player.setFlying(false);
+                }
+            }
+            if (!aura.appliedModifiers.isEmpty() && entity instanceof Attributable attributable) {
+                for (AttributeModifierRecord rec : aura.appliedModifiers) {
+                    AttributeInstance inst = attributable.getAttribute(rec.attribute());
+                    if (inst != null) {
+                        inst.removeModifier(rec.key());
+                    }
+                }
+                aura.appliedModifiers.clear();
+            }
+        }
+        releaseChunkTicket(aura);
+    }
+
+    private void releaseChunkTicket(ActiveAura aura) {
+        if (aura.hasChunkTicket && aura.ticketWorld != null && plugin != null) {
+            try {
+                aura.ticketWorld.removePluginChunkTicket(aura.ticketChunkX, aura.ticketChunkZ, plugin);
+            } catch (Throwable ignored) {
+                // Safe if world unloaded
+            }
+            aura.hasChunkTicket = false;
+            aura.ticketWorld = null;
+        }
+    }
+
+    private static Attribute resolveAttribute(String rawName) {
+        if (rawName == null || rawName.isBlank()) {
+            return null;
+        }
+        String key = rawName.trim().toLowerCase(Locale.ROOT).replace("generic_", "");
+        Attribute direct = Registry.ATTRIBUTE.get(NamespacedKey.minecraft(key));
+        if (direct != null) {
+            return direct;
+        }
+        return Registry.ATTRIBUTE.get(NamespacedKey.minecraft("generic_" + key));
     }
 
     private boolean checkTerminate(ActiveAura aura, Entity entity) {
@@ -521,21 +858,31 @@ public final class AuraEngine {
         }
         Entity entity = safeGetEntity(aura.targetId);
         if (entity != null) {
-            fireSkill(aura, skillName, entity);
+            fireSkill(aura, skillName, entity, Map.of());
         }
     }
 
     private void fireSkill(ActiveAura aura, String skillName, Entity entity) {
+        fireSkill(aura, skillName, entity, Map.of());
+    }
+
+    private void fireSkill(ActiveAura aura, String skillName, Entity entity, Map<String, String> extraParams) {
         if (skillName == null || skillName.isBlank() || skillService == null || aura.originMeta == null) {
             return;
         }
         AbstractEntity adapted = BukkitAdapter.adapt(entity);
+        Map<String, String> params = new LinkedHashMap<>();
+        params.put("aura", aura.config.name());
+        params.put("aura_stacks", String.valueOf(aura.stacks));
+        if (extraParams != null && !extraParams.isEmpty()) {
+            params.putAll(extraParams);
+        }
         skillService.invokeSkill(
                 skillName,
                 aura.originMeta,
                 adapted,
                 adapted != null ? adapted.getLocation() : null,
-                Map.of("aura", aura.config.name(), "aura_stacks", String.valueOf(aura.stacks)),
+                params,
                 true,
                 null
         );

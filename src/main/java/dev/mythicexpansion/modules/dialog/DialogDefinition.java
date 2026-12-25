@@ -17,12 +17,16 @@ public record DialogDefinition(
         int columns,
         List<DialogInputDef> inputs,
         List<DialogButtonDef> buttons,
-        DialogButtonDef exitButton
+        DialogButtonDef exitButton,
+        List<DialogBodyItemDef> bodyItems,
+        List<String> dialogListIds
 ) {
     public enum DialogKind {
         NOTICE,
         CONFIRMATION,
-        MULTI_ACTION;
+        MULTI_ACTION,
+        DIALOG_LIST,
+        SERVER_LINKS;
 
         public static DialogKind parse(String raw) {
             if (raw == null || raw.isBlank()) {
@@ -31,8 +35,26 @@ public record DialogDefinition(
             return switch (raw.trim().toUpperCase(Locale.ROOT).replace('-', '_')) {
                 case "CONFIRMATION", "CONFIRM" -> CONFIRMATION;
                 case "MULTI_ACTION", "MULTIACTION", "MULTI", "LIST" -> MULTI_ACTION;
+                case "DIALOG_LIST", "DIALOGLIST" -> DIALOG_LIST;
+                case "SERVER_LINKS", "SERVERLINKS", "LINKS" -> SERVER_LINKS;
                 default -> NOTICE;
             };
+        }
+    }
+
+    public record DialogBodyItemDef(
+            String material,
+            String description,
+            boolean showDecorations,
+            boolean showTooltip,
+            int width,
+            int height
+    ) {
+        public DialogBodyItemDef {
+            material = (material == null || material.isBlank()) ? "STONE" : material.trim().toUpperCase(Locale.ROOT);
+            description = description == null ? "" : description;
+            width = Math.max(8, Math.min(256, width <= 0 ? 16 : width));
+            height = Math.max(8, Math.min(256, height <= 0 ? 16 : height));
         }
     }
 
@@ -42,7 +64,8 @@ public record DialogDefinition(
             String label,
             String initial,
             float min,
-            float max
+            float max,
+            List<String> options
     ) {
         public DialogInputDef {
             key = (key == null || key.isBlank()) ? "input" : key.trim();
@@ -51,6 +74,11 @@ public record DialogDefinition(
             initial = initial == null ? "" : initial;
             if (!Float.isFinite(min)) min = 0.0f;
             if (!Float.isFinite(max) || max <= min) max = min + 100.0f;
+            options = options == null ? List.of() : List.copyOf(options);
+        }
+
+        public DialogInputDef(String key, String kind, String label, String initial, float min, float max) {
+            this(key, kind, label, initial, min, max, List.of());
         }
     }
 
@@ -81,5 +109,24 @@ public record DialogDefinition(
         columns = Math.max(1, Math.min(4, columns <= 0 ? 2 : columns));
         inputs = inputs == null ? List.of() : List.copyOf(inputs);
         buttons = buttons == null ? List.of() : List.copyOf(buttons);
+        bodyItems = bodyItems == null ? List.of() : List.copyOf(bodyItems);
+        dialogListIds = dialogListIds == null ? List.of() : List.copyOf(dialogListIds);
+    }
+
+    public DialogDefinition(
+            String id,
+            DialogKind kind,
+            String title,
+            String externalTitle,
+            List<String> bodyLines,
+            boolean canCloseWithEscape,
+            boolean pause,
+            int columns,
+            List<DialogInputDef> inputs,
+            List<DialogButtonDef> buttons,
+            DialogButtonDef exitButton
+    ) {
+        this(id, kind, title, externalTitle, bodyLines, canCloseWithEscape, pause, columns,
+                inputs, buttons, exitButton, List.of(), List.of());
     }
 }

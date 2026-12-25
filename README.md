@@ -19,13 +19,27 @@
 ```bash
 ./gradlew build
 ```
-Output JAR: `build/libs/MythicExpansion-2.0.0.jar`
+Output JAR: `build/libs/MythicExpansion-3.0.0.jar` (release copy: `releases/MythicExpansion-3.0.0.jar`, `folia-supported: true`)
+
+## What's New in v3.0.0 (`T-01` → `T-15` Clean-Room Parity + Folia)
+- **10/10 Conditional AI Goals (`T-01`):** Added `mxMeleeIf`, `mxArrowIf`, `mxBowIf`, `mxCrossbowIf`, and `mxMoveWithinIf` alongside the existing 5 goals.
+- **Zero-NMS AI Performance (`T-02`):** `AdaptiveAiThrottle` + `AsyncAiSnapshotExecutor` (bounded daemon worker pool, configurable under `ai.adaptive-throttling`).
+- **General Targeter Wrapper (`T-03`):** `@mxFilter{targeter=@...;conditions="...";fallback=@...;sudoParent;sudoOwner;sudoTrigger;sort;limit}`.
+- **Pack Converter & Source-Pack Compiler (`T-04`):** `packinfo.yml` `MythicMobsPremium` dependency stripping + `/mx convert compile [packName]`.
+- **6 Dedicated Common Mechanics (`T-05`):** `mxHeal`, `mxPotion`, `mxParticle`, `mxSound`, `mxTeleport`, `mxVelocity` with inline math and origin support.
+- **Dialog & Menu v3 (`T-06`, `T-07`):** `DIALOG_LIST`, `SERVER_LINKS`, `body-items`, `SELECT` dropdowns, `MxDialogOpenEvent`/`MxDialogClickEvent`, conditional lore (`?cond::text` & `lore-sections`), and live `refresh-interval-ticks`.
+- **Aura v3 (`T-08`):** `deep=true` recursive child termination, `GLOW`/`FLY`/`STUN`/`FEAR`/`STAT`/`CHUNK_LOAD` components, and 6 new hooks (`onBlockBreak`, `onBlockPlace`, `onInteract`, `onLeftClick`, `onChat`, `onPlayerInput`).
+- **Item Stats & MC 26.3 Components Editors (`T-09`):** New GUI submenus + CLI quick-edit `/mx items edit <item> <lore|enchants|stats|components>`.
+- **Console CommandSkills & Dynamic Stats (`T-10`, `T-11`):** `player-only: false` (`@p` / player name / command-block targeting), `MythicExpansion.DynamicOptions` on mobs, and `MythicExpansion.Components` (`CustomModelData`, `MaxStackSize`).
+- **Next-Gen Systems (`T-12`–`T-14`):** `mxBullet` (3D `ItemDisplay`/`TextDisplay` raycast bullets), `mxCamera` (`/mx camera` cinematic paths), and `mxPin` + `@mxEntitiesNearPin` / `@mxBlocksInPinRegion` (`/mx pin`).
+- **Folia Support (`T-15`):** `SchedulerAdapter` auto-detecting Folia/Paper + `folia-supported: true` in `plugin.yml`.
 
 ## Documentation & Examples
 - [Sổ Tay Wiki & Hướng Dẫn Tiếng Việt](docs/WIKI_HUONG_DAN_TIENG_VIET.md)
 - [Master Specification](docs/MythicExpansion_Master_Specification.md)
 - [Premium Parity Gap Analysis (5.14.0 Addendum)](docs/MythicExpansion_Premium_Parity_Gap_Analysis.md)
 - [Compatibility Matrix & 5.14.0 Parity Audit](docs/COMPATIBILITY_MATRIX.md)
+- [Premium vs v3.0.0 Full Parity Audit (58 Bytecode Gates)](docs/PREMIUM_PARITY_AUDIT_V2.md)
 - [Behavioral Specifications](docs/BEHAVIORAL_SPECIFICATIONS.md)
 - [Administrator Guide](docs/ADMIN_GUIDE.md)
 - [Developer Guide](docs/DEVELOPER_GUIDE.md)

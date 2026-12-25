@@ -2,7 +2,8 @@ name: MythicExpansion
 version: '${version}'
 main: dev.mythicexpansion.MythicExpansionPlugin
 api-version: '1.21'
-description: Independent production-quality extension for MythicMobs Free providing math/expression skills, elemental damage, scaling, bouncing projectiles, chain missiles, raytracing, custom AI goals, optional WorldEdit/FAWE mechanics, and an in-game GUI editor.
+folia-supported: true
+description: Independent production-quality extension for MythicMobs Free providing math/expression skills, elemental damage, scaling, bouncing projectiles, chain missiles, raytracing, custom AI goals, optional WorldEdit/FAWE mechanics, physical display bullets, cinematics, pins, Folia support, and an in-game GUI editor.
 authors:
   - MythicExpansion Contributors
 depend:
@@ -16,8 +17,8 @@ softdepend:
 
 commands:
   mx:
-    description: MythicExpansion management, custom menus, dialogs, command skills, and GUI editor command
-    usage: /mx <menu|dialog|cmdskill|mobs|items|spawners|weapon|convert|reload|debug|version>
+    description: MythicExpansion management, custom menus, dialogs, command skills, cinematics, pins, and GUI editor command
+    usage: /mx <menu|dialog|cmdskill|camera|pin|mobs|items|spawners|weapon|convert|reload|debug|version>
     aliases:
       - mythicexpansion
     permission: mythicexpansion.use
@@ -34,6 +35,8 @@ permissions:
       mythicexpansion.convert: true
       mythicexpansion.dialog: true
       mythicexpansion.cmdskill: true
+      mythicexpansion.camera: true
+      mythicexpansion.pin: true
       mythicexpansion.weapon.give: true
       mythicexpansion.gui.menu: true
       mythicexpansion.gui.custommenu: true
@@ -63,6 +66,12 @@ permissions:
     default: op
   mythicexpansion.cmdskill:
     description: Allows listing and reloading CommandSkills via /mx cmdskill
+    default: op
+  mythicexpansion.camera:
+    description: Allows listing, playing, and stopping camera cinematics via /mx camera
+    default: op
+  mythicexpansion.pin:
+    description: Allows managing pinned locations and regions via /mx pin
     default: op
   mythicexpansion.weapon.give:
     description: Allows listing and giving registered RPG class weapons via /mx weapon

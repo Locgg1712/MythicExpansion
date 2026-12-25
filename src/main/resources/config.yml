@@ -85,6 +85,12 @@ worldedit:
 ai:
   goal-tick-interval: 2
   max-detection-range: 64.0
+  adaptive-throttling:
+    enabled: true
+    near-radius: 16.0
+    far-radius: 48.0
+    max-tick-interval: 10
+    async-worker-threads: 2
 
 gui:
   backup-directory: "backups"
@@ -106,3 +112,9 @@ dialogs:
 
 commands:
   directory: "commands"
+
+cinematics:
+  directory: "cinematics"
+
+source-packs:
+  directory: "source-packs"

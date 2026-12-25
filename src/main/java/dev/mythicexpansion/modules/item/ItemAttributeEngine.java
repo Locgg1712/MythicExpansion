@@ -272,6 +272,80 @@ public final class ItemAttributeEngine {
         };
     }
 
+    /**
+     * Evaluates an integer-valued {@code MythicExpansion.Components} expression safely and clamps to {@code [min, max]}.
+     */
+    public int evaluateComponentInt(String expr, VariableContext context, int min, int max, int fallback) {
+        if (expr == null || expr.isBlank() || variableResolver == null) {
+            return fallback;
+        }
+        double val = variableResolver.resolveDouble(expr.trim(), context, Double.NaN);
+        if (!Double.isFinite(val)) {
+            return fallback;
+        }
+        int rounded = (int) Math.round(val);
+        return Math.max(min, Math.min(max, rounded));
+    }
+
+    /**
+     * Parses dynamic component expressions under {@code <Item>.MythicExpansion.Components}
+     * (currently {@code CustomModelData} and {@code MaxStackSize}).
+     */
+    public static Map<String, String> parseComponentRulesFromSection(ConfigurationSection itemSection) {
+        if (itemSection == null) {
+            return Map.of();
+        }
+        ConfigurationSection compSec = itemSection.getConfigurationSection("MythicExpansion.Components");
+        if (compSec == null) {
+            return Map.of();
+        }
+        Map<String, String> map = new java.util.LinkedHashMap<>();
+        for (String key : compSec.getKeys(false)) {
+            Object raw = compSec.get(key);
+            if (raw != null) {
+                String val = String.valueOf(raw).trim();
+                if (!val.isEmpty()) {
+                    map.put(key.trim(), val);
+                }
+            }
+        }
+        return Map.copyOf(map);
+    }
+
+    /**
+     * Evaluates and applies {@code MythicExpansion.Components} entries onto a generated {@link ItemStack}.
+     */
+    public boolean applyComponentRules(ItemStack stack, Map<String, String> rules, VariableContext context) {
+        if (stack == null || rules == null || rules.isEmpty()) {
+            return false;
+        }
+        ItemMeta meta = stack.getItemMeta();
+        if (meta == null) {
+            return false;
+        }
+        boolean modified = false;
+        for (Map.Entry<String, String> entry : rules.entrySet()) {
+            String key = entry.getKey().toLowerCase(Locale.ROOT).replace("_", "").replace("-", "");
+            if ("custommodeldata".equals(key)) {
+                int cmd = evaluateComponentInt(entry.getValue(), context, 0, Integer.MAX_VALUE, -1);
+                if (cmd >= 0) {
+                    meta.setCustomModelData(cmd);
+                    modified = true;
+                }
+            } else if ("maxstacksize".equals(key)) {
+                int maxStack = evaluateComponentInt(entry.getValue(), context, 1, 99, -1);
+                if (maxStack >= 1) {
+                    meta.setMaxStackSize(maxStack);
+                    modified = true;
+                }
+            }
+        }
+        if (modified) {
+            stack.setItemMeta(meta);
+        }
+        return modified;
+    }
+
     private static String sanitizeKey(String raw) {
         return raw.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_.-]", "_");
     }

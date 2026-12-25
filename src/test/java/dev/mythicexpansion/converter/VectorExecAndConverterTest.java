@@ -123,9 +123,13 @@ class VectorExecAndConverterTest {
         assertTrue(eir.convertedLine().contains("@mxEntitiesInRadius{"), "Actual: " + eir.convertedLine());
         assertTrue(eir.convertedLine().contains("conditions=\"stance=rage AND distance<5\""), "Actual: " + eir.convertedLine());
 
-        var wrapped = PackConverterEngine.convertLine("  - particle{amount=$[2*3]} @self");
+        var particle = PackConverterEngine.convertLine("  - particle{amount=$[2*3]} @self");
+        assertTrue(particle.changed());
+        assertEquals("  - mxParticle{amount=$[2*3]} @self", particle.convertedLine());
+
+        var wrapped = PackConverterEngine.convertLine("  - lightning{damage=$[2*3]} @self");
         assertTrue(wrapped.changed());
-        assertEquals("  - mxExec{line=\"particle{amount=$[2*3]}\"} @self", wrapped.convertedLine());
+        assertEquals("  - mxExec{line=\"lightning{damage=$[2*3]}\"} @self", wrapped.convertedLine());
     }
 
     @Test

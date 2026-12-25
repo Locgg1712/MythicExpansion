@@ -8,16 +8,6 @@ import dev.mythicexpansion.modules.variable.VariableResolver;
 import io.lumine.mythic.api.adapters.AbstractEntity;
 import io.lumine.mythic.api.skills.SkillMetadata;
 import io.lumine.mythic.bukkit.BukkitAdapter;
-import io.papermc.paper.dialog.Dialog;
-import io.papermc.paper.dialog.DialogResponseView;
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import io.papermc.paper.registry.data.dialog.DialogBase;
-import io.papermc.paper.registry.data.dialog.action.DialogAction;
-import io.papermc.paper.registry.data.dialog.body.DialogBody;
-import io.papermc.paper.registry.data.dialog.input.DialogInput;
-import io.papermc.paper.registry.data.dialog.type.DialogType;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.ClickCallback;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -28,7 +18,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -43,17 +32,23 @@ import java.util.logging.Logger;
 import java.util.stream.Stream;
 
 /**
- * Loads YAML dialog definitions and presents them using Paper/Minecraft 26.3's native Dialog API
- * ({@code mxDialog}, {@code /mx dialog show}), with graceful Adventure chat fallback if unavailable.
+ * Loads YAML dialog definitions and presents them using Paper/Minecraft {@code 26.x}'s native Dialog API
+ * via {@link NativeDialogAdapter} ({@code mxDialog}, {@code /mx dialog show}), with graceful Adventure chat fallback.
  */
 public final class DialogEngine {
 
     private final Plugin plugin;
     private dev.mythicexpansion.core.scheduler.SchedulerAdapter schedulerAdapter = new dev.mythicexpansion.core.scheduler.SchedulerAdapter();
+    private dev.mythicexpansion.core.compat.ServerPlatformProfile platformProfile = dev.mythicexpansion.core.compat.ServerPlatformProfile.detect();
 
     public void setSchedulerAdapter(dev.mythicexpansion.core.scheduler.SchedulerAdapter schedulerAdapter) {
         if (schedulerAdapter != null) this.schedulerAdapter = schedulerAdapter;
     }
+
+    public void setPlatformProfile(dev.mythicexpansion.core.compat.ServerPlatformProfile platformProfile) {
+        if (platformProfile != null) this.platformProfile = platformProfile;
+    }
+
     private final VariableResolver variableResolver;
     private final MetaSkillParameterService skillService;
     private final Logger logger;
@@ -263,9 +258,21 @@ public final class DialogEngine {
         }
         VariableContext ctx = buildContext(player, optionalMeta);
 
+        if (!platformProfile.nativeDialogApi()) {
+            sendChatFallback(def, player, ctx);
+            return true;
+        }
         try {
-            Dialog dialog = buildNativeDialog(def, player, ctx, optionalMeta);
-            player.showDialog(dialog);
+            NativeDialogAdapter.show(
+                    this,
+                    plugin,
+                    schedulerAdapter,
+                    def,
+                    player,
+                    ctx,
+                    optionalMeta,
+                    (btn, params) -> executeButtonAction(player, def.id(), btn, params, optionalMeta)
+            );
             return true;
         } catch (Throwable ex) {
             if (logger != null) {
@@ -274,159 +281,6 @@ public final class DialogEngine {
             sendChatFallback(def, player, ctx);
             return true;
         }
-    }
-
-    private Dialog buildNativeDialog(DialogDefinition def, Player player, VariableContext ctx, SkillMetadata optionalMeta) {
-        Component titleComp = CustomMenuEngine.parseComponent(resolveText(def.title(), ctx, player));
-        List<DialogBody> bodies = new ArrayList<>();
-        for (String line : def.bodyLines()) {
-            bodies.add(DialogBody.plainMessage(CustomMenuEngine.parseComponent(resolveText(line, ctx, player))));
-        }
-        for (DialogDefinition.DialogBodyItemDef itemDef : def.bodyItems()) {
-            org.bukkit.Material mat = org.bukkit.Material.matchMaterial(itemDef.material());
-            if (mat == null) mat = org.bukkit.Material.STONE;
-            org.bukkit.inventory.ItemStack stack = new org.bukkit.inventory.ItemStack(mat);
-            var itemBuilder = DialogBody.item(stack)
-                    .showDecorations(itemDef.showDecorations())
-                    .showTooltip(itemDef.showTooltip())
-                    .width(itemDef.width())
-                    .height(itemDef.height());
-            if (!itemDef.description().isBlank()) {
-                itemBuilder.description(DialogBody.plainMessage(
-                        CustomMenuEngine.parseComponent(resolveText(itemDef.description(), ctx, player))
-                ));
-            }
-            bodies.add(itemBuilder.build());
-        }
-
-        List<DialogInput> inputs = new ArrayList<>();
-        for (DialogDefinition.DialogInputDef in : def.inputs()) {
-            Component labelComp = CustomMenuEngine.parseComponent(resolveText(in.label(), ctx, player));
-            switch (in.kind()) {
-                case "BOOLEAN", "BOOL" -> {
-                    boolean initBool = Boolean.parseBoolean(in.initial());
-                    inputs.add(DialogInput.bool(in.key(), labelComp).initial(initBool).build());
-                }
-                case "NUMBER_RANGE", "NUMBER", "RANGE", "SLIDER" -> {
-                    float initVal = parseFloat(in.initial(), in.min());
-                    inputs.add(DialogInput.numberRange(in.key(), labelComp, in.min(), in.max())
-                            .initial(Math.max(in.min(), Math.min(in.max(), initVal)))
-                            .build());
-                }
-                case "SINGLE_OPTION", "OPTION", "DROPDOWN", "SELECT" -> {
-                    List<io.papermc.paper.registry.data.dialog.input.SingleOptionDialogInput.OptionEntry> entries = new ArrayList<>();
-                    for (int i = 0; i < in.options().size(); i++) {
-                        String optVal = in.options().get(i);
-                        boolean isInitial = in.initial().isBlank() ? (i == 0) : optVal.equalsIgnoreCase(in.initial());
-                        entries.add(io.papermc.paper.registry.data.dialog.input.SingleOptionDialogInput.OptionEntry.create(
-                                optVal, CustomMenuEngine.parseComponent(resolveText(optVal, ctx, player)), isInitial
-                        ));
-                    }
-                    if (!entries.isEmpty()) {
-                        inputs.add(DialogInput.singleOption(in.key(), labelComp, entries).build());
-                    }
-                }
-                default -> inputs.add(DialogInput.text(in.key(), labelComp).initial(in.initial()).build());
-            }
-        }
-
-        DialogBase.Builder baseBuilder = DialogBase.builder(titleComp)
-                .canCloseWithEscape(def.canCloseWithEscape())
-                .pause(def.pause())
-                .body(bodies)
-                .inputs(inputs);
-        if (!def.externalTitle().isBlank()) {
-            baseBuilder.externalTitle(CustomMenuEngine.parseComponent(resolveText(def.externalTitle(), ctx, player)));
-        }
-        DialogBase base = baseBuilder.build();
-
-        List<ActionButton> builtButtons = new ArrayList<>();
-        for (DialogDefinition.DialogButtonDef btn : def.buttons()) {
-            builtButtons.add(buildActionButton(btn, def, player, ctx, optionalMeta));
-        }
-
-        ActionButton exitAction = def.exitButton() != null
-                ? buildActionButton(def.exitButton(), def, player, ctx, optionalMeta)
-                : null;
-
-        DialogType type = switch (def.kind()) {
-            case CONFIRMATION -> {
-                ActionButton yes = !builtButtons.isEmpty()
-                        ? builtButtons.get(0)
-                        : ActionButton.builder(CustomMenuEngine.parseComponent("<green>OK</green>")).build();
-                ActionButton no = builtButtons.size() >= 2
-                        ? builtButtons.get(1)
-                        : (exitAction != null ? exitAction : ActionButton.builder(CustomMenuEngine.parseComponent("<red>Cancel</red>")).build());
-                yield DialogType.confirmation(yes, no);
-            }
-            case SERVER_LINKS -> DialogType.serverLinks(exitAction, def.columns(), 150);
-            case DIALOG_LIST -> {
-                List<ActionButton> listBtns = new ArrayList<>(builtButtons);
-                for (String targetId : def.dialogListIds()) {
-                    DialogDefinition sub = dialogs.get(targetId.trim().toLowerCase(Locale.ROOT));
-                    String lbl = sub != null ? sub.title() : targetId;
-                    DialogDefinition.DialogButtonDef linkBtn = new DialogDefinition.DialogButtonDef(
-                            "open_" + targetId, lbl, "Open " + targetId, 150, "", List.of("mx dialog show " + targetId)
-                    );
-                    listBtns.add(buildActionButton(linkBtn, def, player, ctx, optionalMeta));
-                }
-                if (listBtns.isEmpty()) {
-                    listBtns.add(ActionButton.builder(CustomMenuEngine.parseComponent("<gray>Close</gray>")).build());
-                }
-                var multi = DialogType.multiAction(listBtns).columns(def.columns());
-                if (exitAction != null) multi.exitAction(exitAction);
-                yield multi.build();
-            }
-            case MULTI_ACTION -> {
-                List<ActionButton> actionList = !builtButtons.isEmpty()
-                        ? builtButtons
-                        : List.of(ActionButton.builder(CustomMenuEngine.parseComponent("<gray>Close</gray>")).build());
-                var multiBuilder = DialogType.multiAction(actionList).columns(def.columns());
-                if (exitAction != null) {
-                    multiBuilder.exitAction(exitAction);
-                }
-                yield multiBuilder.build();
-            }
-            case NOTICE -> builtButtons.isEmpty()
-                    ? DialogType.notice()
-                    : DialogType.notice(builtButtons.get(0));
-        };
-
-        return Dialog.create(factory -> factory.empty().base(base).type(type));
-    }
-
-    private ActionButton buildActionButton(
-            DialogDefinition.DialogButtonDef btn,
-            DialogDefinition def,
-            Player player,
-            VariableContext ctx,
-            SkillMetadata optionalMeta
-    ) {
-        Component label = CustomMenuEngine.parseComponent(resolveText(btn.label(), ctx, player));
-        ActionButton.Builder builder = ActionButton.builder(label).width(btn.width());
-        if (!btn.tooltip().isBlank()) {
-            builder.tooltip(CustomMenuEngine.parseComponent(resolveText(btn.tooltip(), ctx, player)));
-        }
-
-        boolean hasHandler = !btn.onClickSkill().isBlank() || !btn.commands().isEmpty() || Bukkit.getServer() != null;
-        if (hasHandler) {
-            ClickCallback.Options options = ClickCallback.Options.builder()
-                    .uses(1)
-                    .lifetime(Duration.ofMinutes(5))
-                    .build();
-            builder.action(DialogAction.customClick((view, audience) -> {
-                Map<String, String> params = extractInputs(def, view);
-                params.put("dialog_id", def.id());
-                params.put("dialog_button", btn.id());
-                Runnable task = () -> executeButtonAction(player, def.id(), btn, params, optionalMeta);
-                if (plugin != null && plugin.isEnabled() && Bukkit.getServer() != null) {
-                    schedulerAdapter.runAtEntity(plugin, player, task);
-                } else {
-                    task.run();
-                }
-            }, options));
-        }
-        return builder.build();
     }
 
     /**
@@ -512,31 +366,6 @@ public final class DialogEngine {
         }
     }
 
-    private static Map<String, String> extractInputs(DialogDefinition def, DialogResponseView view) {
-        Map<String, String> out = new LinkedHashMap<>();
-        if (view == null) {
-            return out;
-        }
-        for (DialogDefinition.DialogInputDef in : def.inputs()) {
-            String paramKey = "dialog_" + in.key();
-            switch (in.kind()) {
-                case "BOOLEAN", "BOOL" -> {
-                    Boolean b = view.getBoolean(in.key());
-                    if (b != null) out.put(paramKey, String.valueOf(b));
-                }
-                case "NUMBER_RANGE", "NUMBER", "RANGE", "SLIDER" -> {
-                    Float f = view.getFloat(in.key());
-                    if (f != null) out.put(paramKey, String.valueOf(f));
-                }
-                default -> {
-                    String s = view.getText(in.key());
-                    if (s != null) out.put(paramKey, s);
-                }
-            }
-        }
-        return out;
-    }
-
     private void sendChatFallback(DialogDefinition def, Player player, VariableContext ctx) {
         player.sendMessage(CustomMenuEngine.parseComponent(resolveText(def.title(), ctx, player)));
         for (String line : def.bodyLines()) {
@@ -556,7 +385,7 @@ public final class DialogEngine {
         return MythicMobsContextBuilder.fromSkillMetadata(meta, safeAdapt(player));
     }
 
-    private String resolveText(String raw, VariableContext ctx, Player player) {
+    String resolveText(String raw, VariableContext ctx, Player player) {
         if (raw == null || raw.isEmpty()) {
             return "";
         }
@@ -566,7 +395,7 @@ public final class DialogEngine {
         return variableResolver != null ? variableResolver.resolveString(text, ctx) : text;
     }
 
-    private static float parseFloat(String raw, float fallback) {
+    static float parseFloat(String raw, float fallback) {
         try {
             return Float.parseFloat(raw.trim());
         } catch (Exception ignored) {

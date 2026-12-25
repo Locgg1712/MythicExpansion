@@ -9,6 +9,14 @@ on:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        paper:
+          - '26.1.2.build.74-stable'
+          - '26.2.build.135-stable'
+          - '26.3.build.277-stable'
+          - '26.4.1.build.90-beta'
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -22,13 +30,15 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build, test, and package JAR
-        run: ./gradlew clean test jar --no-daemon
+      - name: Build, test, and package JAR (Paper ${{ matrix.paper }})
+        run: ./gradlew clean test jar -PpaperApiVersion=${{ matrix.paper }} --no-daemon
 
-      - name: Verify zero shaded io/lumine/ classes in JAR
+      - name: Verify clean JAR metadata and zero shaded io/lumine/ classes
         run: |
           JAR=$(ls build/libs/MythicExpansion-*.jar | head -n 1)
           COUNT=$(unzip -Z1 "$JAR" | grep -c '^io/lumine/' || true)
           echo "io/lumine/ entries in $JAR: $COUNT"
           test "$COUNT" -eq 0
           unzip -p "$JAR" plugin.yml | grep -q "folia-supported: true"
+          unzip -p "$JAR" plugin.yml | grep -q "api-version: '1.21'"
+          unzip -p "$JAR" plugin.yml | grep -q -- "-mc.26.x"

@@ -503,3 +503,15 @@ Triển khai bằng API chính thức **Paper `Bukkit.getMobGoals()`** (không d
 - **Profiler & TPS Guard (`U-09`):** `EngineProfiler` đo `avg`/`p99`/`max` (µs) từng engine qua lệnh `/mx debug perf`.
 - **CI & Ví Dụ (`U-10`):** Quy trình GitHub Actions tại `.github/workflows/ci.yml` và 6 file mẫu mới trong `examples/` (`skills/`, `mobs/`, `menus/`, `dialogs/`, `cinematics/`, `items/`).
 
+---
+
+## 19. Tương Thích Đa Phiên Bản MC `26.x` (`v3.2.0-mc.26.x`, `U-01`)
+
+- **Một JAR duy nhất cho mọi bản `26.x`:** giữ `api-version: '1.21'` và `folia-supported: true` trong `plugin.yml`, đã build & pass **`119/119`** test trên cả 4 dòng Paper: `26.1.2.build.74-stable`, `26.2.build.135-stable`, `26.3.build.277-stable`, và `26.4.1.build.90-beta`.
+- **Lớp tương thích `dev.mythicexpansion.core.compat`:**
+  - `McVersion`: phân tích phiên bản CalVer `26.x` và `1.21.x`.
+  - `ServerPlatformProfile`: tự động dò môi trường khi khởi động, xem chi tiết bằng **`/mx debug compat`**.
+  - `DataComponentBridge`: dò phản chiếu đủ 16 Data Components + fallback `ItemMeta` an toàn.
+  - `AttributeCompat`: ánh xạ alias và dò động qua Paper `RegistryAccess`.
+  - `NativeDialogAdapter`: cô lập API `io.papermc.paper.dialog.*` để `DialogEngine` tự suy giảm về chat fallback khi cần.
+

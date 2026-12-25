@@ -57,7 +57,7 @@ public record ComponentDescriptor(
                 "5.14.0",
                 true,
                 "1.21.1",
-                "26.3",
+                "26.x",
                 List.of("paper"),
                 compatibilityLevel == CompatibilityLevel.UNSUPPORTED
                         ? ImplementationStatus.MISSING
@@ -78,7 +78,7 @@ public record ComponentDescriptor(
         notes = notes == null ? "" : notes;
         introducedIn = (introducedIn == null || introducedIn.isBlank()) ? "5.14.0" : introducedIn.trim();
         minMinecraft = (minMinecraft == null || minMinecraft.isBlank()) ? "1.21.1" : minMinecraft.trim();
-        maxMinecraft = (maxMinecraft == null || maxMinecraft.isBlank()) ? "26.3" : maxMinecraft.trim();
+        maxMinecraft = (maxMinecraft == null || maxMinecraft.isBlank()) ? "26.x" : maxMinecraft.trim();
         platforms = (platforms == null || platforms.isEmpty()) ? List.of("paper") : List.copyOf(platforms);
         status = status != null ? status : ImplementationStatus.IMPLEMENTED;
         tests = tests == null ? List.of() : List.copyOf(tests);

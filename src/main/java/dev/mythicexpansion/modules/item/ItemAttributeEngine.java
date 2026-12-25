@@ -224,36 +224,7 @@ public final class ItemAttributeEngine {
     }
 
     public static Attribute resolveBukkitAttribute(String name) {
-        if (name == null || name.isBlank()) return null;
-        String norm = name.trim().toUpperCase(Locale.ROOT).replace('-', '_').replace(" ", "_");
-        return switch (norm) {
-            case "DAMAGE", "ATTACK_DAMAGE", "ATTACKDAMAGE", "GENERIC_ATTACK_DAMAGE" -> Attribute.ATTACK_DAMAGE;
-            case "ATTACK_SPEED", "ATTACKSPEED", "GENERIC_ATTACK_SPEED" -> Attribute.ATTACK_SPEED;
-            case "ATTACK_KNOCKBACK", "ATTACKKNOCKBACK", "GENERIC_ATTACK_KNOCKBACK" -> Attribute.ATTACK_KNOCKBACK;
-            case "HEALTH", "MAX_HEALTH", "MAXHEALTH", "GENERIC_MAX_HEALTH" -> Attribute.MAX_HEALTH;
-            case "ARMOR", "GENERIC_ARMOR" -> Attribute.ARMOR;
-            case "ARMOR_TOUGHNESS", "ARMORTOUGHNESS", "TOUGHNESS", "GENERIC_ARMOR_TOUGHNESS" -> Attribute.ARMOR_TOUGHNESS;
-            case "MOVEMENT_SPEED", "MOVEMENTSPEED", "SPEED", "GENERIC_MOVEMENT_SPEED" -> Attribute.MOVEMENT_SPEED;
-            case "KNOCKBACK_RESISTANCE", "KNOCKBACKRESISTANCE", "GENERIC_KNOCKBACK_RESISTANCE" -> Attribute.KNOCKBACK_RESISTANCE;
-            case "LUCK", "GENERIC_LUCK" -> Attribute.LUCK;
-            case "SCALE", "GENERIC_SCALE" -> Attribute.SCALE;
-            case "STEP_HEIGHT", "STEPHEIGHT" -> Attribute.STEP_HEIGHT;
-            case "JUMP_STRENGTH", "JUMPSTRENGTH" -> Attribute.JUMP_STRENGTH;
-            case "SAFE_FALL_DISTANCE", "SAFEFALLDISTANCE" -> Attribute.SAFE_FALL_DISTANCE;
-            case "MINING_EFFICIENCY", "MININGEFFICIENCY" -> Attribute.MINING_EFFICIENCY;
-            case "BLOCK_BREAK_SPEED", "BLOCKBREAKSPEED" -> Attribute.BLOCK_BREAK_SPEED;
-            case "MAX_ABSORPTION", "MAXABSORPTION" -> Attribute.MAX_ABSORPTION;
-            default -> {
-                try {
-                    if (org.bukkit.Bukkit.getServer() != null) {
-                        yield org.bukkit.Registry.ATTRIBUTE.get(NamespacedKey.minecraft(norm.toLowerCase(Locale.ROOT)));
-                    }
-                    yield null;
-                } catch (Throwable ignored) {
-                    yield null;
-                }
-            }
-        };
+        return dev.mythicexpansion.core.compat.AttributeCompat.resolve(name);
     }
 
     public static EquipmentSlotGroup resolveSlotGroup(String slotName) {
@@ -379,177 +350,20 @@ public final class ItemAttributeEngine {
     }
 
     /**
-     * Evaluates and applies all 16 supported MC 26.3 {@code MythicExpansion.Components} entries onto a generated {@link ItemStack}
-     * via Paper's {@code DataComponentTypes} API (zero NMS).
+     * Evaluates and applies all 16 supported MC 26.x {@code MythicExpansion.Components} entries onto a generated {@link ItemStack}
+     * via the reflection-probed {@link dev.mythicexpansion.core.compat.DataComponentBridge} (zero NMS).
      */
     public boolean applyComponentRules(ItemStack stack, Map<String, String> rules, VariableContext context) {
         if (stack == null || rules == null || rules.isEmpty()) {
             return false;
         }
         boolean modified = false;
-        ItemMeta meta = stack.getItemMeta();
-        boolean metaModified = false;
-
         for (Map.Entry<String, String> entry : rules.entrySet()) {
             String key = entry.getKey().toLowerCase(Locale.ROOT).replace("_", "").replace("-", "");
             String rawVal = entry.getValue();
-            try {
-                switch (key) {
-                    case "custommodeldata" -> {
-                        if (meta != null) {
-                            int cmd = evaluateComponentInt(rawVal, context, 0, Integer.MAX_VALUE, -1);
-                            if (cmd >= 0) {
-                                meta.setCustomModelData(cmd);
-                                metaModified = true;
-                            }
-                        }
-                    }
-                    case "maxstacksize" -> {
-                        int maxStack = evaluateComponentInt(rawVal, context, 1, 99, -1);
-                        if (maxStack >= 1) {
-                            stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.MAX_STACK_SIZE, maxStack);
-                            modified = true;
-                        }
-                    }
-                    case "maxdamage" -> {
-                        int maxDmg = evaluateComponentInt(rawVal, context, 1, Integer.MAX_VALUE, -1);
-                        if (maxDmg >= 1) {
-                            stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.MAX_DAMAGE, maxDmg);
-                            modified = true;
-                        }
-                    }
-                    case "unbreakable" -> {
-                        if (parseComponentBool(rawVal)) {
-                            stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.UNBREAKABLE);
-                        } else {
-                            stack.unsetData(io.papermc.paper.datacomponent.DataComponentTypes.UNBREAKABLE);
-                        }
-                        modified = true;
-                    }
-                    case "enchantmentglintoverride" -> {
-                        stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE,
-                                parseComponentBool(rawVal));
-                        modified = true;
-                    }
-                    case "consumable" -> {
-                        if (parseComponentBool(rawVal)) {
-                            stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.CONSUMABLE,
-                                    io.papermc.paper.datacomponent.item.Consumable.consumable().build());
-                        } else {
-                            double sec = evaluateComponentDouble(rawVal, context, 0.1, 60.0, -1.0);
-                            if (sec > 0.0) {
-                                stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.CONSUMABLE,
-                                        io.papermc.paper.datacomponent.item.Consumable.consumable()
-                                                .consumeSeconds((float) sec).build());
-                            } else {
-                                stack.unsetData(io.papermc.paper.datacomponent.DataComponentTypes.CONSUMABLE);
-                            }
-                        }
-                        modified = true;
-                    }
-                    case "attackrange" -> {
-                        double maxReach = evaluateComponentDouble(rawVal, context, 0.5, 64.0, -1.0);
-                        if (maxReach > 0.0) {
-                            stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.ATTACK_RANGE,
-                                    io.papermc.paper.datacomponent.item.AttackRange.attackRange()
-                                            .maxReach((float) maxReach).build());
-                            modified = true;
-                        }
-                    }
-                    case "breaksound" -> {
-                        if (!rawVal.isBlank()) {
-                            String normalized = rawVal.trim().toLowerCase(Locale.ROOT).replace('_', '.');
-                            net.kyori.adventure.key.Key soundKey = normalized.contains(":")
-                                    ? net.kyori.adventure.key.Key.key(normalized)
-                                    : net.kyori.adventure.key.Key.key(net.kyori.adventure.key.Key.MINECRAFT_NAMESPACE, normalized);
-                            stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.BREAK_SOUND, soundKey);
-                            modified = true;
-                        }
-                    }
-                    case "blocksattacks" -> {
-                        if (parseComponentBool(rawVal)) {
-                            stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.BLOCKS_ATTACKS,
-                                    io.papermc.paper.datacomponent.item.BlocksAttacks.blocksAttacks().build());
-                        } else {
-                            stack.unsetData(io.papermc.paper.datacomponent.DataComponentTypes.BLOCKS_ATTACKS);
-                        }
-                        modified = true;
-                    }
-                    case "deathprotection" -> {
-                        if (parseComponentBool(rawVal)) {
-                            stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.DEATH_PROTECTION,
-                                    io.papermc.paper.datacomponent.item.DeathProtection.deathProtection().build());
-                        } else {
-                            stack.unsetData(io.papermc.paper.datacomponent.DataComponentTypes.DEATH_PROTECTION);
-                        }
-                        modified = true;
-                    }
-                    case "equippable" -> {
-                        if (!rawVal.isBlank()) {
-                            org.bukkit.inventory.EquipmentSlot slot = parseEquipmentSlot(rawVal);
-                            stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.EQUIPPABLE,
-                                    io.papermc.paper.datacomponent.item.Equippable.equippable(slot).build());
-                            modified = true;
-                        }
-                    }
-                    case "tool" -> {
-                        double speed = evaluateComponentDouble(rawVal, context, 0.1, 100.0, -1.0);
-                        if (speed > 0.0) {
-                            stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.TOOL,
-                                    io.papermc.paper.datacomponent.item.Tool.tool()
-                                            .defaultMiningSpeed((float) speed).build());
-                            modified = true;
-                        } else if (parseComponentBool(rawVal)) {
-                            stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.TOOL,
-                                    io.papermc.paper.datacomponent.item.Tool.tool().build());
-                            modified = true;
-                        }
-                    }
-                    case "weapon" -> {
-                        int dmgPerAtk = evaluateComponentInt(rawVal, context, 0, 100, -1);
-                        if (dmgPerAtk >= 0) {
-                            stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.WEAPON,
-                                    io.papermc.paper.datacomponent.item.Weapon.weapon()
-                                            .itemDamagePerAttack(dmgPerAtk).build());
-                            modified = true;
-                        } else if (parseComponentBool(rawVal)) {
-                            stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.WEAPON,
-                                    io.papermc.paper.datacomponent.item.Weapon.weapon().build());
-                            modified = true;
-                        }
-                    }
-                    case "hidetooltip" -> {
-                        stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.TOOLTIP_DISPLAY,
-                                io.papermc.paper.datacomponent.item.TooltipDisplay.tooltipDisplay()
-                                        .hideTooltip(parseComponentBool(rawVal)).build());
-                        modified = true;
-                    }
-                    case "rarity" -> {
-                        stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.RARITY, parseRarity(rawVal));
-                        modified = true;
-                    }
-                    case "fireresistant" -> {
-                        if (parseComponentBool(rawVal) && org.bukkit.Bukkit.getServer() != null) {
-                            var reg = io.papermc.paper.registry.RegistryAccess.registryAccess()
-                                    .getRegistry(io.papermc.paper.registry.RegistryKey.DAMAGE_TYPE);
-                            var fireTag = reg.getTag(io.papermc.paper.registry.keys.tags.DamageTypeTagKeys.IS_FIRE);
-                            stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.DAMAGE_RESISTANT,
-                                    io.papermc.paper.datacomponent.item.DamageResistant.damageResistant(fireTag));
-                            modified = true;
-                        } else if (!parseComponentBool(rawVal)) {
-                            stack.unsetData(io.papermc.paper.datacomponent.DataComponentTypes.DAMAGE_RESISTANT);
-                            modified = true;
-                        }
-                    }
-                    default -> {}
-                }
-            } catch (Throwable ignored) {
-                // Skip invalid or unsupported component values cleanly
+            if (dev.mythicexpansion.core.compat.DataComponentBridge.applyComponent(stack, key, rawVal, this, context)) {
+                modified = true;
             }
-        }
-        if (metaModified && meta != null) {
-            stack.setItemMeta(meta);
-            modified = true;
         }
         return modified;
     }

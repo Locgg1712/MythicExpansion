@@ -71,63 +71,63 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "skill-engine", CompatibilityLevel.HIGH,
                 "Dynamic MetaSkill invocation with isolated parameters, defaults, inheritance, and origin=@targeter",
                 "Uses mxSkill to avoid colliding with built-in MythicMobs skill mechanic",
-                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", true, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("ParameterScopeAndOriginTest", "TargeterOriginAndBoundTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.MECHANIC, "mxMath", List.of("mxExprVar"),
                 "math-engine", CompatibilityLevel.FULL,
                 "Evaluates mathematical expressions safely with AST cache and op limits and stores typed results", "",
-                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", true, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("ExpressionEngineTest", "VariableResolverTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.MECHANIC, "mxOrigin", List.of("mxSetOrigin"),
                 "origin-engine", CompatibilityLevel.HIGH,
                 "Computes and sets custom skill execution origin including origin=@targeter, offsets, and direction", "",
-                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", true, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("ParameterScopeAndOriginTest", "TargeterOriginAndBoundTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.MECHANIC, "mxDamage", List.of("mxElementDamage"),
                 "damage-engine", CompatibilityLevel.HIGH,
                 "Elemental damage mechanic with math expressions, crits, ordered modifiers, resistances, and loop guard", "",
-                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", true, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("DamageEngineTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.MECHANIC, "mxOnDamaged", List.of("mxDamageModifier", "mxElementShield"),
                 "damage-engine", CompatibilityLevel.HIGH,
                 "Dynamic timed/charge-based damage modifier aura (resistances, ordered ADD/MULTIPLY/SET/MIN/MAX rules, immunities, absorption, cancel, onHitSkill)", "",
-                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", true, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("DamageEngineTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.MECHANIC, "mxProjectile", List.of("mxBounceProjectile"),
                 "projectile-engine", CompatibilityLevel.HIGH,
                 "Bouncing, homing, piercing projectile with onBounceSkill, onHitBlockSkill, and hitConditions", "",
-                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", true, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("BouncePhysicsAndChainTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.MECHANIC, "mxChainMissile", List.of("mxChain", "mxCmi"),
                 "projectile-engine", CompatibilityLevel.HIGH,
                 "Multi-hop chain missile with radius, delay, falloff, cancelOnCasterDeath, start/tick/hit/end callbacks, and target filtering", "",
-                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", true, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("BouncePhysicsAndChainTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.MECHANIC, "mxRaytrace", List.of(),
                 "raytrace-engine", CompatibilityLevel.HIGH,
                 "Directional raytrace with block/entity collisions, entity-vs-block priority, width, penetration, and callbacks", "",
-                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", true, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("RaytraceEngineTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.MECHANIC, "mxRaytraceTo", List.of(),
                 "raytrace-engine", CompatibilityLevel.HIGH,
                 "Targeted raytrace toward an entity or location", "",
-                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", true, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("RaytraceEngineTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -135,7 +135,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "worldedit-integration", CompatibilityLevel.PARTIAL,
                 "Optional WorldEdit/FAWE schematic pasting with abuse limits",
                 "Requires WorldEdit or FAWE at runtime; degrades gracefully when absent",
-                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.PARTIAL,
+                "5.14.0", true, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.PARTIAL,
                 List.of("RaytraceEngineTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -143,7 +143,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "worldedit-integration", CompatibilityLevel.PARTIAL,
                 "Optional WorldEdit/FAWE cuboid block replacement with negated masks and volume limits",
                 "Requires WorldEdit or FAWE at runtime; degrades gracefully when absent",
-                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.PARTIAL,
+                "5.14.0", true, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.PARTIAL,
                 List.of("MythicMobsIntegrationContractTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -151,7 +151,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "ai-engine", CompatibilityLevel.HIGH,
                 "Paper MobGoals custom AI (doNothing, fleeConditional, nearestConditionalTarget)",
                 "Zero-NMS implementation using Paper MobGoals API; cleans up on death and despawn",
-                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", true, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("AiConditionAndBossPhaseTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -159,7 +159,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "ai-engine", CompatibilityLevel.HIGH,
                 "Boss phase state machine with health & time thresholds and transition skills",
                 "MythicExpansion product roadmap extension",
-                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", false, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("AiConditionAndBossPhaseTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -167,7 +167,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "ai-engine", CompatibilityLevel.HIGH,
                 "Boss threat table manipulation (add, set, remove, taunt, clear) with top-threat targeting",
                 "MythicExpansion product roadmap extension",
-                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", false, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("AiConditionAndBossPhaseTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -175,7 +175,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "weapon-engine", CompatibilityLevel.FULL,
                 "Directional dash, backdash, and aerial leap mechanic with math expression velocity and fall reset",
                 "Player RPG class weapon mobility extension",
-                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", false, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("WeaponEngineAndDashTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -183,7 +183,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "weapon-engine", CompatibilityLevel.HIGH,
                 "Multi-form weapon stance switcher with automatic item_model / ItemsAdder visual swapping and HUD notification",
                 "Player RPG class weapon twin-form extension",
-                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", false, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("WeaponEngineAndDashTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -191,7 +191,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "bettermodel-integration", CompatibilityLevel.HIGH,
                 "Spawns animated 3D BetterModel DummyTracker VFX with scaling, glow color, follow mode, and graceful particle fallback",
                 "Requires BetterModel at runtime for 3D models; degrades gracefully to particles when absent",
-                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", false, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("WeaponEngineAndDashTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -199,14 +199,14 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "aura-engine", CompatibilityLevel.HIGH,
                 "Terminable aura/channel/buff engine with duration, interval, maxStacks, charges, terminateConditions, onTerminateSkill, and cancel hooks",
                 "Independent equivalent of MythicMobs 5.14.0 TerminableMechanic",
-                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", true, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("AuraOrbitalMissileTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.MECHANIC, "mxRemoveAura", List.of("mxEndAura"),
                 "aura-engine", CompatibilityLevel.FULL,
                 "Removes or terminates an active mxAura on an entity", "",
-                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", false, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("AuraOrbitalMissileTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -214,7 +214,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "projectile-engine", CompatibilityLevel.HIGH,
                 "3D multi-point orbital projectile/VFX engine with stopConditions, hitConditions, and BetterModel VFX points",
                 "Independent equivalent of MythicMobs 5.14.0 OrbitalMechanic stopConditions",
-                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", true, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("AuraOrbitalMissileTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -222,7 +222,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "projectile-engine", CompatibilityLevel.HIGH,
                 "Curving homing missile with smooth inertia steering, bounce, hitConditions, stopConditions, and blockConditions",
                 "Independent equivalent of MythicMobs 5.14.0 MissileMechanic Premium parameters",
-                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", true, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("AuraOrbitalMissileTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -230,7 +230,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "skill-engine", CompatibilityLevel.HIGH,
                 "Universal wrapper resolving $[...] math, vector/angle/boolean tokens, inline conditions, and origin=@targeter before executing built-in MythicMobs mechanics",
                 "Bridges Premium inline math/origin/condition workflows onto MythicMobs Free",
-                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", true, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("VectorExecAndConverterTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -238,7 +238,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "menu-engine", CompatibilityLevel.HIGH,
                 "Opens user-declared YAML custom menus with placeholders, inline view/click conditions, MythicSkill callbacks, and commands",
                 "Independent equivalent of MythicMobs 5.13.1/5.14.0 OpenCustomMenuMechanic",
-                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", true, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("CustomMenuAndDialogTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -246,7 +246,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "dialog-engine", CompatibilityLevel.HIGH,
                 "Displays native Paper/Minecraft 26.3 dialogs (NOTICE, CONFIRMATION, MULTI_ACTION) with inputs, buttons, callbacks, and chat fallback",
                 "Independent equivalent of MythicMobs 5.13.1/5.14.0 ShowDialogMechanic",
-                "5.14.0", true, "26.3", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", true, "26.x", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("CustomMenuAndDialogTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -254,7 +254,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "command-engine", CompatibilityLevel.HIGH,
                 "Registers custom slash commands from YAML bound directly to MythicMobs skills with permissions, cooldowns, params, and tab completion",
                 "Independent equivalent of MythicMobs Premium CommandSkillExecutor",
-                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", true, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("CommandSkillEngineTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -262,7 +262,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "skill-engine", CompatibilityLevel.HIGH,
                 "Evaluates an expression/value, persists it into a scoped variable, and optionally triggers a callback skill",
                 "Independent equivalent of MythicMobs Premium MetaVariableSkillMechanic",
-                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", true, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("V2ParityUpgradeTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -270,7 +270,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "ai-engine", CompatibilityLevel.HIGH,
                 "5th zero-NMS Paper MobGoals goal navigating a mob to coordinates (absolute or relative) while conditions match",
                 "Independent equivalent of MythicMobs 5.14.0 GoToLocationConditionalGoal",
-                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", true, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("V2ParityUpgradeTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -278,49 +278,49 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "damage-engine", CompatibilityLevel.FULL,
                 "Checks whether an entity's most recent MythicExpansion damage hit carried a specific damage tag",
                 "Pairs with mxDamage tags / bonusDamage / bonusDamageModifiers",
-                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", true, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("V2ParityUpgradeTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.CONDITION, "mxHasAura", List.of("mxAuraActive", "mxAuraStacks"),
                 "aura-engine", CompatibilityLevel.FULL,
                 "Checks whether an entity currently has an active mxAura with at least minStacks", "",
-                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", false, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("AuraOrbitalMissileTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.CONDITION, "mxCapable", List.of("mxPremium"),
                 "skill-engine", CompatibilityLevel.HIGH,
                 "Reports MythicExpansion module availability without altering MythicMobs licensing", "",
-                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", false, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("MythicMobsIntegrationContractTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.CONDITION, "mxExpr", List.of("mxMathCond"),
                 "math-engine", CompatibilityLevel.FULL,
                 "Evaluates mathematical comparison expressions", "",
-                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", true, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("MythicMobsIntegrationContractTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.CONDITION, "mxForm", List.of("mxStance"),
                 "weapon-engine", CompatibilityLevel.FULL,
                 "Checks the active weapon form/stance stored for the caster or target", "",
-                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", false, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("WeaponEngineAndDashTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.TARGETER, "mxEntitiesInRadius", List.of("mxFiltered", "mxEIR"),
                 "targeter-engine", CompatibilityLevel.HIGH,
                 "Spatial entity targeter with inline AND/OR/NOT conditions and sorting", "",
-                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", true, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("TargeterConditionEvaluatorTest")
         ));
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.TARGETER, "mxLocationsInRadius", List.of("mxLIR"),
                 "targeter-engine", CompatibilityLevel.HIGH,
                 "Spatial location targeter with inline location conditions", "",
-                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", true, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("TargeterConditionEvaluatorTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -328,7 +328,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "targeter-engine", CompatibilityLevel.HIGH,
                 "Geometric bounds entity targeter (cuboid/sphere/cylinder) with inclusive boundary checks, world guard, and inline conditions",
                 "5.14.0 bound targeter parity",
-                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", false, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("TargeterOriginAndBoundTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -336,7 +336,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "drop-engine", CompatibilityLevel.HIGH,
                 "Drop table item drop supporting dynamic math expressions and placeholders for amount and chance",
                 "Covers P-007 & P-008 via official MythicDropLoadEvent / IItemDrop API",
-                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", true, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("DropAmountEngineTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -344,7 +344,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "item-engine", CompatibilityLevel.HIGH,
                 "Dynamic math & placeholder resolution for MythicItem attributes via MythicMobItemGenerateEvent",
                 "Covers P-005 & P-006 using official MythicMobItemGenerateEvent and Paper AttributeModifier API",
-                "5.14.0", true, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", true, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("ItemAttributeEngineTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -352,7 +352,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "gui-editor", CompatibilityLevel.HIGH,
                 "Inventory GUI editor for MythicMobs, MythicItems, and MythicSpawners with validation and backed-up YAML persistence",
                 "Product roadmap feature (clearly distinguished from MythicMobs 5.14.0 Premium core)",
-                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", false, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("SafeYamlPersistenceTest")
         ));
         // v3.0.0 clean-room parity descriptors (T-01..T-14)
@@ -361,7 +361,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "ai-engine", CompatibilityLevel.HIGH,
                 "Conditional melee attack AI goal using Paper Mob.attack/swingMainHand with reach and attack interval controls",
                 "v3.0.0 clean-room parity (T-01)",
-                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", false, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("V3AiAndTargeterTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -369,7 +369,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "ai-engine", CompatibilityLevel.HIGH,
                 "Conditional arrow ranged attack AI goal using Paper RangedEntity API",
                 "v3.0.0 clean-room parity (T-01)",
-                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", false, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("V3AiAndTargeterTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -377,7 +377,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "ai-engine", CompatibilityLevel.HIGH,
                 "Conditional bow ranged attack AI goal with charge ticks",
                 "v3.0.0 clean-room parity (T-01)",
-                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", false, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("V3AiAndTargeterTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -385,7 +385,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "ai-engine", CompatibilityLevel.HIGH,
                 "Conditional crossbow ranged attack AI goal with charge ticks",
                 "v3.0.0 clean-room parity (T-01)",
-                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", false, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("V3AiAndTargeterTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -393,7 +393,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "ai-engine", CompatibilityLevel.HIGH,
                 "Conditional distance-band AI goal (approach/retreat/hold)",
                 "v3.0.0 clean-room parity (T-01)",
-                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", false, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("V3AiAndTargeterTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -401,7 +401,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "common-mechanics", CompatibilityLevel.FULL,
                 "Math/placeholder-aware heal mechanic with clamping and overheal option",
                 "v3.0.0 clean-room parity (T-05)",
-                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", false, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("V3AiAndTargeterTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -409,7 +409,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "common-mechanics", CompatibilityLevel.FULL,
                 "Math/placeholder-aware potion effect mechanic",
                 "v3.0.0 clean-room parity (T-05)",
-                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", false, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("V3AiAndTargeterTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -417,7 +417,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "common-mechanics", CompatibilityLevel.FULL,
                 "Math/placeholder-aware particle spawning mechanic",
                 "v3.0.0 clean-room parity (T-05)",
-                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", false, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("V3AiAndTargeterTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -425,7 +425,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "common-mechanics", CompatibilityLevel.FULL,
                 "Math/placeholder-aware sound playback mechanic",
                 "v3.0.0 clean-room parity (T-05)",
-                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", false, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("V3AiAndTargeterTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -433,7 +433,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "common-mechanics", CompatibilityLevel.FULL,
                 "Math/placeholder-aware teleport mechanic with origin support",
                 "v3.0.0 clean-room parity (T-05)",
-                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", false, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("V3AiAndTargeterTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -441,7 +441,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "common-mechanics", CompatibilityLevel.FULL,
                 "Math/placeholder-aware velocity mechanic (SET/ADD/MULTIPLY with speed cap)",
                 "v3.0.0 clean-room parity (T-05)",
-                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", false, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("V3AiAndTargeterTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -449,7 +449,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "projectile-engine", CompatibilityLevel.HIGH,
                 "Physical 3D bullet backed by Paper ItemDisplay/TextDisplay entities and raycast stepping",
                 "v3.0.0 clean-room parity (T-12)",
-                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", false, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("V3BulletCameraPinFoliaTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -457,7 +457,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "cinematic-engine", CompatibilityLevel.HIGH,
                 "Camera cinematic path playback via SPECTATOR interpolation with safe GameMode/Location restore",
                 "v3.0.0 clean-room parity (T-13)",
-                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", false, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("V3BulletCameraPinFoliaTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -465,7 +465,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "pin-engine", CompatibilityLevel.FULL,
                 "Persistent pinned location and region management backed by pins.yml",
                 "v3.0.0 clean-room parity (T-14)",
-                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", false, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("V3BulletCameraPinFoliaTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -473,7 +473,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "targeter-engine", CompatibilityLevel.HIGH,
                 "General-purpose targeter wrapper with inline conditions, fallback targeter, sudo context, sort, and limit",
                 "v3.0.0 clean-room parity (T-03)",
-                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", false, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("V3AiAndTargeterTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -481,7 +481,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "pin-engine", CompatibilityLevel.FULL,
                 "Selects entities near a persistent pinned location",
                 "v3.0.0 clean-room parity (T-14)",
-                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", false, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("V3BulletCameraPinFoliaTest")
         ));
         registry.register(new ComponentDescriptor(
@@ -489,7 +489,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 "pin-engine", CompatibilityLevel.FULL,
                 "Selects block locations inside a persistent pinned region with stride and limit cap",
                 "v3.0.0 clean-room parity (T-14)",
-                "5.14.0", false, "1.21.1", "26.3", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", false, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("V3BulletCameraPinFoliaTest")
         ));
     }

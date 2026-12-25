@@ -78,6 +78,7 @@ import java.util.List;
 public final class MythicExpansionPlugin extends JavaPlugin implements Listener {
 
     private PluginConfig pluginConfig;
+    private dev.mythicexpansion.core.compat.ServerPlatformProfile platformProfile;
     private SchedulerAdapter schedulerAdapter;
     private dev.mythicexpansion.core.perf.EngineProfiler engineProfiler;
     private AsyncAiSnapshotExecutor asyncAiExecutor;
@@ -124,6 +125,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
     public void onEnable() {
         saveDefaultConfig();
         this.pluginConfig = PluginConfig.load(getConfig(), getLogger());
+        this.platformProfile = dev.mythicexpansion.core.compat.ServerPlatformProfile.detect();
         this.schedulerAdapter = new SchedulerAdapter();
         this.engineProfiler = new dev.mythicexpansion.core.perf.EngineProfiler();
         this.asyncAiExecutor = new AsyncAiSnapshotExecutor(pluginConfig.getAiAsyncWorkerThreads());
@@ -180,6 +182,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         this.customMenuEngine.setSchedulerAdapter(this, schedulerAdapter);
         this.dialogEngine = new DialogEngine(this, variableResolver, parameterService, getLogger());
         this.dialogEngine.setSchedulerAdapter(schedulerAdapter);
+        this.dialogEngine.setPlatformProfile(platformProfile);
         this.commandSkillEngine = new CommandSkillEngine(this, parameterService, variableResolver, getLogger());
         this.cinematicEngine = new CinematicEngine(this, getLogger());
         this.cinematicEngine.setSchedulerAdapter(schedulerAdapter);
@@ -238,7 +241,9 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
             mxCmd.setTabCompleter(handler);
         }
 
-        getLogger().info("MythicExpansion v" + getPluginMeta().getVersion() + " enabled ("
+        getLogger().info("MythicExpansion v" + getPluginMeta().getVersion() + " enabled ["
+                + platformProfile.shortSummary() + "; DataComponents="
+                + platformProfile.supportedDataComponentCount() + "/" + platformProfile.dataComponents().size() + "] ("
                 + componentRegistry.listAll().size() + " registered components; scheduler=" + schedulerAdapter.modeName()
                 + ", weapons=" + loadedWeapons
                 + ", menus=" + loadedMenus
@@ -492,6 +497,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
     }
 
     public PluginConfig getPluginConfig() { return pluginConfig; }
+    public dev.mythicexpansion.core.compat.ServerPlatformProfile getPlatformProfile() { return platformProfile; }
     public SchedulerAdapter getSchedulerAdapter() { return schedulerAdapter; }
     public dev.mythicexpansion.core.perf.EngineProfiler getEngineProfiler() { return engineProfiler; }
     public AsyncAiSnapshotExecutor getAsyncAiExecutor() { return asyncAiExecutor; }

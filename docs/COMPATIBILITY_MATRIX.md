@@ -152,5 +152,22 @@ The following features are **MythicExpansion product extensions** and are explic
 
 - **Verified Release Artifact (`v3.1.0`):** `releases/MythicExpansion-3.1.0.jar` (`713K`, SHA-256 `26f5e57e21b71550c76cae4fbf627372620f305e84c498cff91cf4d2caff0715`, `0` `io/lumine/` entries, **`114/114`** JUnit 5 tests passing, `folia-supported: true`).
 
+---
+
+## 7. `v3.2.0-mc.26.x` — Multi-Version Paper/Folia `26.x` Compatibility (`U-01`)
+
+- **Runtime Compat Layer (`dev.mythicexpansion.core.compat`):**
+  - `McVersion`: CalVer parser (`26.1.2`, `26.2`, `26.3`, `26.4.1`, `26.5+`, legacy `1.21.x`).
+  - `ServerPlatformProfile`: live runtime capability detector (`/mx debug compat`, `/mx version`, startup log).
+  - `DataComponentBridge`: reflection-probed bridge for all 16 MC `26.x` Data Components with `ItemMeta` fallbacks and headless safety.
+  - `AttributeCompat`: canonical alias mapping + Paper `RegistryAccess` dynamic lookup.
+  - `NativeDialogAdapter`: isolated package-private Paper Dialog API adapter (`DialogEngine` holds zero direct `io.papermc.paper.dialog.*` imports).
+- **Verified Paper `26.x` Matrix (OpenJDK `25`, `api-version: '1.21'`, `folia-supported: true`):**
+  - `26.1.2.build.74-stable`: **`119/119`** tests PASSED
+  - `26.2.build.135-stable`: **`119/119`** tests PASSED
+  - `26.3.build.277-stable` (default): **`119/119`** tests PASSED
+  - `26.4.1.build.90-beta`: **`119/119`** tests PASSED
+- **Verified Release Artifact (`v3.2.0-mc.26.x`):** `releases/MythicExpansion-3.2.0-mc.26.x.jar` (`729K`, SHA-256 `7e202624fdcbc6f4544d58cba4db9336ab328c16fa3df6a56a9397d2bec3d296`, `0` `io/lumine/` entries, `api-version: '1.21'`, `folia-supported: true`).
+
 
 

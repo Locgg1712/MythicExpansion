@@ -372,8 +372,8 @@ public final class GuiManager implements Listener {
                 List.of("Edit custom MythicExpansion.Stats values.")));
         holder.onClick(15, () -> openItemStatsEditor(player, file, item.getInternalName()));
 
-        inv.setItem(16, icon(Material.NETHER_STAR, "Item Components (MC 26.3)", NamedTextColor.AQUA,
-                List.of("Edit 16 MC 26.3 item components & overrides.")));
+        inv.setItem(16, icon(Material.NETHER_STAR, "Item Components (MC 26.x)", NamedTextColor.AQUA,
+                List.of("Edit 16 MC 26.x item components & overrides.")));
         holder.onClick(16, () -> openItemComponentsEditor(player, file, item.getInternalName()));
 
         inv.setItem(22, icon(Material.BARRIER, "Unsupported Properties (Preserved)", NamedTextColor.GRAY,
@@ -580,7 +580,7 @@ public final class GuiManager implements Listener {
         String compPrefix = itemName + ".MythicExpansion.Components.";
 
         MxInventoryHolder holder = new MxInventoryHolder(ViewType.ITEM_COMPONENTS_EDITOR);
-        Inventory inv = Bukkit.createInventory(holder, 54, Component.text("Components (MC 26.3): " + itemName, NamedTextColor.AQUA));
+        Inventory inv = Bukkit.createInventory(holder, 54, Component.text("Components (MC 26.x): " + itemName, NamedTextColor.AQUA));
         holder.inventory = inv;
 
         record CompSlot(int slot, Material mat, String key, boolean isBoolean, String defaultVal) {}

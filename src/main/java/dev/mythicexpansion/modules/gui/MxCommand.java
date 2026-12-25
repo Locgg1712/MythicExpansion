@@ -581,6 +581,13 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
             }
             return;
         }
+        if (args.length >= 2 && args[1].equalsIgnoreCase("compat")) {
+            sender.sendMessage(Component.text("=== MythicExpansion Compatibility Profile ===", NamedTextColor.AQUA));
+            for (String line : plugin.getPlatformProfile().diagnosticLines()) {
+                sender.sendMessage(Component.text(line, NamedTextColor.GRAY));
+            }
+            return;
+        }
         if (args.length >= 2 && args[1].equalsIgnoreCase("registry")) {
             sender.sendMessage(Component.text("=== Compatibility Registry (Baseline: MythicMobs 5.14.0) ===", NamedTextColor.AQUA));
             for (ComponentDescriptor d : plugin.getComponentRegistry().listAll()) {
@@ -593,6 +600,9 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
             return;
         }
         sender.sendMessage(Component.text("=== MythicExpansion Diagnostics ===", NamedTextColor.AQUA));
+        sender.sendMessage(Component.text("Platform: " + plugin.getPlatformProfile().shortSummary(), NamedTextColor.GRAY));
+        sender.sendMessage(Component.text("DataComponents: " + plugin.getPlatformProfile().supportedDataComponentCount()
+                + "/" + plugin.getPlatformProfile().dataComponents().size(), NamedTextColor.GRAY));
         sender.sendMessage(Component.text("Scheduler Mode: " + plugin.getSchedulerAdapter().modeName(), NamedTextColor.GRAY));
         sender.sendMessage(Component.text("PlaceholderAPI: " + plugin.getPapiBridge().isAvailable(), NamedTextColor.GRAY));
         sender.sendMessage(Component.text("WorldEdit: " + plugin.getWorldEditBridge().isAvailable()
@@ -615,17 +625,17 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(Component.text("Active Damage Auras: " + plugin.getDamageEngine().totalActiveAuraCount(), NamedTextColor.GRAY));
         sender.sendMessage(Component.text("Active Terminable Auras: " + plugin.getAuraEngine().getActiveCount(), NamedTextColor.GRAY));
         Map<ComponentDescriptor.ComponentType, Integer> counts = plugin.getComponentRegistry().countsByType();
-        sender.sendMessage(Component.text("Registered Components: " + counts + " (use '/mx debug registry' or '/mx debug perf')", NamedTextColor.GRAY));
+        sender.sendMessage(Component.text("Registered Components: " + counts + " (use '/mx debug registry|perf|compat')", NamedTextColor.GRAY));
     }
 
     private void handleVersion(CommandSender sender) {
         sender.sendMessage(Component.text("MythicExpansion v" + plugin.getPluginMeta().getVersion()
-                + " (Paper 26.3 / MythicMobs 5.14.0)", NamedTextColor.AQUA));
+                + " (" + plugin.getPlatformProfile().shortSummary() + ")", NamedTextColor.AQUA));
     }
 
     private void sendUsage(CommandSender sender) {
         sender.sendMessage(Component.text(
-                "Usage: /mx <menu [list|<id>] | dialog <list|show <id>> | cmdskill <list|reload> | camera <list|play|stop> | pin <list|add|move|tp|info|remove|region> | mobs browse|edit | items browse|edit | spawners browse|edit | weapon list|give | convert <packPath|preview <path>|compile [pack]> | reload | debug [registry|perf] | version>",
+                "Usage: /mx <menu [list|<id>] | dialog <list|show <id>> | cmdskill <list|reload> | camera <list|play|stop> | pin <list|add|move|tp|info|remove|region> | mobs browse|edit | items browse|edit | spawners browse|edit | weapon list|give | convert <packPath|preview <path>|compile [pack]> | reload | debug [registry|perf|compat] | version>",
                 NamedTextColor.YELLOW
         ));
     }
@@ -681,7 +691,7 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
             return filterPrefix(List.of("list", "give"), args[1]);
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("debug")) {
-            return filterPrefix(List.of("registry", "perf"), args[1]);
+            return filterPrefix(List.of("registry", "perf", "compat"), args[1]);
         }
         if (args.length == 3 && (args[0].equalsIgnoreCase("weapon") || args[0].equalsIgnoreCase("weapons")) && args[1].equalsIgnoreCase("give")) {
             List<String> weaponIds = plugin.getWeaponRegistry().listAll().stream()

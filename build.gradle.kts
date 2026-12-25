@@ -3,7 +3,9 @@ plugins {
 }
 
 group = "dev.mythicexpansion"
-version = "3.1.0"
+version = "3.2.0-mc.26.x"
+
+val paperApiVersion = providers.gradleProperty("paperApiVersion").orElse("26.3.build.277-stable").get()
 
 java {
     toolchain {
@@ -31,12 +33,12 @@ repositories {
 }
 
 dependencies {
-    compileOnly("io.papermc.paper:paper-api:26.3.build.277-stable")
+    compileOnly("io.papermc.paper:paper-api:$paperApiVersion")
     compileOnly("io.lumine:Mythic-Dist:5.14.0")
     compileOnly("com.sk89q.worldedit:worldedit-bukkit:7.4.6")
     compileOnly("me.clip:placeholderapi:2.11.6")
 
-    testImplementation("io.papermc.paper:paper-api:26.3.build.277-stable")
+    testImplementation("io.papermc.paper:paper-api:$paperApiVersion")
     testImplementation("io.lumine:Mythic-Dist:5.14.0")
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")

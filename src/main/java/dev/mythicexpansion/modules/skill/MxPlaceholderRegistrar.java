@@ -1,32 +1,54 @@
 package dev.mythicexpansion.modules.skill;
 
-import dev.mythicexpansion.core.integration.MythicMobsContextBuilder;
 import dev.mythicexpansion.modules.ai.AiAndBossEngine;
 import dev.mythicexpansion.modules.aura.AuraEngine;
 import dev.mythicexpansion.modules.damage.DamageEngine;
-import dev.mythicexpansion.modules.math.VectorMathEngine;
+import dev.mythicexpansion.modules.skill.placeholders.MxAnglePitchPlaceholder;
+import dev.mythicexpansion.modules.skill.placeholders.MxAngleYawPlaceholder;
+import dev.mythicexpansion.modules.skill.placeholders.MxAuraRemainingPlaceholder;
+import dev.mythicexpansion.modules.skill.placeholders.MxAuraStacksPlaceholder;
+import dev.mythicexpansion.modules.skill.placeholders.MxBoolPlaceholder;
+import dev.mythicexpansion.modules.skill.placeholders.MxBossPhasePlaceholder;
+import dev.mythicexpansion.modules.skill.placeholders.MxBossPhaseTimePlaceholder;
+import dev.mythicexpansion.modules.skill.placeholders.MxBossTopThreatPlaceholder;
+import dev.mythicexpansion.modules.skill.placeholders.MxColorPlaceholder;
+import dev.mythicexpansion.modules.skill.placeholders.MxDamageCritPlaceholder;
+import dev.mythicexpansion.modules.skill.placeholders.MxDamageElementPlaceholder;
+import dev.mythicexpansion.modules.skill.placeholders.MxDamageLastPlaceholder;
+import dev.mythicexpansion.modules.skill.placeholders.MxDamagePostPlaceholder;
+import dev.mythicexpansion.modules.skill.placeholders.MxDamageTagsPlaceholder;
+import dev.mythicexpansion.modules.skill.placeholders.MxDurationPlaceholder;
+import dev.mythicexpansion.modules.skill.placeholders.MxIfPlaceholder;
+import dev.mythicexpansion.modules.skill.placeholders.MxIterCountPlaceholder;
+import dev.mythicexpansion.modules.skill.placeholders.MxIterIndexPlaceholder;
+import dev.mythicexpansion.modules.skill.placeholders.MxMathPlaceholder;
+import dev.mythicexpansion.modules.skill.placeholders.MxParamPlaceholder;
+import dev.mythicexpansion.modules.skill.placeholders.MxPlaceholderServices;
+import dev.mythicexpansion.modules.skill.placeholders.MxRandomUuidPlaceholder;
+import dev.mythicexpansion.modules.skill.placeholders.MxRoundPlaceholder;
+import dev.mythicexpansion.modules.skill.placeholders.MxSkillPowerPlaceholder;
+import dev.mythicexpansion.modules.skill.placeholders.MxVarPlaceholder;
+import dev.mythicexpansion.modules.skill.placeholders.MxVecForwardPlaceholder;
+import dev.mythicexpansion.modules.skill.placeholders.MxVecRightPlaceholder;
+import dev.mythicexpansion.modules.skill.placeholders.MxVecRotatePlaceholder;
+import dev.mythicexpansion.modules.skill.placeholders.MxVecUpPlaceholder;
+import dev.mythicexpansion.modules.skill.placeholders.MxWeaponCooldownPlaceholder;
+import dev.mythicexpansion.modules.skill.placeholders.MxWeaponFormPlaceholder;
 import dev.mythicexpansion.modules.variable.VariableContext;
 import dev.mythicexpansion.modules.variable.VariableResolver;
 import dev.mythicexpansion.modules.weapon.WeaponCooldownManager;
-import dev.mythicexpansion.modules.weapon.WeaponDefinition;
 import dev.mythicexpansion.modules.weapon.WeaponRegistry;
 import dev.mythicexpansion.modules.weapon.WeaponSkillEngine;
-import dev.mythicexpansion.modules.weapon.WeaponTriggerType;
-import io.lumine.mythic.api.skills.SkillMetadata;
 import io.lumine.mythic.api.skills.placeholders.PlaceholderManager;
-import io.lumine.mythic.core.skills.placeholders.Placeholder;
-import org.bukkit.Bukkit;
-import org.bukkit.Location;
-import org.bukkit.entity.Entity;
-import org.bukkit.entity.Player;
 
+import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 
 /**
- * Registers MythicExpansion placeholders through the official MythicMobs {@link PlaceholderManager}.
+ * Registers all 30 MythicExpansion placeholders through the non-deprecated MythicMobs {@code 5.14+}
+ * class-based {@code @MythicPlaceholder} / {@link PlaceholderManager#register(Class)} API.
  * Supported tags:
  * <ul>
  *     <li>{@code <mx.math.<expression>>} — evaluates math expression dynamically</li>
@@ -35,16 +57,48 @@ import java.util.function.Function;
  *     <li>{@code <mx.boss.phase>} — returns current boss phase id for the caster</li>
  *     <li>{@code <mx.boss.phase_time>} — returns elapsed seconds in the current boss phase</li>
  *     <li>{@code <mx.boss.topthreat>} — returns name/UUID of highest-threat entity on the boss</li>
- *     <li>{@code <mx.damage.last>} — returns last calculated MythicExpansion damage dealt to entity</li>
- *     <li>{@code <mx.damage.element>} — returns last MythicExpansion damage element hit on entity</li>
- *     <li>{@code <mx.damage.crit>} — returns whether last hit on entity was a critical hit</li>
+ *     <li>{@code <mx.damage.last>} / {@code post} / {@code element} / {@code crit} / {@code tags}</li>
  *     <li>{@code <mx.weapon.form>} — returns active form for player's held class weapon</li>
  *     <li>{@code <mx.weapon.cooldown.<trigger>>} — returns remaining cooldown seconds for trigger</li>
  *     <li>{@code <mx.aura.stacks.<name>>} / {@code <mx.aura.remaining.<name>>} — terminable aura queries</li>
  *     <li>{@code <mx.vec.forward|right|up|rotate.*>} / {@code <mx.angle.yaw|pitch>} / {@code <mx.bool.*>}</li>
+ *     <li>{@code <mx.if.*>} / {@code <mx.duration.*>} / {@code <mx.color.*>} / {@code <mx.iter.index|count>}</li>
  * </ul>
  */
 public final class MxPlaceholderRegistrar {
+
+    private static final List<Class<?>> PLACEHOLDER_CLASSES = List.of(
+            MxMathPlaceholder.class,
+            MxParamPlaceholder.class,
+            MxVarPlaceholder.class,
+            MxSkillPowerPlaceholder.class,
+            MxRandomUuidPlaceholder.class,
+            MxRoundPlaceholder.class,
+            MxVecRotatePlaceholder.class,
+            MxBoolPlaceholder.class,
+            MxIfPlaceholder.class,
+            MxDurationPlaceholder.class,
+            MxColorPlaceholder.class,
+            MxIterIndexPlaceholder.class,
+            MxIterCountPlaceholder.class,
+            MxBossPhasePlaceholder.class,
+            MxBossPhaseTimePlaceholder.class,
+            MxBossTopThreatPlaceholder.class,
+            MxDamageLastPlaceholder.class,
+            MxDamageElementPlaceholder.class,
+            MxDamageCritPlaceholder.class,
+            MxDamagePostPlaceholder.class,
+            MxDamageTagsPlaceholder.class,
+            MxWeaponFormPlaceholder.class,
+            MxWeaponCooldownPlaceholder.class,
+            MxAuraStacksPlaceholder.class,
+            MxAuraRemainingPlaceholder.class,
+            MxVecForwardPlaceholder.class,
+            MxVecRightPlaceholder.class,
+            MxVecUpPlaceholder.class,
+            MxAngleYawPlaceholder.class,
+            MxAnglePitchPlaceholder.class
+    );
 
     private final VariableResolver variableResolver;
     private final Function<UUID, String> bossPhaseLookup;
@@ -104,226 +158,27 @@ public final class MxPlaceholderRegistrar {
         this.auraEngine = auraEngine;
     }
 
-    @SuppressWarnings("removal")
+    public static List<Class<?>> placeholderClasses() {
+        return PLACEHOLDER_CLASSES;
+    }
+
     public void registerAll(PlaceholderManager manager) {
+        MxPlaceholderServices.bind(new MxPlaceholderServices(
+                variableResolver,
+                bossPhaseLookup,
+                aiAndBossEngine,
+                damageEngine,
+                weaponRegistry,
+                weaponSkillEngine,
+                weaponCooldownManager,
+                auraEngine
+        ));
         if (manager == null) {
             return;
         }
-        manager.register("mx.math", Placeholder.meta((meta, arg) -> {
-            if (arg == null || arg.isBlank()) return "0";
-            SkillMetadata skillMeta = meta instanceof SkillMetadata sm ? sm : null;
-            VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(skillMeta, null);
-            double value = variableResolver.resolveDouble(arg, ctx, 0.0);
-            return formatNumber(value);
-        }));
-
-        manager.register("mx.param", Placeholder.meta((meta, arg) -> {
-            if (arg == null || arg.isBlank()) return "";
-            SkillMetadata skillMeta = meta instanceof SkillMetadata sm ? sm : null;
-            VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(skillMeta, null);
-            return ctx.getParameterScope().getOrDefault(arg, "");
-        }));
-
-        manager.register("mx.var", Placeholder.meta((meta, arg) -> {
-            if (arg == null || arg.isBlank()) return "";
-            SkillMetadata skillMeta = meta instanceof SkillMetadata sm ? sm : null;
-            VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(skillMeta, null);
-            return variableResolver.resolveRawKey(arg, ctx).orElse("");
-        }));
-
-        manager.register("mx.boss.phase", Placeholder.entity((entity, arg) -> {
-            if (entity == null || bossPhaseLookup == null) return "none";
-            String phase = bossPhaseLookup.apply(entity.getUniqueId());
-            return phase != null ? phase : "none";
-        }));
-
-        manager.register("mx.boss.phase_time", Placeholder.entity((entity, arg) -> {
-            if (entity == null || aiAndBossEngine == null) return "0";
-            return formatNumber(Math.floor(aiAndBossEngine.getPhaseElapsedSeconds(entity.getUniqueId())));
-        }));
-
-        manager.register("mx.boss.topthreat", Placeholder.entity((entity, arg) -> {
-            if (entity == null || aiAndBossEngine == null) return "none";
-            return aiAndBossEngine.getTopThreat(entity.getUniqueId())
-                    .map(id -> {
-                        Entity top = Bukkit.getEntity(id);
-                        return top != null ? top.getName() : id.toString();
-                    })
-                    .orElse("none");
-        }));
-
-        manager.register("mx.damage.last", Placeholder.entity((entity, arg) -> {
-            if (entity == null || damageEngine == null) return "0";
-            return damageEngine.getLastDamage(entity.getUniqueId())
-                    .map(res -> formatNumber(res.finalDamage()))
-                    .orElse("0");
-        }));
-
-        manager.register("mx.damage.element", Placeholder.entity((entity, arg) -> {
-            if (entity == null || damageEngine == null) return "PHYSICAL";
-            return damageEngine.getLastDamage(entity.getUniqueId())
-                    .map(res -> res.element().id())
-                    .orElse("PHYSICAL");
-        }));
-
-        manager.register("mx.damage.crit", Placeholder.entity((entity, arg) -> {
-            if (entity == null || damageEngine == null) return "false";
-            return damageEngine.getLastDamage(entity.getUniqueId())
-                    .map(res -> Boolean.toString(res.critical()))
-                    .orElse("false");
-        }));
-
-        manager.register("mx.damage.post", Placeholder.entity((entity, arg) -> {
-            if (entity == null || damageEngine == null) return "0";
-            return damageEngine.getLastDamage(entity.getUniqueId())
-                    .map(res -> formatNumber(res.finalDamage()))
-                    .orElse("0");
-        }));
-
-        manager.register("mx.weapon.form", Placeholder.entity((entity, arg) -> {
-            if (entity == null || weaponSkillEngine == null) return "DEFAULT";
-            if (arg != null && !arg.isBlank()) {
-                return weaponSkillEngine.getForm(entity.getUniqueId(), arg.trim(), "MELEE");
-            }
-            if (weaponRegistry != null && entity.getBukkitEntity() instanceof Player player) {
-                Optional<WeaponDefinition> w = weaponRegistry.resolveItem(player.getInventory().getItemInMainHand());
-                if (w.isPresent()) {
-                    return weaponSkillEngine.getForm(player.getUniqueId(), w.get());
-                }
-            }
-            return weaponSkillEngine.getForm(entity.getUniqueId(), "amethyst_form", "MELEE");
-        }));
-
-        manager.register("mx.weapon.cooldown", Placeholder.entity((entity, arg) -> {
-            if (entity == null || weaponCooldownManager == null || weaponRegistry == null) return "0";
-            if (!(entity.getBukkitEntity() instanceof Player player)) return "0";
-            Optional<WeaponDefinition> w = weaponRegistry.resolveItem(player.getInventory().getItemInMainHand());
-            if (w.isEmpty()) return "0";
-            Optional<WeaponTriggerType> trig = WeaponTriggerType.parse(arg);
-            if (trig.isEmpty()) return "0";
-            double rem = weaponCooldownManager.getRemainingSeconds(player.getUniqueId(), w.get().id(), trig.get());
-            return String.format(Locale.ROOT, "%.1f", rem);
-        }));
-
-        manager.register("mx.skill.power", Placeholder.meta((meta, arg) -> {
-            if (meta instanceof SkillMetadata sm) {
-                return formatNumber(sm.getPower());
-            }
-            return "1";
-        }));
-
-        manager.register("mx.random.uuid", Placeholder.meta((meta, arg) -> UUID.randomUUID().toString()));
-
-        manager.register("mx.round", Placeholder.meta((meta, arg) -> {
-            if (arg == null || arg.isBlank()) return "0";
-            SkillMetadata skillMeta = meta instanceof SkillMetadata sm ? sm : null;
-            VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(skillMeta, null);
-            String[] parts = arg.split(",", 2);
-            double val = variableResolver.resolveDouble(parts[0].trim(), ctx, 0.0);
-            int decimals = parts.length > 1 ? Math.max(0, Math.min(10, variableResolver.resolveInt(parts[1].trim(), ctx, 0))) : 0;
-            double scale = Math.pow(10.0, decimals);
-            return formatNumber(Math.round(val * scale) / scale);
-        }));
-
-        manager.register("mx.aura.stacks", Placeholder.entity((entity, arg) -> {
-            if (entity == null || auraEngine == null || arg == null || arg.isBlank()) return "0";
-            return Integer.toString(auraEngine.getStacks(entity.getUniqueId(), arg.trim()));
-        }));
-
-        manager.register("mx.aura.remaining", Placeholder.entity((entity, arg) -> {
-            if (entity == null || auraEngine == null || arg == null || arg.isBlank()) return "0";
-            return String.format(Locale.ROOT, "%.1f", auraEngine.getRemainingSeconds(entity.getUniqueId(), arg.trim()));
-        }));
-
-        manager.register("mx.vec.forward", Placeholder.entity((entity, arg) -> {
-            if (entity == null || entity.getBukkitEntity() == null) return "0,0,1";
-            Location loc = entity.getBukkitEntity().getLocation();
-            return VectorMathEngine.forward(loc.getYaw(), loc.getPitch()).format();
-        }));
-
-        manager.register("mx.vec.right", Placeholder.entity((entity, arg) -> {
-            if (entity == null || entity.getBukkitEntity() == null) return "1,0,0";
-            Location loc = entity.getBukkitEntity().getLocation();
-            return VectorMathEngine.right(loc.getYaw()).format();
-        }));
-
-        manager.register("mx.vec.up", Placeholder.entity((entity, arg) -> {
-            if (entity == null || entity.getBukkitEntity() == null) return "0,1,0";
-            Location loc = entity.getBukkitEntity().getLocation();
-            return VectorMathEngine.up(loc.getYaw(), loc.getPitch()).format();
-        }));
-
-        manager.register("mx.vec.rotate", Placeholder.meta((meta, arg) -> {
-            if (arg == null || arg.isBlank()) return "0,0,0";
-            SkillMetadata skillMeta = meta instanceof SkillMetadata sm ? sm : null;
-            VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(skillMeta, null);
-            String[] parts = arg.split(",");
-            if (parts.length != 4) return "0,0,0";
-            double x = variableResolver.resolveDouble(parts[0].trim(), ctx, 0.0);
-            double y = variableResolver.resolveDouble(parts[1].trim(), ctx, 0.0);
-            double z = variableResolver.resolveDouble(parts[2].trim(), ctx, 0.0);
-            double deg = variableResolver.resolveDouble(parts[3].trim(), ctx, 0.0);
-            return VectorMathEngine.rotateY(x, y, z, deg).format();
-        }));
-
-        manager.register("mx.angle.yaw", Placeholder.entity((entity, arg) -> {
-            if (entity == null || entity.getBukkitEntity() == null) return "0";
-            return VectorMathEngine.formatDouble(VectorMathEngine.normalizeAngle(entity.getBukkitEntity().getLocation().getYaw()));
-        }));
-
-        manager.register("mx.angle.pitch", Placeholder.entity((entity, arg) -> {
-            if (entity == null || entity.getBukkitEntity() == null) return "0";
-            return VectorMathEngine.formatDouble(entity.getBukkitEntity().getLocation().getPitch());
-        }));
-
-        manager.register("mx.bool", Placeholder.meta((meta, arg) -> {
-            if (arg == null || arg.isBlank()) return "false";
-            SkillMetadata skillMeta = meta instanceof SkillMetadata sm ? sm : null;
-            VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(skillMeta, null);
-            double val = variableResolver.resolveDouble(arg.trim(), ctx, 0.0);
-            return Math.abs(val) > 1e-9 ? "true" : "false";
-        }));
-
-        manager.register("mx.damage.tags", Placeholder.entity((entity, arg) -> {
-            if (entity == null || damageEngine == null) return "";
-            var tags = damageEngine.getLastDamageTags(entity.getUniqueId());
-            return tags.isEmpty() ? "" : String.join(",", tags);
-        }));
-
-        manager.register("mx.if", Placeholder.meta((meta, arg) -> {
-            if (arg == null || arg.isBlank()) return "";
-            SkillMetadata skillMeta = meta instanceof SkillMetadata sm ? sm : null;
-            VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(skillMeta, null);
-            return evaluateTernary(arg, variableResolver, ctx);
-        }));
-
-        manager.register("mx.duration", Placeholder.meta((meta, arg) -> {
-            if (arg == null || arg.isBlank()) return "0.0s";
-            SkillMetadata skillMeta = meta instanceof SkillMetadata sm ? sm : null;
-            VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(skillMeta, null);
-            long ticks = Math.max(0L, Math.round(variableResolver.resolveDouble(arg.trim(), ctx, 0.0)));
-            return formatDurationTicks(ticks);
-        }));
-
-        manager.register("mx.color", Placeholder.meta((meta, arg) -> {
-            if (arg == null || arg.isBlank()) return "#FFFFFF";
-            SkillMetadata skillMeta = meta instanceof SkillMetadata sm ? sm : null;
-            VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(skillMeta, null);
-            String resolved = variableResolver.resolveString(arg.trim(), ctx);
-            return normalizeColor(resolved);
-        }));
-
-        manager.register("mx.iter.index", Placeholder.meta((meta, arg) -> {
-            SkillMetadata skillMeta = meta instanceof SkillMetadata sm ? sm : null;
-            VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(skillMeta, null);
-            return ctx.getParameterScope().getOrDefault("iter_index", "0");
-        }));
-
-        manager.register("mx.iter.count", Placeholder.meta((meta, arg) -> {
-            SkillMetadata skillMeta = meta instanceof SkillMetadata sm ? sm : null;
-            VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(skillMeta, null);
-            return ctx.getParameterScope().getOrDefault("iter_count", "0");
-        }));
+        for (Class<?> clazz : PLACEHOLDER_CLASSES) {
+            manager.register(clazz);
+        }
     }
 
     /**

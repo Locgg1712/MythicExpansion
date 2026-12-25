@@ -169,5 +169,19 @@ The following features are **MythicExpansion product extensions** and are explic
   - `26.4.1.build.90-beta`: **`119/119`** tests PASSED
 - **Verified Release Artifact (`v3.2.0-mc.26.x`):** `releases/MythicExpansion-3.2.0-mc.26.x.jar` (`729K`, SHA-256 `7e202624fdcbc6f4544d58cba4db9336ab328c16fa3df6a56a9397d2bec3d296`, `0` `io/lumine/` entries, `api-version: '1.21'`, `folia-supported: true`).
 
+---
+
+## 8. `v3.2.1-mc.26.x` — Class-Based `@MythicPlaceholder` API Migration
+
+- **Problem:** MythicMobs `5.14.0` marked all `Placeholder.*(BiFunction)` factory methods `@Deprecated(forRemoval = true)` and logged runtime warnings for `MxPlaceholderRegistrar`.
+- **Solution:** Migrated all **30** placeholders (`13` meta + `17` entity) to standalone `@MythicPlaceholder` classes extending `AbstractMxPlaceholder` (`GenericPlaceholder<String>` + `StringPlaceholder`) under `dev.mythicexpansion.modules.skill.placeholders`, registered via `PlaceholderManager.register(Class<?>)` with `MxPlaceholderServices` DI (cleared on `onDisable()`).
+- **Zero Deprecated Calls:** Guarded by `PlaceholderMigrationTest.noDeprecatedPlaceholderFactoryOrRemovalSuppressionInMainSources()` and `registrarUsesRegisterClassOnlyAndZeroLegacyCalls()`; `0` `[removal]` warnings in `src/main/java/`.
+- **Verified Paper `26.x` Matrix (OpenJDK `25`):**
+  - `26.1.2.build.74-stable`: **`124/124`** tests PASSED
+  - `26.2.build.135-stable`: **`124/124`** tests PASSED
+  - `26.3.build.277-stable` (default): **`124/124`** tests PASSED
+  - `26.4.1.build.90-beta`: **`124/124`** tests PASSED
+- **Verified Release Artifact (`v3.2.1-mc.26.x`):** `releases/MythicExpansion-3.2.1-mc.26.x.jar` (`768K`, SHA-256 `323190cce2664000a930d560b1a43bc062efc07a605d909e312035890828f0fd`, `0` `io/lumine/` entries, `api-version: '1.21'`, `folia-supported: true`).
+
 
 

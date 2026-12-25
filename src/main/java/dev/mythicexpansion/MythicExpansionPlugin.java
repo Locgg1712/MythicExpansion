@@ -284,6 +284,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         if (itemAttributeEngine != null) itemAttributeEngine.clearCache();
         if (variableStore != null) variableStore.clearAll();
         if (expressionEngine != null) expressionEngine.clearCache();
+        dev.mythicexpansion.modules.skill.placeholders.MxPlaceholderServices.clear();
         getLogger().info("MythicExpansion disabled cleanly.");
     }
 

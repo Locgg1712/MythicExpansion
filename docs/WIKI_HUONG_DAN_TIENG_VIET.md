@@ -515,3 +515,11 @@ Triển khai bằng API chính thức **Paper `Bukkit.getMobGoals()`** (không d
   - `AttributeCompat`: ánh xạ alias và dò động qua Paper `RegistryAccess`.
   - `NativeDialogAdapter`: cô lập API `io.papermc.paper.dialog.*` để `DialogEngine` tự suy giảm về chat fallback khi cần.
 
+---
+
+## 20. Di Chuyển Sang Chuẩn `@MythicPlaceholder` Mới (`v3.2.1-mc.26.x`)
+
+- Chuyển toàn bộ **30 placeholder** (`13` meta + `17` entity) từ `Placeholder.meta`/`Placeholder.entity` (`@Deprecated(forRemoval = true)`) sang **30 class `@MythicPlaceholder`** kế thừa `AbstractMxPlaceholder` (`GenericPlaceholder<String>` + `StringPlaceholder`) tại `dev.mythicexpansion.modules.skill.placeholders`.
+- Đăng ký qua `PlaceholderManager.register(Class<?>)` với `MxPlaceholderServices` (tự động giải phóng trong `onDisable()`), loại bỏ **100% cảnh báo deprecated/removal** trong mã nguồn chính (`src/main/java/`).
+- Giữ nguyên tương thích ngược cú pháp cũ có dấu chấm (`<mx.math.1.5 + 2.5>`, `<mx.var.caster.hp>`, `<mx.if.5>2?yes:no>`) nhờ `extractArgumentFromRaw(...)` và kiểm chứng **`124/124` PASSED** trên cả 4 dòng Paper `26.1.2`, `26.2`, `26.3`, `26.4.1`.
+

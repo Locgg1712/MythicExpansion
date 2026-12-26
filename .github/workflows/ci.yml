@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_dispatch:
   push:
     branches: [ main ]
   pull_request:
@@ -30,8 +31,25 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build, test, and package JAR (Paper ${{ matrix.paper }})
+      - name: Check gameplay contracts and measure test strength on the reference Paper build
+        if: matrix.paper == '26.3.build.277-stable'
+        run: ./gradlew clean quickCheck test jar jacocoTestReport mutationTest -PpaperApiVersion=${{ matrix.paper }} --no-daemon
+
+      - name: Build, test, and package JAR on other Paper versions
+        if: matrix.paper != '26.3.build.277-stable'
         run: ./gradlew clean test jar -PpaperApiVersion=${{ matrix.paper }} --no-daemon
+
+      - name: Upload test reports even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tests-${{ matrix.paper }}
+          path: |
+            build/reports/tests/
+            build/reports/jacoco/
+            build/reports/pit/
+            build/test-results/**/TEST-*.xml
+          retention-days: 14
 
       - name: Verify clean JAR metadata and zero shaded io/lumine/ classes
         run: |

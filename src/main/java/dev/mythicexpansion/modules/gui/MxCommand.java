@@ -549,7 +549,10 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
             return;
         }
         plugin.reloadPluginConfig();
-        sender.sendMessage(Component.text("[MythicExpansion] Configuration reloaded and validated.", NamedTextColor.GREEN));
+        plugin.getWeaponRegistry().lastLoadError().ifPresentOrElse(
+                error -> sender.sendMessage(Component.text(
+                        "[MythicExpansion] Previous weapons retained. " + error, NamedTextColor.RED)),
+                () -> sender.sendMessage(Component.text("[MythicExpansion] Configuration reloaded.", NamedTextColor.GREEN)));
     }
 
     private void handleDebug(CommandSender sender, String[] args) {

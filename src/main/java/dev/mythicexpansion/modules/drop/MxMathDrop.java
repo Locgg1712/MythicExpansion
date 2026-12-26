@@ -62,7 +62,7 @@ public final class MxMathDrop implements IItemDrop {
         }
         int baseCount = dropAmountEngine.evaluateAmount(amountExpr, ctx, minAmount, maxAmount, 1.0);
         double scaled = baseCount * (Double.isFinite(amountMultiplier) && amountMultiplier > 0.0 ? amountMultiplier : 1.0);
-        int finalAmount = Math.max(minAmount, Math.min(maxAmount, (int) Math.round(scaled)));
+        int finalAmount = DropAmountEngine.clampAmount(scaled, minAmount, maxAmount);
         if (finalAmount <= 0) {
             return null;
         }

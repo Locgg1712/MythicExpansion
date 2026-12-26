@@ -35,6 +35,11 @@ public final class PackConverterEngine {
             "@(?:EIR|EntitiesInRadius)\\{([^}]*?)conditions=\\[([^\\]]+)]([^}]*)}", Pattern.CASE_INSENSITIVE
     );
     private static final Pattern INLINE_MATH_PATTERN = Pattern.compile("(\\$\\[[^]]+]|<[^>]+>\\s*[*/+\\-]|\\b(?:sin|cos|tan|sqrt|floor|ceil|round|clamp)\\()", Pattern.CASE_INSENSITIVE);
+    private static final Pattern RAY_DISTANCE = Pattern.compile("(?i)([{;]\\s*)d(?=\\s*=)");
+    private static final Pattern RAY_RANGE = Pattern.compile("(?i)[{;]\\s*(?:maxDistance|distance|range|maxRange|md|r)\\s*=");
+    private static final Pattern NESTED_FILTER = Pattern.compile("(?i)conditions\\s*=\\s*\\[\\s*-");
+    private static final Pattern SKILL_PARAMETER = Pattern.compile("(?i)<skill\\.[\\w-]+>|^-\\s*(?:meta)?skill\\{[^}]*;\\s*(?!s=|skill=|origin=|cooldown=|delay=)[\\w-]+\\s*=");
+    private static final Pattern CHAIN_EXTRA = Pattern.compile("(?i)[{;]\\s*(?:ot|onTick|onTickSkill|v|velocity|oh|onHit|onHitSkill)\\s*=");
     private static final Pattern MODEL_MID_PATTERN = Pattern.compile("\\b(?:mid|model)=([A-Za-z0-9_\\-:]+)", Pattern.CASE_INSENSITIVE);
 
     /**
@@ -47,6 +52,14 @@ public final class PackConverterEngine {
         String trimmed = rawLine.trim();
         if (trimmed.startsWith("#")) {
             return new LineConversionResult(rawLine, false, null);
+        }
+
+        // Do not silently broaden a target set or drop parameters the line converter cannot translate.
+        if (trimmed.startsWith("-") && (trimmed.contains("?@") || NESTED_FILTER.matcher(trimmed).find())) {
+            return review(rawLine, "translate target conditions before use");
+        }
+        if (trimmed.startsWith("-") && SKILL_PARAMETER.matcher(trimmed).find()) {
+            return review(rawLine, "check parameter binding in both caller and child skill");
         }
 
         String line = rawLine;
@@ -87,9 +100,25 @@ public final class PackConverterEngine {
             String lowerMech = mech.toLowerCase(Locale.ROOT);
             String lowerArgs = args.toLowerCase(Locale.ROOT);
 
+            if (lowerMech.equals("raytrace") || lowerMech.equals("raytraceto")) {
+                if ((args.isEmpty() && tail.stripLeading().startsWith("{")) || args.indexOf('{', 1) >= 0) {
+                    return review(rawLine, "nested or incomplete raytrace arguments");
+                }
+                // Native d = distance, whereas d on an existing mxRaytrace means damage.
+                var distance = RAY_DISTANCE.matcher(args);
+                if (distance.find()) {
+                    if (distance.find() || RAY_RANGE.matcher(args).find() || args.contains("\"") || args.contains("'")) {
+                        return review(rawLine, "ambiguous raytrace distance");
+                    }
+                    args = distance.replaceFirst("$1maxDistance");
+                }
+            }
             String replacedMech = null;
             if (lowerMech.equals("chainmissile") || lowerMech.equals("cmi")) {
                 replacedMech = "mxChainMissile";
+                if (CHAIN_EXTRA.matcher(args).find()) {
+                    notes.add("MANUAL REVIEW: check missile velocity, tick callbacks and onHit damage");
+                }
             } else if (lowerMech.equals("raytraceto")) {
                 replacedMech = "mxRaytraceTo";
             } else if (lowerMech.equals("raytrace")) {
@@ -174,6 +203,10 @@ public final class PackConverterEngine {
         }
 
         return new LineConversionResult(line, changed, notes.isEmpty() ? null : String.join("; ", notes));
+    }
+
+    private static LineConversionResult review(String original, String reason) {
+        return new LineConversionResult(original, false, "MANUAL REVIEW: " + reason);
     }
 
     /**

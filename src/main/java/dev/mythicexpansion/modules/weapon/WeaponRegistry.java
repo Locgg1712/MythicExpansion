@@ -4,6 +4,7 @@ import dev.mythicexpansion.core.integration.ItemsAdderBridge;
 import io.lumine.mythic.bukkit.MythicBukkit;
 import org.bukkit.NamespacedKey;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -56,36 +57,51 @@ public final class WeaponRegistry {
         return weaponIdKey;
     }
 
-    public synchronized int loadFromDirectory(Path directory, long defaultDoubleShiftMs, int defaultHoldShiftTicks) {
+    private String lastLoadError;
+
+    public synchronized Optional<String> lastLoadError() {
+        return Optional.ofNullable(lastLoadError);
+    }
+
+    public synchronized void clear() {
         byId.clear();
         byMythicItem.clear();
         byItemsAdderId.clear();
+        lastLoadError = null;
+    }
+
+    // Parse the complete directory before publishing any of its three indexes.
+    public synchronized int loadFromDirectory(Path directory, long defaultDoubleShiftMs, int defaultHoldShiftTicks) {
         if (directory == null) {
+            clear();
             return 0;
         }
+        var staged = new WeaponRegistry(null, itemsAdderBridge, logger);
+        Path current = directory;
         try {
-            if (!Files.exists(directory)) {
-                Files.createDirectories(directory);
-                return 0;
-            }
+            Files.createDirectories(directory);
             try (Stream<Path> stream = Files.list(directory)) {
-                List<Path> files = stream
-                        .filter(p -> Files.isRegularFile(p))
-                        .filter(p -> {
-                            String n = p.getFileName().toString().toLowerCase(Locale.ROOT);
-                            return n.endsWith(".yml") || n.endsWith(".yaml");
-                        })
-                        .sorted()
-                        .toList();
-                for (Path file : files) {
-                    loadFromFile(file, defaultDoubleShiftMs, defaultHoldShiftTicks);
+                for (Path file : stream.filter(Files::isRegularFile).sorted().toList()) {
+                    String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
+                    if (!name.endsWith(".yml") && !name.endsWith(".yaml")) continue;
+                    current = file;
+                    var yaml = new YamlConfiguration();
+                    yaml.load(file.toFile());
+                    if (!yaml.isConfigurationSection("weapons")) {
+                        throw new InvalidConfigurationException("Expected a weapons section");
+                    }
+                    staged.loadFromConfiguration(yaml, defaultDoubleShiftMs, defaultHoldShiftTicks);
                 }
             }
-        } catch (IOException ex) {
-            if (logger != null) {
-                logger.warning("Failed to scan weapons directory " + directory + ": " + ex.getMessage());
-            }
+        } catch (IOException | InvalidConfigurationException | IllegalArgumentException ex) {
+            lastLoadError = current + ": " + ex.getMessage();
+            if (logger != null) logger.warning("Keeping previous weapon definitions. " + lastLoadError);
+            return byId.size();
         }
+        clear();
+        byId.putAll(staged.byId);
+        byMythicItem.putAll(staged.byMythicItem);
+        byItemsAdderId.putAll(staged.byItemsAdderId);
         return byId.size();
     }
 
@@ -129,7 +145,8 @@ public final class WeaponRegistry {
         }
         for (String iaFormId : definition.formItemsAdderIds().values()) {
             if (iaFormId != null && !iaFormId.isBlank()) {
-                byItemsAdderId.put(iaFormId.toLowerCase(Locale.ROOT), definition);
+                // Shared form visuals must never shadow an explicitly registered item ID.
+                byItemsAdderId.putIfAbsent(iaFormId.toLowerCase(Locale.ROOT), definition);
             }
         }
     }
@@ -225,7 +242,7 @@ public final class WeaponRegistry {
         String displayName = sec.getString("displayName", id);
         String fallbackMaterial = sec.getString("fallbackMaterial", "NETHERITE_SWORD");
         List<String> forms = sec.getStringList("forms");
-        if (forms.isEmpty()) {
+        if (forms.stream().allMatch(String::isBlank)) {
             forms = List.of("DEFAULT");
         }
         String defaultForm = sec.getString("defaultForm", forms.get(0));

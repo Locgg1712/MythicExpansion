@@ -118,6 +118,10 @@ public final class WeaponCooldownManager {
 
     public void clearAll() {
         cooldownEnds.clear();
+        clearGestures();
+    }
+
+    public void clearGestures() {
         lastSneakPress.clear();
         holdStates.clear();
     }

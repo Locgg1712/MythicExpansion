@@ -6,7 +6,7 @@
 - **Tương thích MC `26.x`:** Một file JAR duy nhất chạy xuyên suốt Paper / Folia **`26.1.2`**, **`26.2`**, **`26.3`**, **`26.4.1+`** (tự dò runtime qua `ServerPlatformProfile`, `DataComponentBridge`, `AttributeCompat`, `NativeDialogAdapter`)
 - **Thành phần mở rộng:** **55** mechanic / condition / targeter / drop (tiền tố `mx*`, không xung đột định danh gốc)
 - **Placeholder:** **30** class `@MythicPlaceholder` chuẩn mới (`GenericPlaceholder<String>`, 0 cảnh báo API cũ)
-- **Kiểm thử tự động:** **129/129** JUnit 5 tests **PASSED** trên cả 4 dòng Paper (`26.1.2`, `26.2`, `26.3`, `26.4.1`, OpenJDK `25`)
+- **Kiểm thử tự động:** **216/216** ca JUnit 5 đã qua trên cả 4 phiên bản Paper API (`26.1.2`, `26.2`, `26.3`, `26.4.1`, OpenJDK `25`)
 - **CI tự động:** GitHub Actions (`.github/workflows/ci.yml`) matrix build/test 4 phiên bản Paper `26.x` & kiểm tra JAR sạch
 - **Kiến trúc:** 100% public API, zero-NMS, build sạch hoàn toàn từ Maven
 
@@ -133,7 +133,13 @@ Xem thêm 6 bộ ví dụ đầy đủ tại:
 
 ---
 
-## Build & Kiểm thử (100% Maven)
+## Build và kiểm thử
+
+Xem [kiểm thử sớm và so sánh trước/sau refactor](docs/KIEM_THU_SHIFT_LEFT.md) cùng [hướng phát triển MythicExpansion trên Paper](docs/HUONG_PHAT_TRIEN.md).
+
+- `./gradlew quickCheck --continuous` chạy lại các ca hồi quy khi sửa Java hoặc cấu hình mẫu.
+- `./gradlew test jacocoTestReport mutationTest` chạy toàn bộ test, đo độ phủ và kiểm tra khả năng phát hiện thay đổi sai trong bốn lớp lõi.
+- `python3 tools/refactor_guard.py save` lưu mốc trước khi rút gọn code. Sau khi sửa, chạy `python3 tools/refactor_guard.py compare` để đối chiếu.
 
 ```bash
 # Build mặc định (Paper 26.3.build.277-stable)

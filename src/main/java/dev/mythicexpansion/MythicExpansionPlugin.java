@@ -318,6 +318,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
 
     private int loadWeapons() {
         if (!pluginConfig.isWeaponsEnabled()) {
+            weaponRegistry.clear();
             return 0;
         }
         return weaponRegistry.loadFromDirectory(

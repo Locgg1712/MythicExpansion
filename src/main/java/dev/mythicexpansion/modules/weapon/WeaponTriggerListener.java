@@ -60,6 +60,7 @@ public final class WeaponTriggerListener implements Listener {
             holdTask = null;
         }
         activeHolders.clear();
+        cooldownManager.clearGestures();
     }
 
     @EventHandler(priority = EventPriority.HIGH)

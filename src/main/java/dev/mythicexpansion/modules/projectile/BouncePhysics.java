@@ -58,7 +58,7 @@ public final class BouncePhysics {
      */
     public static Vector steerHoming(Vector velocity, Vector currentPos, Vector targetPos, double homingStrength) {
         double speed = velocity.length();
-        if (speed < 1e-8) {
+        if (speed < 1e-8 || homingStrength <= 0.0) {
             return velocity.clone();
         }
         Vector desired = targetPos.clone().subtract(currentPos);
@@ -69,7 +69,8 @@ public final class BouncePhysics {
         double t = Math.max(0.0, Math.min(1.0, homingStrength));
         Vector blended = velocity.clone().multiply(1.0 - t).add(desired.multiply(t));
         if (blended.lengthSquared() < 1e-8) {
-            return desired;
+            // The blend scaled desired in place. Opposite vectors can cancel exactly.
+            return targetPos.clone().subtract(currentPos).normalize().multiply(speed);
         }
         return blended.normalize().multiply(speed);
     }

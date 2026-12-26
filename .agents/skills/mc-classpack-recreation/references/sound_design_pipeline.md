@@ -1,8 +1,8 @@
-# Sound Design Pipeline — 4-Layer MCModels-Grade RPG SFX
+# Thiết kế âm thanh kỹ năng RPG
 
-Audio delivers ~50% of the perceived **sharpness, weight, and power** of a skill animation. A single vanilla sound (`block.amethyst_cluster.break` or `entity.player.attack.sweep`) sounds thin and plastic. Always layer **4 distinct sonic roles** aligned precisely to your animation's **Snap → Hold → Fade** ticks (20 TPS, `1 tick = 50ms`).
+Chỉ dùng khi brief yêu cầu âm thanh. Chọn một hoặc nhiều lớp theo chuyển động. Pha lấy đà giúp báo trước, tiếng vung định hướng, tiếng trúng chỉ phát khi có va chạm và đuôi âm tạo chất liệu. Đồng bộ theo tick thật. Không phát cả bản mix full và từng lớp cùng lúc. Chỉ dùng nguồn âm có quyền dùng và không đóng gói âm của tác giả khác.
 
----
+Các ví dụ bên dưới cần đối chiếu cú pháp đúng plugin. mxVfx phụ thuộc cầu nối của dự án. Kiểm tra âm trong game với nhiều người chơi và khi liên tục tung đòn. Script synth-sfx là lựa chọn tổng hợp hiệu ứng cục bộ nếu được yêu cầu. Dùng thư mục mới và ghép sự kiện cẩn thận vào pack cuối.
 
 ## 1. The 4-Layer Sonic Architecture
 
@@ -20,7 +20,7 @@ Audio delivers ~50% of the perceived **sharpness, weight, and power** of a skill
 Generate all 4 individual layers + a pre-mixed `full` event using the bundled studio CLI:
 
 ```bash
-python3 <studio> synth-sfx \
+python scripts/bbmodel_studio.py synth-sfx \
   --namespace my_class \
   --out packs/my_class/resourcepack \
   --skills slash,lance,tempest,ultimate \
@@ -100,4 +100,4 @@ When a server cannot distribute custom `.ogg` audio, replicate the 4-layer envel
 ## 4. Audio QA Checklist
 - Vary pitch slightly (`±0.05–0.12`) across rapid combo hits so sound never feels robotic.
 - Keep `volume` balanced (`0.5–1.1`, never spam `v=3.0` on multi-hit ticks).
-- Validate `sounds.json` with `python3 <studio> validate-pack <pack_dir>` (`0 errors`, resolve any `.wav` fallback warnings).
+- Validate `sounds.json` with `python scripts/bbmodel_studio.py validate-pack <pack_dir>` (`0 errors`, convert any WAV fallback and recheck the Vorbis header).

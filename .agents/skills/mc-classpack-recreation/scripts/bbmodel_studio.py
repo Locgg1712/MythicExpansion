@@ -6,7 +6,7 @@ Provides Linux-friendly CLI equivalents of the Windows bbmodel / minecode MCP to
   - render         Pure Python (numpy + Pillow) Z-buffered 3D software renderer (supports --display QA)
   - contact-sheet  Render labeled multi-angle + animation peak contact sheet PNG
   - display-sheet  Render 2x2 held/in-game QA sheet (1st-person crosshair, 3rd-person 1.8b player, GUI, 3/4)
-  - export-java    Export Minecraft Java 1.21.4+/26.3 item model JSON with unified display presets, auto-grip & light_emission
+  - export-java    Export portable Minecraft Java item model JSON with unified display presets, auto-grip & light_emission
   - export-geo     Export Bedrock / GeckoLib .geo.json (via export_targets.py, BB 4.x & 5.0 safe)
   - synth-sfx      Generate 4-layer anime RPG SFX (.ogg/.wav) + sounds.json (via sfx_synth.py)
   - web-url        Output Blockbench Web App URL
@@ -25,15 +25,12 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from model_checks import inspect_model, grip_bounds, require, number, resource_id
+from export_targets import to_java_item
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-try:
-    import yaml
-except ImportError:
-    yaml = None
 
 HERE = Path(__file__).resolve().parent
-SCRIPT_DIR = HERE / "scripts"
 ALL_FACES = {"north", "east", "south", "west", "up", "down"}
 EMISSIVE_KEYWORDS = ("glow", "core", "emissive", "eye")
 GRIP_KEYWORDS = ("grip", "handle", "wrap")
@@ -149,31 +146,16 @@ DISPLAY_PRESETS = {
 
 
 def compute_grip_display(model, base_preset="spear_melee"):
-    """Align third/first-person translation.y so the explicit grip/handle/wrap center meets the hand anchor."""
+    """Estimate XYZ translation so the explicit grip/handle/wrap center meets the hand anchor."""
     preset = copy.deepcopy(DISPLAY_PRESETS.get(base_preset, DISPLAY_PRESETS["spear_melee"]))
-    group_defs, _, group_of_elem, _ = parse_bbmodel_groups(model)
-    ys = []
-    for e in model.get("elements", []):
-        if e.get("type", "cube") != "cube":
+    lo, hi = grip_bounds(model, inspect_model(model, java=True, static=True))
+    grip = (np.array(lo) + np.array(hi)) / 2
+    for slot, cfg in preset.items():
+        if "hand" not in slot:
             continue
-        ename = (e.get("name") or "").lower()
-        g_uid = group_of_elem.get(e.get("uuid"))
-        gname = (group_defs.get(g_uid, {}).get("name") or "").lower()
-        if any(kw in ename or kw in gname for kw in GRIP_KEYWORDS):
-            ys.append(float(e["from"][1]))
-            ys.append(float(e["to"][1]))
-    if not ys:
-        return preset
-    grip_cy = (min(ys) + max(ys)) * 0.5
-    # In MC item display space, pivot [8,8,8] sits at the hand before translation.
-    for slot in ("thirdperson_righthand", "thirdperson_lefthand", "firstperson_righthand", "firstperson_lefthand"):
-        if slot not in preset:
-            continue
-        sy = float(preset[slot]["scale"][1])
-        tx, _, tz = preset[slot]["translation"]
-        # Shift along Y so grip_cy maps to hand Y (clamped to MC's safe [-80, 80] range)
-        dy = max(-24.0, min(24.0, round((8.0 - grip_cy) * sy, 2)))
-        preset[slot]["translation"] = [tx, dy, tz]
+        cfg["translation"] = [0.,0.,0.]
+        offset = (_display_transform_matrix(cfg) @ np.array([*grip, 1]))[:3]
+        cfg["translation"] = (-offset).round(4).tolist()
     return preset
 
 
@@ -278,72 +260,63 @@ def parse_bbmodel_groups(model):
 
 def load_embedded_texture(model):
     textures = model.get("textures", [])
-    if not textures:
-        tw = model.get("resolution", {}).get("width", 64)
-        th = model.get("resolution", {}).get("height", 64)
-        arr = np.full((th, tw, 4), 200, dtype=np.uint8)
-        return arr, None
+    require(len(textures) == 1, "Preview requires a single atlas")
     src = textures[0].get("source", "")
     if "," in src:
         raw = base64.b64decode(src.split(",", 1)[1])
         img = Image.open(io.BytesIO(raw)).convert("RGBA")
         arr = np.array(img, dtype=np.uint8)
-        # Heuristic emissive detection: bright violet/magenta/gold/cyan pixels can glow slightly
+        # Use element metadata for light, never infer it from individual bright pixels
         emit = np.zeros((arr.shape[0], arr.shape[1]), dtype=bool)
         return arr, emit
-    tw = model.get("resolution", {}).get("width", 64)
-    th = model.get("resolution", {}).get("height", 64)
-    return np.full((th, tw, 4), 200, dtype=np.uint8), None
+    raise ValueError("Preview requires an embedded PNG texture")
 
 
 def sample_track(keyframes, channel, t, default):
     pts = []
-    for kf in keyframes:
-        if kf.get("channel") != channel:
+    for key in keyframes:
+        if key.get("channel") != channel:
             continue
-        kt = float(kf.get("time", 0.0))
-        dp = kf.get("data_points", [{}])[0]
-        try:
-            x = float(dp.get("x", default[0]) or default[0])
-            y = float(dp.get("y", default[1]) or default[1])
-            z = float(dp.get("z", default[2]) or default[2])
-        except (TypeError, ValueError):
-            x, y, z = default
-        pts.append((kt, (x, y, z)))
+        dp = key["data_points"][0]
+        vec = np.array([float(dp.get(k, val)) for k, val in zip("xyz", default)])
+        pts.append((float(key["time"]), vec, key.get("interpolation", "linear")))
     if not pts:
         return default
-    pts.sort(key=lambda item: item[0])
+    pts.sort(key=lambda p:p[0])
     if t <= pts[0][0]:
         return pts[0][1]
-    if t >= pts[-1][0]:
-        return pts[-1][1]
-    for i in range(len(pts) - 1):
-        t0, v0 = pts[i]
-        t1, v1 = pts[i + 1]
-        if t0 <= t <= t1:
-            dt = t1 - t0
-            a = (t - t0) / dt if dt > 1e-9 else 0.0
-            return (
-                v0[0] + (v1[0] - v0[0]) * a,
-                v0[1] + (v1[1] - v0[1]) * a,
-                v0[2] + (v1[2] - v0[2]) * a,
-            )
-    return default
+    for i in range(len(pts)-1):
+        t0, a, mode = pts[i]
+        t1, b, next_mode = pts[i+1]
+        if t0 <= t < t1:
+            if mode == "step":
+                return a
+            u = (t-t0)/(t1-t0)
+            if "catmullrom" in (mode, next_mode):
+                # Uniform Catmull-Rom preview, duplicated endpoints. Engine easing may differ.
+                prev = pts[max(0,i-1)][1]
+                after = pts[min(i+2,len(pts)-1)][1]
+                return .5*(2*a + (b-prev)*u + (2*prev-5*a+4*b-after)*u*u
+                           + (-prev+3*a-3*b+after)*u**3)
+            if mode != "linear" or next_mode not in ("linear","step"):
+                raise ValueError(f"Preview cannot sample {mode}/{next_mode}, use native Blockbench.")
+            return a+(b-a)*u
+    return pts[-1][1]
 
 
 def build_group_world_matrices(model, anim_name=None, anim_time=0.0):
     group_defs, parent_of_group, group_of_elem, ordered = parse_bbmodel_groups(model)
     anim_map = {}
     if anim_name:
-        for an in model.get("animations", []):
-            if an.get("name") == anim_name or an.get("name", "").endswith("." + anim_name):
-                length = float(an.get("length", 0.0) or 0.0)
-                t = anim_time
-                if an.get("loop") == "loop" and length > 1e-6:
-                    t = anim_time % length
-                for uid, animator in an.get("animators", {}).items():
-                    anim_map[uid] = (animator.get("keyframes", []), t)
-                break
+        clips = model.get("animations", [])
+        matches = [a for a in clips if a["name"]==anim_name] or [
+            a for a in clips if a["name"].endswith("."+anim_name)]
+        require(len(matches)==1, f"Unknown or ambiguous clip {anim_name}")
+        an = matches[0]
+        length = float(an.get("length", 0.0) or 0.0)
+        t = anim_time % length if an.get("loop") == "loop" and length > 1e-6 else anim_time
+        for uid, animator in an.get("animators", {}).items():
+            anim_map[uid] = (animator.get("keyframes", []), t)
 
     world = {}
     for uid in ordered:
@@ -393,6 +366,8 @@ def element_quads(elem):
         uv = fd.get("uv", [0, 0, 1, 1])
         u0, v0, u1, v1 = uv
         uvs = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
+        turns = int(fd.get("rotation", 0)) // 90
+        uvs = uvs[-turns:] + uvs[:-turns]
         quads.append((fname, verts, uvs))
     return quads
 
@@ -456,7 +431,7 @@ def render_model_image(model, view="iso", anim_name=None, anim_time=0.0, size=51
         g_name = group_defs[g_uid]["name"] if g_uid in group_defs else ""
         ename_l = elem.get("name", "").lower()
         is_glow = (not clay) and (
-            g_name.startswith("glow_") or "glow" in ename_l or "core" in ename_l or "flame" in ename_l
+            elem.get("light_emission", g_name.startswith("glow_") or any(k in ename_l for k in EMISSIVE_KEYWORDS))
         )
         g_mat = world_mats.get(g_uid, mat_identity())
         e_mat = mat_around_pivot(elem.get("origin", [0, 0, 0]), elem.get("rotation", [0, 0, 0]))
@@ -660,7 +635,7 @@ def render_model_image(model, view="iso", anim_name=None, anim_time=0.0, size=51
 
 
 def make_contact_sheet(model_path, out_path, anim_arg=None, times_arg=None, panel_size=384):
-    model = json.load(open(model_path, encoding="utf-8"))
+    model = json.loads(Path(model_path).read_text(encoding="utf-8-sig"))
     panels = [
         ("Front (-Z)", "front", None, 0.0),
         ("Right (+X)", "right", None, 0.0),
@@ -701,7 +676,7 @@ def _java_item_to_bbmodel(item_json, item_path, texture_png=None):
     else:
         tex_ref = (item_json.get("textures") or {}).get("0") or (item_json.get("textures") or {}).get("layer0")
         if tex_ref and ":" in tex_ref:
-            tns, tpath = tex_ref.split(":", 1)
+            tns, tpath = resource_id(tex_ref)
             # Walk up from item_path to locate assets/<ns>/textures/<tpath>.png
             p = Path(item_path).resolve()
             for parent in [p.parent, *p.parents]:
@@ -715,7 +690,7 @@ def _java_item_to_bbmodel(item_json, item_path, texture_png=None):
                         tex_img = Image.open(cand2).convert("RGBA")
                         break
     if tex_img is None:
-        tex_img = Image.new("RGBA", (int(tw), int(th)), (180, 140, 220, 255))
+        raise ValueError("Missing item texture. Supply --texture-png or a complete resource pack.")
     buf = io.BytesIO()
     tex_img.save(buf, format="PNG")
     src = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
@@ -741,6 +716,7 @@ def _java_item_to_bbmodel(item_json, item_path, texture_png=None):
                 faces[fname] = {
                     "uv": [u0 * tw / 16.0, v0 * th / 16.0, u1 * tw / 16.0, v1 * th / 16.0],
                     "texture": 0,
+                    "rotation": fd.get("rotation", 0),
                 }
         elements.append({
             "name": el.get("name", f"el_{idx}"),
@@ -766,7 +742,7 @@ def _java_item_to_bbmodel(item_json, item_path, texture_png=None):
 
 
 def _load_model_for_display(path, preset="spear_melee", texture_png=None):
-    raw = json.load(open(path, encoding="utf-8"))
+    raw = json.loads(Path(path).read_text(encoding="utf-8-sig"))
     if "textures" in raw and isinstance(raw["textures"], dict):
         # Java item model JSON
         model = _java_item_to_bbmodel(raw, path, texture_png=texture_png)
@@ -789,7 +765,7 @@ def _display_transform_matrix(cfg):
     scl = cfg.get("scale", [1.0, 1.0, 1.0])
     return (
         mat_translate(trans[0], trans[1], trans[2])
-        @ mat_rot_euler_xyz(rot[0], rot[1], rot[2])
+        @ mat_rot_x(rot[0]) @ mat_rot_y(rot[1]) @ mat_rot_z(rot[2])
         @ mat_scale(scl[0], scl[1], scl[2])
         @ mat_translate(-8.0, -8.0, -8.0)
     )
@@ -879,9 +855,7 @@ def _collect_tris(model, extra_mat, world_mats=None, group_defs=None, group_of_e
         g_uid = group_of_elem.get(uid)
         g_name = group_defs[g_uid].get("name", "") if g_uid in group_defs else ""
         ename_l = (elem.get("name") or "").lower()
-        emit = bool(elem.get("light_emission", 0)) or g_name.startswith("glow_") or any(
-            kw in ename_l for kw in EMISSIVE_KEYWORDS
-        )
+        emit = bool(elem.get("light_emission", g_name.startswith("glow_") or any(k in ename_l for k in EMISSIVE_KEYWORDS)))
         m = extra_mat @ world_mats.get(g_uid, mat_identity()) @ mat_around_pivot(
             elem.get("origin", [0, 0, 0]), elem.get("rotation", [0, 0, 0])
         )
@@ -988,7 +962,9 @@ def render_display_image(model, display_cfg, slot="firstperson_righthand", size=
         patch = weapon_mask[max(0, cy - box_r):cy + box_r, max(0, cx - box_r):cx + box_r]
         occ_pct = (100.0 * float(patch.sum()) / max(1, patch.size))
         status = "BLOCKED" if occ_pct >= 12.0 else "CLEAR"
-        badge_col = (220, 64, 64, 230) if status == "BLOCKED" else (52, 184, 112, 230)
+        if not weapon_mask.any():
+            status = "HIDDEN"
+        badge_col = (220, 64, 64, 230) if status != "CLEAR" else (52, 184, 112, 230)
 
         # Frame onto square panel with dark letterbox margins so 2x2 sheet stays uniform
         out = Image.new("RGB", (size, size), (14, 12, 22))
@@ -1040,13 +1016,13 @@ def render_display_image(model, display_cfg, slot="firstperson_righthand", size=
         _rasterize_solid_box(-4, 12, -2, 4, 24, 2, (66, 138, 152), proj_tp, canvas, z_buf, size, size)
         _rasterize_solid_box(-4, 24, -4, 4, 32, 4, (196, 152, 124), proj_tp, canvas, z_buf, size, size)
         _rasterize_solid_box(4, 12, -2, 8, 24, 2, (196, 152, 124), proj_tp, canvas, z_buf, size, size)
-        _rasterize_solid_box(-8, 18, -6, -4, 24, 2, (196, 152, 124), proj_tp, canvas, z_buf, size, size)
+        _rasterize_solid_box(-8, 12, -4, -4, 24, 0, (196, 152, 124), proj_tp, canvas, z_buf, size, size)
         _rasterize_tris(tris, tex, res_w, res_h, size, size, proj_tp, canvas, z_buf)
 
         img = Image.fromarray(canvas, "RGB")
         d = ImageDraw.Draw(img, "RGBA")
         d.rectangle([0, 0, size, 26], fill=(10, 8, 18, 215))
-        d.text((10, 6), label or "3rd-Person (1.8b Player)", fill=(232, 212, 255, 255))
+        d.text((10, 6), label or "3rd-Person (32u dummy)", fill=(232, 212, 255, 255))
         h_blk = (bmax[1] - bmin[1]) / 16.0
         d.rectangle([8, size - 26, 146, size - 6], fill=(12, 10, 24, 210))
         d.text((14, size - 22), f"span ~{h_blk:.1f} blk", fill=(210, 224, 255, 255))
@@ -1091,13 +1067,13 @@ def render_display_image(model, display_cfg, slot="firstperson_righthand", size=
 def make_display_sheet(path, out_path, preset="spear_melee", texture_png=None, panel_size=384):
     model, display_cfg = _load_model_for_display(path, preset=preset, texture_png=texture_png)
     p1 = render_display_image(model, display_cfg, slot="firstperson_righthand", size=panel_size, label="1st-Person Righthand")
-    p2 = render_display_image(model, display_cfg, slot="thirdperson_righthand", size=panel_size, label="3rd-Person (1.8b Player)")
+    p2 = render_display_image(model, display_cfg, slot="thirdperson_righthand", size=panel_size, label="3rd-Person (32u dummy)")
     p3 = render_display_image(model, display_cfg, slot="gui", size=panel_size, label="GUI Inventory Slot")
     p4 = render_model_image(model, view="iso", size=panel_size, label="3/4 Iso Closeup", no_grid=False, bloom=True)
 
     sheet = Image.new("RGB", (panel_size * 2, panel_size * 2 + 40), (12, 10, 22))
     d = ImageDraw.Draw(sheet)
-    d.text((14, 12), f"DISPLAY QA  |  {Path(path).name}  |  preset={preset}", fill=(224, 170, 255))
+    d.text((14, 12), f"SIMULATION  |  {Path(path).name}  |  preset={preset}", fill=(224, 170, 255))
     sheet.paste(p1, (0, 40))
     sheet.paste(p2, (panel_size, 40))
     sheet.paste(p3, (0, 40 + panel_size))
@@ -1111,10 +1087,22 @@ def make_display_sheet(path, out_path, preset="spear_melee", texture_png=None, p
 # Validation (mc_lint + animation + BetterModel tag checks)
 # ---------------------------------------------------------------------------
 def validate_bbmodel(model_path, tier="weapon", target="display", vfx=False, flying=False, strict_rig=False):
+    try:
+        return _validate_bbmodel(model_path, tier, target, vfx, flying, strict_rig)
+    except (ValueError, TypeError, KeyError, IndexError, AttributeError, OSError, OverflowError, RecursionError) as exc:
+        return {"file":str(model_path),"cubes":0,"bones":0,"animations":0,"bettermodel_tags":[],
+                "errors":[f"Invalid input: {exc}"], "warnings":[]}
+
+
+def _validate_bbmodel(model_path, tier="weapon", target="display", vfx=False, flying=False, strict_rig=False):
     errors, warns = [], []
-    with open(model_path, encoding="utf-8") as f:
+    with open(model_path, encoding="utf-8-sig") as f:
         m = json.load(f)
 
+    weapon = tier in ("weapon", "weapon_hd")
+    inspect_model(m, java=target=="display", static=target=="display" and weapon)
+    if (tier=="vfx" or vfx) and not m.get("animations"):
+        (errors if strict_rig else warns).append("No VFX animation. Confirm a static effect was intended.")
     # 1. Run mc_lint.py checks (FAIL LOUDLY if missing — never silently report CLEAN!)
     lint_py = resolve_script("mc_lint.py")
     if lint_py is None:
@@ -1151,18 +1139,34 @@ def validate_bbmodel(model_path, tier="weapon", target="display", vfx=False, fly
         if el.get("uuid") not in group_of_elem and group_defs:
             warns.append(f"element '{el.get('name')}' is not inside any bone group")
 
+    clip_names = set()
     for an in m.get("animations", []):
         an_name = an.get("name", "<unnamed>")
         length = float(an.get("length", -1))
-        if length <= 0:
+        if not an.get("name") or an_name in clip_names:
+            errors.append(f"Missing or duplicate animation name: {an_name}")
+        clip_names.add(an_name)
+        if not any(a.get("keyframes") for a in an.get("animators",{}).values()):
+            errors.append(f"{an_name}: empty clip")
+        if target != "geckolib" and (an.get("snapping", 20) != 20 or abs(length*20-round(length*20)) > 1e-4):
+            (errors if strict_rig else warns).append(f"{an_name}: length/snapping outside 20 TPS")
+        if not math.isfinite(length) or length <= 0:
             errors.append(f"animation '{an_name}' has invalid length {length}")
         for bone_uid, animator in an.get("animators", {}).items():
+            if animator.get("type") == "effect" or bone_uid == "effects":
+                warns.append(f"{an_name}: effect track requires native review")
+                continue
             if bone_uid not in valid_group_uuids:
                 errors.append(f"animation '{an_name}' references missing bone uuid '{bone_uid}'")
+            times = set()
             for kf in animator.get("keyframes", []):
                 kt = kf.get("time", -1)
-                if not isinstance(kt, (int, float)) or kt < 0:
-                    errors.append(f"animation '{an_name}' has negative/invalid keyframe time {kt}")
+                if not number(kt) or kt < 0 or kt > length + 1e-6:
+                    errors.append(f"animation '{an_name}' has invalid/out-of-clip keyframe time {kt}")
+                stamp=(kf.get("channel"),kt)
+                if stamp in times:
+                    errors.append(f"{an_name}: duplicate keyframe on {bone_uid} at {stamp}")
+                times.add(stamp)
                 dps = kf.get("data_points", [])
                 if not dps:
                     errors.append(f"animation '{an_name}' keyframe missing data_points")
@@ -1170,13 +1174,10 @@ def validate_bbmodel(model_path, tier="weapon", target="display", vfx=False, fly
                     for axis in ("x", "y", "z"):
                         val = dps[0].get(axis, 0)
                         try:
-                            float(val)
+                            require(math.isfinite(float(val)), "non-finite")
                         except (TypeError, ValueError):
                             errors.append(f"animation '{an_name}' non-numeric {axis}='{val}'")
 
-    # 3. Ensure texture is embedded and non-empty
-    if not m.get("textures") or not m["textures"][0].get("source", "").startswith("data:image/png;base64,"):
-        errors.append("missing embedded PNG texture in textures[0].source")
 
     return {
         "file": str(model_path),
@@ -1190,302 +1191,21 @@ def validate_bbmodel(model_path, tier="weapon", target="display", vfx=False, fly
 
 
 def export_java_item(model_path, out_path, texture_ref, preset="spear_melee", auto_grip=False, emissive_light=15):
-    m = json.load(open(model_path, encoding="utf-8"))
-    tw = m["resolution"]["width"]
-    th = m["resolution"]["height"]
-    group_defs, _, group_of_elem, _ = parse_bbmodel_groups(m)
-    display_block = compute_grip_display(m, preset) if auto_grip else copy.deepcopy(
-        DISPLAY_PRESETS.get(preset, DISPLAY_PRESETS["spear_melee"])
-    )
-    out = {
-        "credit": "Generated by MythicExpansion bbmodel_studio.py (Linux cloud pipeline)",
-        "texture_size": [tw, th],
-        "textures": {
-            "0": texture_ref,
-            "particle": texture_ref,
-        },
-        "elements": [],
-        "display": display_block,
-    }
-    for e in m.get("elements", []):
-        if e.get("type", "cube") != "cube":
-            continue
-        el = {"name": e["name"], "from": e["from"], "to": e["to"], "faces": {}}
-        g_uid = group_of_elem.get(e.get("uuid"))
-        g_name = (group_defs.get(g_uid, {}).get("name") or "").lower()
-        ename_l = (e.get("name") or "").lower()
-        if emissive_light and (g_name.startswith("glow_") or any(kw in ename_l for kw in EMISSIVE_KEYWORDS)):
-            el["light_emission"] = int(emissive_light)
-        r = e.get("rotation", [0, 0, 0])
-        nz = [(i, v) for i, v in enumerate(r) if abs(v) > 1e-6]
-        if len(nz) > 1:
-            raise ValueError(f"{e['name']}: multi-axis rotation {r} invalid for Java item JSON")
-        if nz:
-            i, v = nz[0]
-            el["rotation"] = {"angle": v, "axis": "xyz"[i], "origin": e["origin"]}
-        for fname, fd in e["faces"].items():
-            if fd.get("texture") is None:
-                continue
-            u = fd["uv"]
-            el["faces"][fname] = {
-                "uv": [round(u[0] * 16.0 / tw, 4), round(u[1] * 16.0 / th, 4),
-                       round(u[2] * 16.0 / tw, 4), round(u[3] * 16.0 / th, 4)],
-                "texture": "#0",
-            }
-        if el["faces"]:
-            out["elements"].append(el)
+    m = json.loads(Path(model_path).read_text(encoding="utf-8-sig"))
+    out = to_java_item(m, emissive_light, texture_ref)
+    display = compute_grip_display(m, preset) if auto_grip else copy.deepcopy(DISPLAY_PRESETS[preset])
+    # Artist-specified slots take precedence. Fill only the unspecified ones.
+    display.update(m.get("display", {}))
+    out["display"] = display
     os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(out, f, indent=2)
     return out_path
 
 
-def _extract_item_model_refs(node):
-    """Recursively gather model references from modern Vanilla items/*.json (model, select, condition, range_dispatch, composite)."""
-    refs = []
-    if isinstance(node, dict):
-        if node.get("type") == "minecraft:model" and isinstance(node.get("model"), str):
-            refs.append(node["model"])
-        for key in ("model", "on_true", "on_false", "fallback"):
-            if key in node:
-                if isinstance(node[key], dict):
-                    refs.extend(_extract_item_model_refs(node[key]))
-                elif isinstance(node[key], str) and key == "model" and node.get("type") != "minecraft:model":
-                    refs.append(node[key])
-        for case in node.get("cases", []) or []:
-            if isinstance(case, dict) and "model" in case:
-                refs.extend(_extract_item_model_refs(case["model"]))
-        for entry in node.get("entries", []) or []:
-            if isinstance(entry, dict) and "model" in entry:
-                refs.extend(_extract_item_model_refs(entry["model"]))
-        for sub in node.get("models", []) or []:
-            refs.extend(_extract_item_model_refs(sub))
-    elif isinstance(node, list):
-        for item in node:
-            refs.extend(_extract_item_model_refs(item))
-    return refs
-
-
-def validate_pack(pack_dir):
-    root = Path(pack_dir)
-    errors, warns = [], []
-
-    # 1. Resource pack mcmeta & items & models & textures
-    rp = root / "resourcepack"
-    mcmeta = rp / "pack.mcmeta"
-    if not mcmeta.exists():
-        errors.append("Missing resourcepack/pack.mcmeta")
-    else:
-        try:
-            data = json.load(open(mcmeta, encoding="utf-8"))
-            pinfo = data.get("pack")
-            if not isinstance(pinfo, dict):
-                errors.append("pack.mcmeta missing 'pack' object")
-            elif ("pack_format" not in pinfo) and ("min_format" not in pinfo or "max_format" not in pinfo):
-                errors.append("pack.mcmeta must define pack_format (or min_format/max_format for MC 1.21.9+/26.x)")
-        except Exception as exc:
-            errors.append(f"Invalid pack.mcmeta JSON: {exc}")
-
-    for item_def in sorted((rp / "assets").glob("*/items/*.json")) if (rp / "assets").exists() else []:
-        try:
-            d = json.load(open(item_def, encoding="utf-8"))
-            refs = _extract_item_model_refs(d.get("model", {}))
-            if not refs:
-                errors.append(f"{item_def.relative_to(root)}: no model reference found inside 'model'")
-            for model_ref in refs:
-                if ":" not in model_ref:
-                    errors.append(f"{item_def.relative_to(root)}: invalid model ref '{model_ref}'")
-                else:
-                    mns, mpath = model_ref.split(":", 1)
-                    target_json = rp / "assets" / mns / "models" / f"{mpath}.json"
-                    if not target_json.exists():
-                        errors.append(f"{item_def.relative_to(root)}: missing model file {target_json.relative_to(root)}")
-        except Exception as exc:
-            errors.append(f"{item_def.relative_to(root)}: invalid JSON: {exc}")
-
-    has_light_emission_any = False
-    for model_json in sorted((rp / "assets").glob("*/models/item/*.json")) if (rp / "assets").exists() else []:
-        try:
-            d = json.load(open(model_json, encoding="utf-8"))
-            for tk, tref in d.get("textures", {}).items():
-                if ":" in tref:
-                    tns, tpath = tref.split(":", 1)
-                    tex_file = rp / "assets" / tns / "textures" / f"{tpath}.png"
-                    if not tex_file.exists():
-                        errors.append(f"{model_json.relative_to(root)}: missing texture {tex_file.relative_to(root)}")
-            for el in d.get("elements", []):
-                if el.get("light_emission"):
-                    has_light_emission_any = True
-                vals = el.get("from", []) + el.get("to", [])
-                if any(v < -16 or v > 32 for v in vals):
-                    errors.append(f"{model_json.relative_to(root)}: element '{el.get('name')}' outside [-16, 32]")
-                rot = el.get("rotation")
-                if rot:
-                    ang = rot.get("angle", 0)
-                    if ang not in (-45, -22.5, 0, 22.5, 45):
-                        errors.append(f"{model_json.relative_to(root)}: element '{el.get('name')}' bad angle {ang}")
-        except Exception as exc:
-            errors.append(f"{model_json.relative_to(root)}: invalid JSON: {exc}")
-
-    # Check weapon emissive map vs native Vanilla light_emission
-    emit_maps = list((root / "models").glob("*_e.png")) if (root / "models").exists() else []
-    weapon_emits = [p for p in emit_maps if "vfx" not in p.stem.lower()]
-    if weapon_emits and not has_light_emission_any:
-        warns.append(
-            f"Found {len(weapon_emits)} weapon emissive map(s) (*_e.png), but exported Java item JSON has zero "
-            f"light_emission fields (Vanilla 1.21.4+/26.x ignores _e.png without light_emission)"
-        )
-
-    # Check sounds.json if present
-    sfx_mod = resolve_script("sfx_synth.py")
-    if sfx_mod and rp.exists() and list((rp / "assets").glob("*/sounds.json")):
-        import importlib.util
-        spec = importlib.util.spec_from_file_location("sfx_synth", str(sfx_mod))
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        se, sw = mod.validate_sounds_json(rp)
-        errors.extend(se)
-        warns.extend(sw)
-
-    # 2. BetterModel .bbmodel files (propagate BOTH errors and warnings!)
-    bm_dir = root / "BetterModel" / "models"
-    bm_models = {}
-    if bm_dir.exists():
-        for bb in sorted(bm_dir.glob("*.bbmodel")):
-            try:
-                raw_bb = json.load(open(bb, encoding="utf-8"))
-                anim_names = {an.get("name", "") for an in raw_bb.get("animations", []) if an.get("name")}
-                anim_names |= {nm.split(".")[-1] for nm in anim_names}
-                bm_models[bb.stem] = anim_names
-            except Exception as exc:
-                errors.append(f"BetterModel/{bb.name}: invalid JSON: {exc}")
-                continue
-            res = validate_bbmodel(bb, tier="vfx", target="bettermodel", vfx=True)
-            for e in res["errors"]:
-                errors.append(f"BetterModel/{bb.name}: {e}")
-            for w in res["warnings"]:
-                warns.append(f"BetterModel/{bb.name}: {w}")
-    else:
-        errors.append("Missing BetterModel/models directory")
-
-    # 3. ItemsAdder content pack validation (if present)
-    ia_contents = root / "ItemsAdder" / "contents"
-    if ia_contents.exists():
-        if yaml is None:
-            warns.append("PyYAML not installed; skipping ItemsAdder checks")
-        else:
-            for yml_file in sorted(ia_contents.glob("*/configs/*.yml")):
-                ns_root = yml_file.parents[1]
-                try:
-                    data = yaml.safe_load(open(yml_file, encoding="utf-8")) or {}
-                    items_sec = data.get("items", {}) if isinstance(data, dict) else {}
-                    for item_id, icfg in (items_sec.items() if isinstance(items_sec, dict) else []):
-                        res_cfg = icfg.get("resource", {}) if isinstance(icfg, dict) else {}
-                        mpath = res_cfg.get("model_path")
-                        if not mpath:
-                            continue
-                        if ":" in mpath:
-                            mns, mrp = mpath.split(":", 1)
-                        else:
-                            mns, mrp = data.get("info", {}).get("namespace", ns_root.name), mpath
-                        mj = ns_root / "resourcepack" / "assets" / mns / "models" / f"{mrp}.json"
-                        if not mj.exists():
-                            errors.append(f"{yml_file.relative_to(root)}[{item_id}]: missing ItemsAdder model {mj.relative_to(root)}")
-                        else:
-                            try:
-                                md = json.load(open(mj, encoding="utf-8"))
-                                for _, tref in md.get("textures", {}).items():
-                                    if ":" in tref:
-                                        tns, tpath = tref.split(":", 1)
-                                        tf = ns_root / "resourcepack" / "assets" / tns / "textures" / f"{tpath}.png"
-                                        if not tf.exists():
-                                            errors.append(f"{mj.relative_to(root)}: missing texture {tf.relative_to(root)}")
-                            except Exception as exc:
-                                errors.append(f"{mj.relative_to(root)}: invalid JSON: {exc}")
-                except Exception as exc:
-                    errors.append(f"{yml_file.relative_to(root)}: YAML error: {exc}")
-
-    # 4. YAML syntax & cross-reference checks (including BetterModel animation parity!)
-    defined_skills = set()
-    referenced_skills = set()
-    referenced_vfx = set()
-    referenced_vfx_anims = set()
-    if yaml is None:
-        warns.append("PyYAML not installed; skipping YAML checks")
-    else:
-        for yml_file in sorted((root / "MythicMobs" / "Skills").glob("*.yml")):
-            try:
-                data = yaml.safe_load(open(yml_file, encoding="utf-8")) or {}
-                if isinstance(data, dict):
-                    defined_skills.update(data.keys())
-                    raw = open(yml_file, encoding="utf-8").read()
-                    for m in re.finditer(r"mxVfx\{([^}]*)\}", raw):
-                        body = m.group(1)
-                        mm = re.search(r"(?:^|[;{,\s])(?:model|m)=([A-Za-z0-9_.-]+)", body)
-                        if mm:
-                            mid = mm.group(1)
-                            referenced_vfx.add(mid)
-                            ma = re.search(r"(?:^|[;{,\s])(?:anim|animation)=([A-Za-z0-9_.-]+)", body)
-                            if ma:
-                                referenced_vfx_anims.add((mid, ma.group(1)))
-                    for m in re.finditer(r"(?:[;{,\s])(?:skill|onHitSkill|onBounceSkill|onHitBlockSkill|onEndSkill)=([A-Za-z0-9_.-]+)", raw):
-                        referenced_skills.add(m.group(1))
-            except Exception as exc:
-                errors.append(f"{yml_file.relative_to(root)}: YAML error: {exc}")
-
-        for yml_file in sorted((root / "MythicMobs" / "Items").glob("*.yml")):
-            try:
-                data = yaml.safe_load(open(yml_file, encoding="utf-8")) or {}
-                if not isinstance(data, dict) or not data:
-                    errors.append(f"{yml_file.relative_to(root)}: empty or invalid items YAML")
-            except Exception as exc:
-                errors.append(f"{yml_file.relative_to(root)}: YAML error: {exc}")
-
-        for yml_file in sorted((root / "MythicMobs" / "Mobs").glob("*.yml")):
-            try:
-                data = yaml.safe_load(open(yml_file, encoding="utf-8")) or {}
-                if not isinstance(data, dict) or not data:
-                    errors.append(f"{yml_file.relative_to(root)}: empty or invalid mobs YAML")
-            except Exception as exc:
-                errors.append(f"{yml_file.relative_to(root)}: YAML error: {exc}")
-
-        for yml_file in sorted((root / "MythicExpansion" / "weapons").glob("*.yml")):
-            try:
-                data = yaml.safe_load(open(yml_file, encoding="utf-8")) or {}
-                weapons = data.get("weapons", {}) if isinstance(data, dict) else {}
-                if not weapons:
-                    errors.append(f"{yml_file.relative_to(root)}: missing 'weapons:' section")
-                for wid, wcfg in weapons.items():
-                    triggers = wcfg.get("triggers", {})
-                    for tname, tcfg in triggers.items():
-                        if tcfg.get("skill"):
-                            referenced_skills.add(tcfg["skill"])
-                        for fskill in (tcfg.get("forms") or {}).values():
-                            if isinstance(fskill, str):
-                                referenced_skills.add(fskill)
-                            elif isinstance(fskill, dict) and fskill.get("skill"):
-                                referenced_skills.add(fskill["skill"])
-            except Exception as exc:
-                errors.append(f"{yml_file.relative_to(root)}: YAML error: {exc}")
-
-        for s in sorted(referenced_skills):
-            if s not in defined_skills:
-                errors.append(f"Referenced skill '{s}' is not defined in MythicMobs/Skills/*.yml")
-        for v in sorted(referenced_vfx):
-            if v not in bm_models:
-                errors.append(f"Referenced BetterModel VFX '{v}' missing in BetterModel/models/{v}.bbmodel")
-        for v, aname in sorted(referenced_vfx_anims):
-            if v in bm_models and aname not in bm_models[v]:
-                errors.append(f"BetterModel/{v}.bbmodel missing referenced animation '{aname}'")
-
-    return {
-        "pack": str(root),
-        "bettermodel_vfx": sorted(bm_models.keys()),
-        "skills_defined": len(defined_skills),
-        "skills_referenced": len(referenced_skills),
-        "errors": errors,
-        "warnings": warns,
-    }
+def validate_pack(pack_dir, profile="auto", mc=None):
+    from pack_checks import validate_pack as check
+    return check(pack_dir, validate_bbmodel, profile, mc)
 
 
 def main():
@@ -1550,7 +1270,10 @@ def main():
     p_web.add_argument("file")
 
     p_vp = sub.add_parser("validate-pack")
+    from pack_checks import FORMATS
     p_vp.add_argument("pack_dir")
+    p_vp.add_argument("--profile", choices=["auto","item","class"], default="auto")
+    p_vp.add_argument("--mc", choices=list(FORMATS))
     p_vp.add_argument("--json", action="store_true")
 
     args = ap.parse_args()
@@ -1576,7 +1299,7 @@ def main():
             model, display_cfg = _load_model_for_display(args.file, preset=args.preset, texture_png=args.texture_png)
             im = render_display_image(model, display_cfg, slot=args.display, size=args.size)
         else:
-            model = json.load(open(args.file, encoding="utf-8"))
+            model = json.loads(Path(args.file).read_text(encoding="utf-8-sig"))
             im = render_model_image(
                 model, view=args.view, anim_name=args.anim, anim_time=args.time,
                 size=args.size, clay=args.clay, no_grid=args.no_grid,
@@ -1627,7 +1350,7 @@ def main():
         print(f"File URI: {p.as_uri()}")
 
     elif args.cmd == "validate-pack":
-        res = validate_pack(args.pack_dir)
+        res = validate_pack(args.pack_dir, args.profile, args.mc)
         if args.json:
             print(json.dumps(res, indent=2))
         else:
@@ -1644,4 +1367,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (ValueError, OSError, KeyError, TypeError) as exc:
+        sys.exit(f"ERROR: {exc}")

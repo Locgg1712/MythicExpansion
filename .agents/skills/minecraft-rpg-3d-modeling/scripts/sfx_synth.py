@@ -177,12 +177,20 @@ def _save_audio(base_path_no_ext, sig):
 
 
 def synth_pack_sfx(namespace, rp_dir, skills=DEFAULT_SKILLS, theme="crystal"):
+    import re
+    if not re.fullmatch(r"[a-z0-9_][a-z0-9_.-]*", namespace) or not all(
+            re.fullmatch(r"[a-z0-9_][a-z0-9_.-]*", s.strip().lower()) for s in skills):
+        raise ValueError("Invalid namespace or skill ID")
     rp = Path(rp_dir)
     ns_dir = rp / "assets" / namespace
     sounds_dir = ns_dir / "sounds" / "skills"
     sounds_dir.mkdir(parents=True, exist_ok=True)
 
-    sounds_json = {}
+    existing = ns_dir / "sounds.json"
+    sounds_json = json.loads(existing.read_text(encoding="utf-8")) if existing.exists() else {}
+    if any(f"skill.{s.strip().lower()}.{tag}" in sounds_json for s in skills
+           for tag in ("slash","windup","impact","shatter","full")):
+        raise ValueError("Sound ID already exists. Generate in a fresh directory and merge explicitly.")
     used_wav_fallback = False
     written_files = []
 
@@ -252,7 +260,7 @@ def validate_sounds_json(rp_dir):
     for sj in sorted(assets.glob("*/sounds.json")):
         ns = sj.parent.name
         try:
-            data = json.load(open(sj, encoding="utf-8"))
+            data = json.loads(Path(sj).read_text(encoding="utf-8-sig"))
         except Exception as exc:
             errors.append(f"{sj.relative_to(rp)}: invalid JSON: {exc}")
             continue
@@ -273,7 +281,11 @@ def validate_sounds_json(rp_dir):
                 else:
                     errors.append(f"{sj.relative_to(rp)}[{event_name}]: invalid sound entry {item!r}")
                     continue
-                if stype == "event" or not sref:
+                if stype == "event":
+                    warns.append(f"Check linked sound event {sref}")
+                    continue
+                if not sref:
+                    errors.append(f"{event_name}: missing sound reference")
                     continue
                 if ":" in sref:
                     sns, spath = sref.split(":", 1)
@@ -281,9 +293,18 @@ def validate_sounds_json(rp_dir):
                     sns, spath = ns, sref
                 ogg_file = assets / sns / "sounds" / f"{spath}.ogg"
                 wav_file = assets / sns / "sounds" / f"{spath}.wav"
-                if not ogg_file.exists():
+                from model_checks import resource_id
+                resource_id(f"{sns}:{spath}")
+                if ogg_file.is_file():
+                    with ogg_file.open("rb") as fh:
+                        header = fh.read(128)
+                    if not header.startswith(b"OggS") or b"\x01vorbis" not in header:
+                        errors.append(f"{ogg_file}: expected Ogg Vorbis header")
+                elif sns == "minecraft":
+                    warns.append(f"Check vanilla sound {sref} in client")
+                else:
                     if wav_file.exists():
-                        warns.append(
+                        errors.append(
                             f"{sj.relative_to(rp)}[{event_name}]: found .wav fallback '{wav_file.relative_to(rp)}' "
                             f"(Minecraft Java requires .ogg Vorbis)"
                         )

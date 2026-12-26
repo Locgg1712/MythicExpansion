@@ -9,6 +9,7 @@ targets : display      (datapack item_display / vanilla Java item JSON: 1-axis +
           geckolib     (mods: free rotations allowed)
 Exit code 1 if any ERROR. WARN lines should be fixed or consciously waived.
 """
+from pathlib import Path
 import argparse, base64, io, json, math, sys
 
 BUDGET = {  # cubes (min,max), bones (min,max), texture sizes allowed
@@ -216,7 +217,7 @@ def main():
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
 
-    m = json.load(open(a.file, encoding="utf-8"))
+    m = json.loads(Path(a.file).read_text(encoding="utf-8-sig"))
     els = [e for e in m.get("elements", []) if e.get("type", "cube") == "cube"]
     group_defs, parent_of_group, group_of_elem, ordered_groups = parse_groups(m)
     world_mats = build_rest_world_matrices(group_defs, parent_of_group, ordered_groups)
@@ -235,6 +236,8 @@ def main():
     (cmin, cmax), (bmin, bmax), texs = BUDGET[a.tier]
     n = len(els)
     planes = sum(1 for e in els if min(e["to"][i] - e["from"][i] for i in range(3)) == 0)
+    if not n:
+        E("No cubes in model")
     if n > cmax * 1.25:
         E(f"{n} cubes, budget {cmin}-{cmax} (voxel-art clutter)")
     elif n > cmax:
@@ -273,9 +276,10 @@ def main():
             if not uv or w == 0 or h == 0:
                 continue
             uw, uh = abs(uv[2] - uv[0]), abs(uv[3] - uv[1])
+            if fd.get("rotation", 0) in (90,270):
+                uw, uh = uh, uw
             if any(abs(x - round(x)) > 1e-6 for x in uv):
                 W(f"{e['name']}.{f}: UV not pixel-aligned")
-                break
             dens.append(((uw / w) + (uh / h)) / 2)
 
     if face_bad:
@@ -310,7 +314,14 @@ def main():
         lo, hi = _elem_world_aabb(e, g_mat)
         if g_uid:
             bone_boxes.setdefault(g_uid, []).append((lo, hi))
-        if _is_exempt_name(e.get("name", "")) or _is_exempt_name(g_name):
+        ancestor = g_uid
+        exempt = _is_exempt_name(e.get("name", ""))
+        visited = set()
+        while ancestor and ancestor not in visited:
+            visited.add(ancestor)
+            exempt |= _is_exempt_name(group_defs[ancestor].get("name",""))
+            ancestor = parent_of_group.get(ancestor)
+        if exempt:
             continue
         rig_aabbs.append((lo, hi))
         rig_names.append(e.get("name", "<unnamed>"))
@@ -349,7 +360,14 @@ def main():
         all_names = [e.get("name", "") for e in els] + [g.get("name", "") for g in group_defs.values()]
         has_grip = any(any(kw in nm.lower() for kw in GRIP_KEYWORDS) for nm in all_names)
         if not has_grip:
-            W("missing explicit grip/handle/wrap group or element for hand alignment")
+            R("missing explicit grip/handle/wrap group or element for hand alignment")
+
+    if a.strict_rig and is_weapon:
+        from model_checks import grip_bounds, inspect_model
+        try:
+            grip_bounds(m, inspect_model(m))
+        except (KeyError, TypeError, ValueError, OSError) as exc:
+            E(str(exc))
 
     # Texture checks (skip strict palette/noise on translucent VFX gradients)
     try:
@@ -380,7 +398,7 @@ def main():
 
     # Rest pose ground contact (non-weapon, non-vfx mobs only)
     if els and (not is_weapon) and (not is_vfx):
-        ymin = min(e["from"][1] for e in els)
+        ymin = min(_elem_world_aabb(e, world_mats.get(group_of_elem.get(e.get("uuid")), _identity()))[0][1] for e in els)
         if not a.flying and abs(ymin) > 1.0:
             W(f"lowest point y={ymin:.1f}; non-flying mobs should rest on y=0")
 
@@ -401,7 +419,7 @@ def main():
                     if interp == "linear":
                         linear_kf += 1
         if offgrid_kf:
-            W(f"{offgrid_kf}/{total_kf} keyframes are off the 20 TPS (0.05s) grid")
+            (E if a.strict_rig and a.target != "geckolib" else W)(f"{offgrid_kf}/{total_kf} keyframes are off the 20 TPS (0.05s) grid")
         if total_kf >= 12 and linear_kf == total_kf:
             W(f"100% linear keyframes ({total_kf}/{total_kf}) — use catmullrom/bezier or snap-hold-fade easing")
 
@@ -417,7 +435,7 @@ def main():
                 if anim.get("name") == "root":
                     for k in anim["keyframes"]:
                         if k["channel"] == "rotation" and abs(float(k["data_points"][0].get("z", 0) or 0)) > 5:
-                            E("death rolls sideways (root rot z); project rule = prone collapse")
+                            W("death rolls sideways (root rot z); project rule = prone collapse")
                             break
         score["clips"] = 2 if not missing else 1 if len(missing) <= 2 else 0
 

@@ -1,100 +1,72 @@
 ---
 name: mc-classpack-recreation
 description: >-
-  Two-phase pipeline to recreate MCModels-grade Minecraft 3D weapons, translucent anime VFX,
-  4-layer RPG sound design, and class packs on Linux cloud from public product pages,
-  screenshots, and YouTube showcases. Phase 1 builds seamless true-3D Blockbench 5.0 weapons
-  (explicit grip, 3-tier razor taper, light_emission, 1st/3rd-person display QA) and sharp
-  anime VFX (ink contrast, curved BetterModel bones, Snap-Hold-Fade easing); Phase 2 implements
-  and validates full server operations on MythicMobs Free, MythicExpansion, BetterModel,
-  ItemsAdder, custom .ogg/sounds.json, and Vanilla 1.21.4+/26.3 resource packs. Use whenever
-  the user asks to recreate Minecraft 3D models/VFX or build an RPG class pack from reference
-  links/images — including Vietnamese prompts like "tái hiện model VFX", "dựng Blockbench từ
-  ảnh/video", or "triển khai class pack".
-file_names:
-  - references/phase1_modeling_vfx.md
-  - references/phase2_implementation_ops.md
-  - references/sound_design_pipeline.md
-  - scripts/bbmodel_studio.py
-  - scripts/mc_lint.py
-  - scripts/export_targets.py
-  - scripts/bbgen.py
-  - scripts/sfx_synth.py
+  V3 · Chuyển model Minecraft RPG đã dựng thành item Java, resource pack, cấu hình ItemsAdder hoặc class pack
+  với BetterModel, MythicMobs, VFX và âm thanh. Dùng cho chuyển hóa .bbmodel, kiểm tra hiển thị,
+  chuyển engine, build ZIP, sửa pack, điều phối MythicMobs và ModelEngine, BBModel MCP Headless, Blockbench MCP và Blockbench MCP Headless, texture Nano Banana 3.
+  Giữ nguyên bản nguồn, ưu tiên công cụ đã kết nối, kiểm tra riêng hình ảnh, cấu trúc và chạy thật.
+  Kết hợp minecraft-rpg-3d-modeling nếu cần dựng hoặc sửa hình học.
 ---
 
-# Minecraft 3D Model, VFX & Class Pack Recreation (MCModels-Grade 2-Phase Pipeline)
+# Chuyển model thành gói Minecraft RPG
 
-Quy trình 2 Phase tách bạch **chất lượng hình ảnh + cảm giác lực chuẩn MCModels** (Phase 1) và **triển khai vận hành + âm thanh server chuẩn xác** (Phase 2) cho mục đích học tập / phi thương mại.
+Bảo toàn thiết kế và khả năng chỉnh sửa. Xác định sản phẩm cần giao trước khi tạo thư mục. Đọc [MCP và Blockbench](references/mcp.md) để dùng đúng máy, đúng project và đúng công cụ. Khi nhắc MCModels, đối chiếu [điều khoản và nguồn](references/mcmodels.md). Không tự nhận tương thích, đạt chuẩn chính thức hoặc đủ điều kiện bán.
 
-- Chi tiết kỹ thuật Phase 1 (Weapon, Grip, Display QA, Anime VFX): [phase1_modeling_vfx.md](./references/phase1_modeling_vfx.md)
-- Chi tiết kỹ thuật Phase 2 (Spec, Dual Export, ItemsAdder, Validation): [phase2_implementation_ops.md](./references/phase2_implementation_ops.md)
-- Chi tiết thiết kế âm thanh 4 lớp & `.ogg`/`sounds.json`: [sound_design_pipeline.md](./references/sound_design_pipeline.md)
-- Để dựng **boss / mob / creature** (rig FK, xương khớp, `humanoid/dungeon/world`), kết hợp với skill `minecraft-rpg-3d-modeling`.
+## 0. Tự nhận diện ở đầu tác vụ
 
-## Bước 0 — Bootstrap môi trường Linux Cloud
-1. Kiểm tra `PIL` (Pillow), `numpy`, `pyyaml` (tùy chọn `soundfile` hoặc `ffmpeg`/`oggenc` để xuất `.ogg` Vorbis). Nếu thiếu, chạy `tools/setup-linux-3d-env.sh` (hoặc `pip install pillow numpy pyyaml soundfile`).
-2. Định vị CLI studio: ưu tiên `tools/mc3d/bbmodel_studio.py` nếu repo có sẵn; nếu không, dùng [bbmodel_studio.py](./scripts/bbmodel_studio.py) đi kèm bản Global (đã tích hợp đủ `mc_lint.py`, `export_targets.py`, `bbgen.py`, `sfx_synth.py` — **tuyệt đối không** chạy khi thiếu `mc_lint.py`).
+Đọc [quy trình điều phối V3](references/coordination.md). Xem danh sách skill và tool thật của host trước khi sửa tài sản. Từ thư mục skill, chạy router một lần theo yêu cầu. Ví dụ sau cần thay đường dẫn và tham số bằng dự án thực.
 
----
+```bash
+python scripts/route_skills.py --project /RPG --task convert --asset weapon --model src/blade.bbmodel --target itemsadder --json
+```
 
-## PHASE 1 — Nghiên cứu Thị giác & Tái hiện Weapon + VFX + Display QA
+- Đưa danh sách tool đã lọc qua `--tools -` hoặc tệp JSON nếu có. Bổ sung `--catalog` cho skill do host quản lý, `--model` cho nguồn đã lưu. Có thể dùng `studio_plan` khi chỉ quét dự án. Nếu không chạy được script, áp dụng cùng bảng điều phối từ danh sách của host.
+- Theo lần lượt `stages`. Đọc `guide` qua đường dẫn trong `discovery.sources` rồi áp kỹ thuật phù hợp. `review` chỉ đối chiếu. Thiếu nguồn hoặc trùng tên không phân giải được thì dùng quy trình tích hợp. Không gọi skill bằng tên mơ hồ, không tự mở thêm agent, không chạy mã từ kho ngoài. Chỉ chủ bước ghi mỗi tệp. Nếu thiếu skill chính còn lại, dùng các công cụ và tài liệu kèm theo trong phạm vi hỗ trợ.
+- Ưu tiên [BBModel MCP headless](references/mcp.md) trên bản đã lưu. Dùng `bbmodel_info`, `bbmodel_outline`, sửa bằng `bbmodel_edit` với `expected_revision` rồi kiểm lại. Xét Headless khác, GUI hoặc Python cho thao tác còn thiếu. Ưu tiên [Nano Banana 3](references/ai_concept_to_bbmodel.md) khi cần sinh ảnh. Nếu chưa có, chuẩn bị prompt và UV, báo phần chờ ảnh. Không tự đổi dịch vụ.
+- Dùng `convert` cho tài sản đã xong, `class` khi gắn gameplay, `full` cho dựng đến xuất. Chỉ chuyển về bước dựng khi phải sửa hình hoặc ảnh. Giữ nguyên texture đã đạt yêu cầu. Khi chuyển giao, lấy đúng revision và `snapshot.sha256` của bản đã kiểm tra để dùng với `--expect-sha256`. Chỉ áp dụng cấu hình cho plugin đã chọn.
+- Kiểm `bbmodel_validate`, `bbmodel_validate_animations` khi có clip và xem ảnh `bbmodel_contact_sheet` trước khi giao. Nếu dùng công cụ thay thế, ghi rõ. Đọc [điều kiện MCModels](references/mcmodels.md) khi liên quan đến đăng bán.
 
-### 1.1 Thu thập tư liệu thị giác
-1. Dùng `browser` subagent (`Model: "flash"`) mở trang sản phẩm công khai (MCModels, Sketchfab...) và link video YouTube:
-   - Chụp/lưu toàn bộ ảnh gallery độ phân giải gốc vào `reference/ref_01_*.png`, `ref_02_*.png`, ...
-   - Đọc tiêu đề, mô tả/chapter video và chụp frame showcase/skill nếu trình phát hoạt động.
-2. **Minh bạch nguồn bị chặn:** Không vượt paywall, CAPTCHA hay login wall. Nếu video báo `"Video unavailable"` hoặc trang bị chặn, ghi chú trung thực và xin người dùng upload ảnh/frame cắt — **không** tự bịa ảnh AI thay thế.
+## 1. Nhận bản nguồn
 
-### 1.2 Phân tích hình học, mật độ texel & bảng màu thực
-1. Mở toàn bộ ảnh `ref_*.png` bằng `view_file`.
-2. Dùng Python (`PIL` + `numpy`) xoay ảnh vũ khí chéo (`45°`) về trục đứng để đo tỷ lệ từng đoạn (`pommel`, `grip`, `guard`, `collar`, `blade`/`head`), độ rộng tối đa và **mật độ texel** (`texel density`, ví dụ `16 px/block` — tách biệt với kích thước ảnh **atlas** `128×128` / `256×256` / `512×512`).
-3. Lập bảng tách rõ **Quan sát trực tiếp** vs. **Phải ước lượng** (độ dày trục Z, đối xứng mặt sau, offset góc nhìn thứ nhất).
-4. Trích xuất bảng màu hex thực của tác phẩm mục tiêu (`<= 16–32` màu + tập màu emissive riêng). **Không** áp bảng màu cố định của pack mẫu sang sản phẩm khác.
+- Ưu tiên thư mục có `handoff.json`, `models/` và `qa.json`. Đọc lại đường dẫn tương đối, ID, phiên bản đích, preset, vật liệu, tùy chọn ItemsAdder. Kiểm tra bản nguồn thực tế có còn khớp. Nếu chỉ có `.bbmodel` hoặc tab Blockbench đang mở, kiểm kê format, outliner, clip, ảnh và Display rồi lưu bản sao riêng.
+- Chọn **item tĩnh**, **rig có animation** hoặc **class có gameplay**. Ghi Java client, server, engine, plugin và phiên bản cụ thể. Đánh dấu chưa xác minh nếu thiếu. Chỉ dùng phiên bản mẫu để minh họa.
+- Nếu yêu cầu chuyển hình từ ảnh hoặc dựng mới, dùng quy trình tạo hình của `minecraft-rpg-3d-modeling` hoặc [tài liệu dựng VFX](references/phase1_modeling_vfx.md). Không dựng lại model tốt chỉ để đổi định dạng. Không suy ra cooldown, plugin trả phí hay độ dày mặt sau từ một ảnh.
+- Ưu tiên model do người dùng tạo hoặc có quyền chuyển đổi. Trang sản phẩm là nguồn tham khảo về cách trình bày và phạm vi tính năng. Không chạy script hay lệnh lấy từ một gói tham khảo chưa kiểm tra.
 
-### 1.3 Dựng Vũ khí Sắc Bén & Liên Kết Liền Mạch (`generators/build_<name>_faithful.py`)
-1. **Liên kết khối & khớp gối đầu ("Mềm & Liền"):** Mọi bộ phận nối tiếp phải **gối đầu `0.3–0.6u`** qua đai/cổ khâu (`collar`/`socket`). **Không** để mảnh lơ lửng vô chủ — chi tiết cố ý bay lơ lửng bắt buộc đặt tiền tố `float_` / `orbit_` / `halo_` / `vfx_` / `glow_`.
-2. **3 tầng độ dày lưỡi sắc bén:** Sống lưỡi (`1.0–1.4u`) → thân vát (`0.4–0.6u`) → **mép cắt & mũi nhọn (`0.0–0.2u` plane cắt alpha)**. Ràng buộc Blockbench 5.0: đủ **6 face keys** trên mọi cube/plane, tọa độ `[-16, 32]`, xoay đơn trục `{-45, -22.5, 0, 22.5, 45}`.
-3. **Bắt buộc nhóm `grip`:** Đặt tên rõ nhóm/cube `grip` (dài `>= 4u`, có texture quấn cán), dùng `--auto-grip` hoặc preset chuẩn thống nhất trong `bbmodel_studio.py` để tâm tay cầm khớp khít vào bàn tay cho từng dạng (`MELEE`/`RANGED`).
-4. **Phát sáng gốc Vanilla:** Xuất `light_emission: 15` trực tiếp lên các cube phát sáng (`glow_*`, `*core*`, `*eye*`, `*emissive*`) — không chỉ dựa vào `_e.png` vì Vanilla 1.21.4+/26.3 bỏ qua `_e.png`.
+## 2. Xuất đúng nhánh
 
-### 1.4 Dựng VFX Anime Sắc Bén (`generators/build_<name>_pack.py`)
-1. Dùng profile `--tier vfx --target bettermodel --vfx`: cho phép plane `0` dày và xoay tự do nhiều trục trên chuỗi **8–16 bone cong mượt** (vệt chém, tà lụa, trụ khí).
-2. Atlas **`256×256`–`512×512`** theo quy tắc **3 lớp Anime Ink Contrast**: viền mực tối (`#07040e`–`#1a0a2e`) → thân gradient sạch theo hướng lực → lõi trắng mảnh (`< 8%` bề rộng). **Cấm** nhiễu `sin*cos`/checker làm nhòe nét.
-3. Animation dùng đường cong **`catmullrom`/easing** với nhịp **Snap → Hold → Fade** (bùng trong 1–3 tick, giữ đỉnh lực 1–2 tick, thu mỏng tan dần), **keyframe bắt buộc chẵn lưới 20 TPS (`0.05s`)** — cấm 100% `linear`.
+### Item tĩnh
 
-### 1.5 Vòng lặp Kiểm định Hình học & Thị giác (Visual QA)
-1. Validate tự động:
-   - Vũ khí: `python3 <studio> validate <weapon.bbmodel> --tier weapon_hd --target display --strict-rig` → **`0 ERROR`**.
-   - VFX: `python3 <studio> validate <vfx.bbmodel> --tier vfx --target bettermodel --vfx` → **`0 ERROR`**.
-2. Render kiểm định bắt buộc:
-   - **`display-sheet`** (`python3 <studio> display-sheet <weapon.json> --out <png> --preset <preset>`): kiểm tra **góc nhìn thứ nhất (chữ thập + badge `CLEAR`/`BLOCKED`)**, **góc nhìn thứ ba cạnh người chơi 1.8 block**, **ô GUI**, và góc 3/4.
-   - **`contact-sheet`** đa góc + frame đỉnh lực animation cho vũ khí và mọi VFX.
-   - **So sánh 1:1** (`ref_01` **crop vuông** cạnh `hero45` `-45°`) và bảng đối chiếu từng VFX cạnh screenshot gameplay.
-3. **Bắt buộc mở kiểm tra mọi ảnh bằng `view_file`**. Sửa độ sắc, độ liền khối, grip, góc nhìn thứ nhất, độ tương phản mực VFX → rebuild → kiểm định lại.
-4. Xuất HTML 3D viewer tương tác (affine pixel-art `imageSmoothingEnabled = false`, nút bật/tắt **Emissive** & **Player Scale 1.8b**) và bảng tọa độ cube Blockbench.
+Ưu tiên `bbmodel_export_java_block` rồi đưa kết quả vào `delivery.py --java-model work/native/blade.json` với tham số đầy đủ theo [quy trình chuyển đổi](references/phase2_implementation_ops.md). Dùng trình xuất gốc của Blockbench khi file có tính năng ngoài phạm vi bộ chuyển đổi. Nếu phù hợp, chạy `studio_build_item` qua MCP hoặc `scripts/delivery.py` từ thư mục skill. Cần Python 3.10+, Pillow, NumPy, PyYAML. Bộ thử có sẵn gồm kiếm Tideglass và tùy chọn ItemsAdder hiện đại.
 
-### Phase 1 → Phase 2 Gate
-> **Dừng kiểm duyệt:** Chỉ chuyển sang Phase 2 khi model 3D, `display-sheet` và VFX đạt chuẩn MCModels và được người dùng xác nhận (trừ khi người dùng yêu cầu chạy trọn gói cả 2 phase ngay từ đầu).
+```bash
+python examples/tideglass.py work/source
+python scripts/delivery.py work/source/tideglass.bbmodel --mc 1.21.4 --id reef:tideglass --material netherite_sword --preset sword --itemsadder modern --out work/r01
+python scripts/bbmodel_studio.py validate-pack work/r01 --profile item --mc 1.21.4 --json
+```
 
----
+- Hỗ trợ đích `1.21.4`, `1.21.9`, `1.21.11` với tập góc tương thích chung. Với bản khác đọc changelog, dùng trình xuất phù hợp và kiểm tra metadata riêng. Không đổi tên gói để suy ra tương thích.
+- Bỏ `--itemsadder` nếu dùng Vanilla. Chọn `modern` cho cấu hình graphics từ ItemsAdder 4.0.13 với client và server 1.21.4 trở lên. Chọn `legacy` nếu plugin đích cần resource.model_path. Giữ hai cách cài riêng biệt. [Xem cấu trúc và giới hạn](references/phase2_implementation_ops.md).
+- Bộ xuất nhận item dựng đứng có vùng cầm, một atlas PNG nhúng, UV từng mặt và cube tĩnh. Nó dừng khi có animation, nhiều atlas hoặc phép biến đổi chưa hỗ trợ. Khi đó giữ master và dùng bản chuyển đổi riêng trên Blockbench. Không xóa dữ liệu chỉ để qua kiểm tra.
+- Kiểm bản JSON đã xuất cạnh bản nguồn, cả góc xoay UV, mặt khuất, ánh sáng và các slot do tác giả tinh chỉnh. `handoff.json` lưu lệnh thử. Xem toàn bộ `renders/` theo [bảng kiểm hình ảnh](references/quality.md). Mỗi lần sửa tạo thư mục mới.
 
-## PHASE 2 — Spec Vận hành, Âm thanh 4 Lớp & Đóng gói Server Pack
+### Rig có animation
 
-### 2.1 Trích xuất đầy đủ Spec vận hành
-Đọc **nguyên văn** `Overview`, `Updates`, `Compatibility`, `Important Notes`, `Specs`, mô tả YouTube và từng ảnh gameplay để lập ma trận: cơ chế thụ động/đổi dạng, ánh xạ nút, cooldown, bản test `nocool`, danh sách hiệu ứng khi cầm (`idle aura`), neo VFX (`hand`/`tip`) và yêu cầu phiên bản.
+Giữ cây xương, pivot, locator, link texture, clip, thời gian và nội suy. Chọn native export hoặc giao `.bbmodel` nếu engine đích đọc được. VFX BetterModel kiểm riêng với `validate --tier vfx --target bettermodel --vfx --strict-rig`. Boss chọn tier tương ứng và kiểm thêm bằng `motion_qa.py`. Chuyển sang GeckoLib phải có hình học, animation, texture và tích hợp mod. `export-geo` chỉ xuất phần hình học. Không dùng export-java cho toàn bộ rig.
 
-### 2.2 Kiến trúc tương thích & Thiết kế Âm thanh 4 lớp
-1. Ánh xạ tính năng bản trả phí (MythicMobs Premium / ModelEngine) sang stack miễn phí mục tiêu (**MythicMobs Free + MythicExpansion + BetterModel + Vanilla/ItemsAdder**). Dùng `NETHERITE_SWORD` (tránh `TRIDENT`) làm base material cho vũ khí chuột phải dùng skill.
-2. Thêm hiệu ứng tinh tế quanh vũ khí khi cầm (ambient particles/glow), chuyển cảnh khi đổi dạng, và neo VFX theo tay/mũi vũ khí.
-3. **Âm thanh 4 lớp (bắt buộc):** Theo [sound_design_pipeline.md](./references/sound_design_pipeline.md), thiết kế đủ **Windup → Slash → Sub-Bass Impact → Resonance/Shatter Tail** khớp tick đỉnh lực animation. Dùng `python3 <studio> synth-sfx --namespace <ns> --out <pack_dir>/resourcepack --theme <crystal|flame|void|steel>` để tạo audio + `sounds.json` (hoặc phối lớp âm Vanilla nếu không dùng custom sound).
+### Class có gameplay
 
-### 2.3 Đóng gói & Kiểm định vận hành cuối cùng
-1. Xuất song song Vanilla 1.21.4+/26.3 (`pack_format: 46` + `supported_formats` hoặc `min_format`/`max_format` cho 1.21.9+/26.x, `items/*.json`, `models/item/*.json`, `textures/item/*.png`, `sounds.json`) và ItemsAdder 4.x (`contents/<ns>/configs/*.yml` + `resourcepack/...`).
-2. Chạy `python3 <studio> validate-pack <pack_dir>`:
-   - Kiểm tra đầy đủ `pack.mcmeta`, mọi kiểu `items/*.json` (`model`, `select`, `condition`, `range_dispatch`, `composite`), texture, `light_emission`, `sounds.json`, YAML ItemsAdder, **khớp 100% tên `anim=` trong `BetterModel/models/*.bbmodel`**, và **hiển thị cả `ERROR` lẫn `WARN`** (không giấu cảnh báo).
-   - Yêu cầu **`0 ERROR`**; xử lý hoặc giải trình rõ mọi `WARN`.
-3. Nếu sửa plugin Java: chạy `./gradlew test build` xác nhận `BUILD SUCCESSFUL`.
+1. Lập bảng trigger, điều kiện, trạng thái, hồi chiêu, tick gây sát thương, điểm neo, tên model, clip và âm thanh theo [hướng dẫn tích hợp](references/phase2_implementation_ops.md).
+2. Xác nhận plugin nào cung cấp từng mechanic. `mxVfx` và MythicExpansion phụ thuộc dự án. Tránh giả định tính năng Premium có sẵn ở Free. Chỉ tạo cấu hình cho stack được chọn. Phân biệt file mẫu với cấu hình đã kiểm thử.
+3. Đồng bộ animation và va chạm. Nếu cần âm thanh, dùng [hướng dẫn âm thanh](references/sound_design_pipeline.md). Tách âm trúng đích khỏi âm vung hụt. Giới hạn lượng VFX cùng lúc và dọn entity khi hủy, chết hay đăng xuất.
+4. Chạy kiểm tra bên dưới cho class kèm item và MythicMobs. Các stack khác cần phép thử riêng. Sửa file xong phải đóng ZIP lại từ thư mục cuối cùng.
 
-## Guardrails & Giới hạn đạo đức
-- Chỉ dùng ảnh, video và mô tả công khai cho mục đích học tập / phi thương mại; không vượt paywall/CAPTCHA/login; không tuyên bố model tái tạo là tài sản chính thức của tác giả gốc.
-- Không bàn giao khi chưa qua `validate --strict-rig`, kiểm tra `display-sheet` & contact-sheet bằng `view_file` (Phase 1), và `validate-pack` không còn lỗi (Phase 2).
+```bash
+python scripts/bbmodel_studio.py validate-pack work/r01 --profile class --mc 1.21.4 --json
+```
+
+## 3. Giao đúng những gì đã kiểm chứng
+
+- Chặn phát hành khi còn lỗi kỹ thuật. Xử lý hoặc giải thích cảnh báo. Có thể bàn giao bản nháp để chỉnh tiếp, ghi rõ hạn chế.
+- Phân biệt kiểm tra tĩnh, mô phỏng, ảnh từ Blockbench và kiểm thử Minecraft. Chỉ ghi “đã chạy trong game” khi có bằng chứng thực tế cho đúng phiên bản và nhánh cài.
+- Giao ZIP cài tương ứng, nguồn nếu cần, hướng dẫn cài và gỡ, ID, lệnh thử, cấu hình kèm theo, phiên bản đã thử, báo cáo và ảnh. Không gộp cả thư mục dự án thành ZIP resource pack. Không thêm plugin, token, file thương mại hoặc tài liệu tham khảo ngoài phạm vi phân phối.

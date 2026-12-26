@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """export_targets.py - fallback exporters when Blockbench itself is not available.
 
-    python3 export_targets.py model.bbmodel --to java-item out/model.json     # datapack / Oraxen item model
+    python3 export_targets.py model.bbmodel --to java-item --texture demo:item/model out/model.json     # datapack / Oraxen item model
     python3 export_targets.py model.bbmodel --to geo out/model.geo.json        # GeckoLib / Bedrock geometry (mods)
 
 Supports both Blockbench 5.0 (top-level groups[] + UUID outliner) and 4.x nested outliner.
@@ -9,7 +9,9 @@ PREFER Blockbench's native export when you can run it. These are geometry-only f
 After export, ALWAYS load the result back into Blockbench / the game and compare with the source render:
 side faces (east/west) and rotation signs are the usual breakage.
 """
+from pathlib import Path
 import argparse, json, sys
+from model_checks import inspect_model, resource_id, require
 
 EMISSIVE_KEYWORDS = ("glow", "core", "emissive", "eye")
 
@@ -23,17 +25,24 @@ def _is_emissive(name):
     return any(kw in low for kw in EMISSIVE_KEYWORDS)
 
 
-def to_java_item(m, emissive_light=15):
+def to_java_item(m, emissive_light=15, texture_ref=None):
+    chain = inspect_model(m, java=True, static=True)
+    resource_id(texture_ref)
+    require(type(emissive_light) is int and 0 <= emissive_light <= 15, "Invalid light level")
     tw, th = m["resolution"]["width"], m["resolution"]["height"]
     out = {
         "texture_size": [tw, th],
-        "textures": {"0": "REPLACE:namespace/path", "particle": "REPLACE:namespace/path"},
+        "textures": {"0": texture_ref, "particle": texture_ref},
         "elements": [],
     }
     for e in flat_elements(m):
         el = {"name": e["name"], "from": e["from"], "to": e["to"], "faces": {}}
-        if emissive_light and _is_emissive(e.get("name", "")):
-            el["light_emission"] = int(emissive_light)
+        group_glow = any(g["name"].lower().startswith("glow_") for g in chain[e["uuid"]])
+        default = emissive_light if group_glow or _is_emissive(e.get("name", "")) else 0
+        if emissive_light and e.get("light_emission", default):
+            el["light_emission"] = e.get("light_emission", default)
+        if e.get("shade") is False:
+            el["shade"] = False
         r = e.get("rotation", [0, 0, 0])
         nz = [(i, v) for i, v in enumerate(r) if abs(v) > 1e-6]
         if len(nz) > 1:
@@ -47,19 +56,38 @@ def to_java_item(m, emissive_light=15):
             u = fd["uv"]
             el["faces"][f] = {
                 "uv": [
-                    round(u[0] * 16 / tw, 4),
-                    round(u[1] * 16 / th, 4),
-                    round(u[2] * 16 / tw, 4),
-                    round(u[3] * 16 / th, 4),
+                    u[0] * 16 / tw,
+                    u[1] * 16 / th,
+                    u[2] * 16 / tw,
+                    u[3] * 16 / th,
                 ],
                 "texture": "#0",
             }
+            if fd.get("rotation"):
+                el["faces"][f]["rotation"] = fd["rotation"]
+            if fd.get("tint", -1) >= 0:
+                el["faces"][f]["tintindex"] = fd["tint"]
+            if fd.get("cullface"):
+                el["faces"][f]["cullface"] = fd["cullface"]
         if el["faces"]:
             out["elements"].append(el)
+    if m.get("display"):
+        out["display"] = m["display"]
     return out
 
 
 def to_geo(m):
+    import copy
+    m = copy.deepcopy(m)
+    inspect_model(m)
+    require(all(e.get("type", "cube") == "cube" for e in m["elements"]), "Native export required for locators")
+    require(not any(fd.get("rotation") for e in m["elements"] for fd in e["faces"].values()),
+            "Native export required for rotated UV in geo")
+    # Direct outliner strings used to disappear because they were treated as assigned to a group.
+    direct = [uid for uid in m["outliner"] if isinstance(uid, str)]
+    if direct:
+        m["outliner"] = [n for n in m["outliner"] if isinstance(n, dict)]
+        m["outliner"].append({"name":"root_loose", "children":direct})
     ident = m.get("model_identifier") or m.get("name") or "model"
     elem_by_uuid = {e["uuid"]: e for e in flat_elements(m) if "uuid" in e}
 
@@ -113,6 +141,8 @@ def to_geo(m):
                     "size": sz,
                     "uv": uv_map,
                 }
+                if e.get("inflate"):
+                    cu["inflate"] = e["inflate"]
                 er = e.get("rotation", [0, 0, 0])
                 if any(abs(v) > 1e-6 for v in er):
                     eo = e.get("origin", [0, 0, 0])
@@ -123,23 +153,6 @@ def to_geo(m):
             walk([c for c in node.get("children", []) if isinstance(c, dict)], name)
 
     walk(m.get("outliner", []))
-
-    # Include any ungrouped elements under a root bone so nothing is silently dropped
-    assigned = {c for b_node in _iter_children_str(m.get("outliner", [])) for c in [b_node]}
-    loose = [e for e in flat_elements(m) if e.get("uuid") not in assigned]
-    if loose:
-        root_b = {"name": "root_loose", "pivot": [0, 0, 0], "cubes": []}
-        for e in loose:
-            sz = [e["to"][i] - e["from"][i] for i in range(3)]
-            uv_map = {
-                f: {"uv": fd["uv"][:2], "uv_size": [fd["uv"][2] - fd["uv"][0], fd["uv"][3] - fd["uv"][1]]}
-                for f, fd in e.get("faces", {}).items()
-                if fd is not None and fd.get("texture") is not None
-            }
-            if uv_map:
-                root_b["cubes"].append({"origin": [-e["to"][0], e["from"][1], e["from"][2]], "size": sz, "uv": uv_map})
-        if root_b["cubes"]:
-            bones.append(root_b)
 
     return {
         "format_version": "1.12.0",
@@ -154,24 +167,19 @@ def to_geo(m):
     }
 
 
-def _iter_children_str(nodes):
-    for n in nodes:
-        if isinstance(n, str):
-            yield n
-        elif isinstance(n, dict):
-            yield from _iter_children_str(n.get("children", []))
-
-
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("file")
     ap.add_argument("--to", required=True, choices=["java-item", "geo"])
+    ap.add_argument("--texture", help="Required for java-item, e.g. demo:item/model")
     ap.add_argument("--no-emissive", action="store_true")
     ap.add_argument("out")
     a = ap.parse_args()
-    m = json.load(open(a.file, encoding="utf-8"))
-    res = to_java_item(m, emissive_light=0 if a.no_emissive else 15) if a.to == "java-item" else to_geo(m)
+    m = json.loads(Path(a.file).read_text(encoding="utf-8-sig"))
+    if a.to == "java-item" and not a.texture:
+        ap.error("--texture namespace:item/name required for java-item")
+    res = to_java_item(m, texture_ref=a.texture, emissive_light=0 if a.no_emissive else 15) if a.to == "java-item" else to_geo(m)
     import os
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
-    json.dump(res, open(a.out, "w", encoding="utf-8"), indent=1)
+    Path(a.out).write_text(json.dumps(res, indent=1), encoding="utf-8")
     print("wrote", a.out)

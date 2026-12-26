@@ -1,101 +1,91 @@
-# Phase 2 Reference — Spec Analysis, Plugin Integration, SFX & Pack Operations
+# Chuyển đổi và kiểm thử pack
 
-Engineering playbook for turning approved Phase 1 models/VFX into a **validated, drop-in Minecraft RPG Class Pack** running on **MythicMobs Free + MythicExpansion + BetterModel + Vanilla `item_model` / ItemsAdder 4.x + custom `sounds.json`**.
+## 1. Chọn phiên bản và nhánh
 
----
+| Java client | Metadata resource pack mẫu | Phạm vi bộ xuất |
+|---|---|---|
+| 1.21.4 | pack_format 46 | Java item model tĩnh |
+| 1.21.9 | min_format và max_format [69,0] | Cùng hình học, metadata mới |
+| 1.21.11 | min_format và max_format [75,0] | Chỉ dùng cú pháp góc cũ tương thích |
 
-## 1. Verbatim Spec Intake Checklist
+Xem [changelog và tài liệu ItemsAdder](mcmodels.md). Không lấy định dạng datapack gán cho resource pack. Không dùng ký hiệu “+” để hứa hỗ trợ bản chưa thử. Kiểm cả client qua proxy và server khi hai phiên bản khác nhau.
 
-Before writing any YAML skill or Java code, extract verbatim metadata from:
-- **Product Page:** `Overview`, `Updates`, `COMPATIBILITY`, `SPECS` (`Texture Resolution` / texel density, tested Minecraft & plugin versions, optional Nexo/Oraxen/MMOItems notes, `nocool` test item ID).
-- **Video Showcase (YouTube):** title, duration, full description, chapter timestamps, pinned comment, key skill frames & audio cues (if playable).
-- **Gameplay Screenshots (`ref_02..ref_07`):** stance offsets, projectile trails, AoE radii, damage ticks, VFX durations, and idle held effects.
+## 2. Nhận JSON từ bbmodel MCP
 
-Document a complete skill matrix (template example below — replace with the actual class pack's skills):
+Khi đã có `bbmodel_export_java_block`, dùng đúng JSON vừa xuất và .bbmodel cùng revision. Ví dụ các đường dẫn dưới đây là dữ liệu dự án, cần thay bằng file thực. Đối số revision chỉ ghi nhận nguồn. Bảo vệ ghi đè nằm ở expected_revision của bbmodel_edit.
 
-| Skill Name | Trigger | Form / State | Cooldown | BetterModel VFX + Anim | SFX Layers (see `sound_design_pipeline.md`) |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `<Form Shift>` | Hold Shift 1s | Toggles Form A ↔ B | `1.0s` | `<domain>:<shift_anim>` | Windup + Shatter |
-| `<Primary>` | Left Click | Form-dependent | `0.45s / 0.55s` | `<slash>:<primary_anim>` | Slash + Light Impact |
-| `<Secondary>` | Right Click | Form-dependent | `4.0s / 4.5s` | `<proj>:<sec_anim>` | Windup + Slash + Impact |
-| `<Mobility/Burst>` | Double Shift | Form-dependent | `6.0s / 6.5s` | `<burst>:<burst_anim>` | Windup + Sub-Impact + Tail |
-| `<Heavy>` | Shift + Left Click | Form-dependent | `7.0s / 7.5s` | `<heavy>:<heavy_anim>` | Windup + Slash + Sub-Impact |
-| `<Ultimate>` | Shift + Right Click | Shared Ultimate | `18.0s` | `<domain> + <colossal>` | Full 4-layer staggered sequence |
-
----
-
-## 2. Paid-Stack → Free-Stack Mapping & Held Weapon Feel
-
-- **Triggers, Double-Shift, Hold-Shift, Form Switching, Cooldown ActionBar HUD:** Implement via `MythicExpansion/weapons/<name>.yml` (plus Java bridges `BetterModelBridge` / `ItemsAdderBridge` if extending `MythicExpansion`).
-- **Base Material Rule:** Always use **`NETHERITE_SWORD`** (never `TRIDENT`) for right-click skill weapons to prevent vanilla trident charge/throw conflicts.
-- **Ambient Held FX & Form Transitions:**
-  - Add subtle idle aura/particles at the weapon tip when held (low tick rate so hubs stay lag-free).
-  - Play a quick burst particle + sound on form switch (`MELEE ↔ RANGED`) instead of an abrupt silent model swap.
-  - Anchor slash/thrust VFX relative to **player hand / forward blade tip** offsets derived from the model's real reach — not arbitrary ground centers.
-- **No-Cooldown Test Variant:** Include a `*_NoCool` test weapon mirroring author preview convenience.
-- **Java Plugin Changes:** Always run `./gradlew test build` and verify `BUILD SUCCESSFUL` with unit tests.
-
----
-
-## 3. Dual Export Directory Structure (Vanilla 1.21.4+/26.3 + ItemsAdder 4.x)
-
-```text
-packs/<name>/
-├── models/                              # Master .bbmodel + .png + optional _e.png (weapons + VFX)
-├── renders/                             # display_qa.png, contact sheets, 1:1 comparison, VFX comparison
-├── BetterModel/models/                  # Copied VFX .bbmodel files (only VFX models)
-├── resourcepack/                        # Vanilla Java 1.21.4+/26.3 resource pack
-│   ├── pack.mcmeta                      # pack_format/supported_formats OR min_format/max_format
-│   └── assets/<ns>/
-│       ├── items/*.json                 # Supports model, select, condition, range_dispatch, composite
-│       ├── models/item/*.json           # Includes native light_emission: 15 on emissive elements
-│       ├── textures/item/*.png
-│       ├── sounds.json                  # Optional custom 4-layer SFX events
-│       └── sounds/skills/*.ogg          # Vorbis .ogg audio files
-├── ItemsAdder/contents/<ns>/            # Drop-in ItemsAdder 4.x content pack
-│   ├── configs/*.yml
-│   └── resourcepack/assets/<ns>/{models,textures}/item/
-├── MythicExpansion/weapons/*.yml        # Weapon triggers, forms, cooldowns, item_model swaps
-├── MythicMobs/{Items,Mobs,Skills}/*.yml # Items, invisible VFX carrier mobs, skill + SFX scripts
-└── README.md                            # Install & test commands
+```bash
+python scripts/delivery.py work/source/blade.bbmodel --java-model work/native/blade.json --revision r17 --mc 1.21.4 --preset sword --id reef:blade --itemsadder modern --out work/r17
 ```
 
-### `pack.mcmeta` Compatibility Note (MC 1.21.4 → 26.3)
-- For broad **1.21.4–1.21.8** compatibility: keep `"pack_format": 46` and `"supported_formats": [46, 64]`.
-- For **1.21.9+ / 26.x** packs: Minecraft supports `"min_format"` / `"max_format"` (check the exact target server's pack format rather than guessing `99`).
-- `bbmodel_studio.py validate-pack` accepts **either** `pack_format` or `min_format`+`max_format`.
+Bộ đóng gói giữ một bản JSON nhập ở models/native.json, lấy atlas từ bản .bbmodel, ánh xạ lại một đường dẫn texture tới ID mới, bảo toàn element và ưu tiên các slot đã có trong JSON. Kiểm số lượng, thứ tự, vị trí, rotation, pivot, mặt ẩn, UV và PNG. Hỗ trợ model độc lập, một atlas, cùng hệ tọa độ và thứ tự element. Nếu bộ xuất gốc đã tối ưu bằng cách bỏ mặt, đổi thứ tự, dịch gốc hoặc dùng nhiều atlas, dựng gói thủ công, đối chiếu native rồi chạy validate-pack. Không ép xóa chi tiết để qua kiểm tra.
 
----
+Nếu chưa có JSON thì bỏ `--java-model`, dùng bộ xuất Python. Các lựa chọn preset gồm sword, greatsword, katana, staff, axe, scythe, spear_melee và spear_ranged. Mặc định base item là netherite_sword để thử. Dùng `--material` khi cần đổi. Kiểm hành vi chuột phải, sạc, đỡ và ném theo base item thật.
 
-## 4. BetterModel VFX, Sounds & Strict `validate-pack`
+### Các đường dẫn tạo cho ví dụ reef:blade
 
-- **Bone naming:** Prefix emissive/VFX groups with `glow_` / `vfx_`, intentional floaters with `float_` / `orbit_` / `halo_`.
-- **Tick alignment & easing:** `snapping: 20`, keyframes strictly on multiples of `0.05s` (`50ms`), easing curves (`catmullrom`/bezier) for smooth Snap-Hold-Fade motion.
-- **100% animation-name parity:** Every `mxVfx{model=<id>;anim=<name>}` in `MythicMobs/Skills/*.yml` is automatically cross-checked against `BetterModel/models/<id>.bbmodel`.
-- **Run end-to-end validation:**
-  ```bash
-  python3 <studio> validate-pack packs/<name>
-  ```
-  It verifies:
-  1. `resourcepack/pack.mcmeta` and all modern `items/*.json` branches (`model`, `select`, `condition`, `range_dispatch`, `composite`).
-  2. Model JSON bounds (`[-16, 32]`), rotations (`±22.5°/±45°`), textures, and warns if `*_e.png` exists without native `light_emission`.
-  3. `resourcepack/assets/*/sounds.json` integrity and `.ogg` vs `.wav` fallback.
-  4. `BetterModel/models/*.bbmodel` linted under **`--tier vfx --target bettermodel --vfx`** — surfacing **both `ERROR` and `WARN`**.
-  5. `ItemsAdder/contents/*/configs/*.yml` YAML syntax and `model_path` + texture resolution.
-  6. MythicMobs/MythicExpansion YAML syntax, skill cross-references, and **BetterModel `anim=` parity**.
+```text
+r17/
+  models/blade.bbmodel
+  models/native.json                         (khi nhập JSON)
+  handoff.json
+  qa.json
+  renders/{contact,display,hero}.png
+  README.md
+  resourcepack.zip
+  resourcepack/
+    pack.mcmeta
+    assets/reef/items/blade.json
+    assets/reef/models/item/blade.json
+    assets/reef/textures/item/blade.png
+  ItemsAdder.zip                             (tùy chọn)
+  ItemsAdder/contents/reef/
+    configs/blade.yml
+    models/item/blade.json
+    textures/item/blade.png
+```
 
----
+- **Vanilla** · Đặt resourcepack.zip vào resourcepacks, chọn pack trong game, dùng lệnh ghi trong README. Kiểm /give với `minecraft:item_model="reef:blade"`, tên texture và GUI. Tệp items/blade.json chọn model, còn models/item/blade.json chứa hình học.
+- **ItemsAdder** · Sao lưu cấu hình hiện có, kiểm trùng namespace và ID. Chọn graphics.model khi dùng modern, hoặc resource.generate=false kèm resource.model_path khi dùng legacy. Giải nén nhánh ItemsAdder.zip vào thư mục plugin trên máy thử, tạo lại pack bằng quy trình bản cài, kiểm log, thử cấp item. Kiểm cả ảnh trong pack cuối do plugin tạo. Không cài cả hai nhánh đè lên nhau.
+- **Gỡ thử** · Khôi phục cấu hình và pack đã sao lưu. Khi làm trên server có người dùng, không xóa dữ liệu item đang dùng hoặc thay pack đang chạy nếu chưa được phép.
 
-## 5. Proven Pitfalls & Fixes
+## 3. Nếu yêu cầu class pack
 
-| Symptom / Pitfall | Root Cause | Proven Fix |
-| :--- | :--- | :--- |
-| Global `validate` printed `CLEAN` on broken models | `SCRIPT_DIR` pointed to `scripts/scripts/mc_lint.py` and silently skipped | Fixed via `resolve_script()` + hard `ERROR` if `mc_lint.py` is missing. |
-| Stretched 1:1 comparison | Rectangular crop resized into square | Square-crop `ref_01` centered on weapon before resizing. |
-| VFX looks blurry/fuzzy or blows out white | `sin*cos` noise + high blend boost (`1.18`) + heavy bloom (`0.34`) | `256–512px` Anime Ink Contrast atlas, `1.03` boost, bloom `0.18`. |
-| Flat dull weapons in caves/night | Vanilla ignores `_e.png` | Emit native `"light_emission": 15` on emissive cubes. |
-| First-person weapon blocks crosshair | Unchecked `display` preset | Always run `display-sheet` and verify `CLEAR` badge (`<12%`). |
-| Sounds feel thin/plastic | Single vanilla sound event | Apply 4-layer SFX (`sound_design_pipeline.md`) or `synth-sfx`. |
-| `export-geo` crashes with `KeyError: 'origin'` | Only parsed BB 4.x nested outliner | Fixed in `export_targets.py` to support BB 5.0 `groups[]` + UUIDs. |
-| `validate-pack` flags false missing model ID | Regex matched `m=` inside `anim=` | Delimiter-anchored regex `(?:^|[;{,\s])(?:model|m)=`. |
-| YouTube shows `"Video unavailable"` | Sandbox cannot stream restricted videos | Record honestly, use gallery images + invite user frames. |
+Công cụ delivery chỉ tự xuất item. Viết và kiểm tra các phần gameplay riêng theo API của stack mục tiêu. Ví dụ một nhánh dùng MythicMobs và BetterModel có thể thêm các tệp sau trong thư mục làm việc.
+
+```text
+BetterModel/models/sweep.bbmodel
+MythicMobs/Skills/reef.yml
+MythicMobs/Items/reef.yml
+MythicMobs/Mobs/reef.yml
+MythicExpansion/weapons/reef.yml             (nếu có tích hợp)
+resourcepack/assets/reef/sounds.json          (nếu dùng âm riêng)
+resourcepack/assets/reef/sounds/skills/*.ogg
+```
+
+Tên thư mục trên là quy ước kiểm tra cục bộ. Xác minh cấu trúc cài của từng plugin, kể cả chữ hoa và thường trên Linux. Tạo bảng một dòng cho mỗi biến thể và trạng thái. Ví dụ thiết kế, chưa xác nhận plugin triển khai được.
+
+| ID | Kích hoạt | Điều kiện | Hồi | Báo và đánh | VFX | Hủy |
+|---|---|---|---|---|---|---|
+| reef_sweep | Chuột trái | Cầm đúng ID | 12 tick | Báo 0–3, đánh 4 | sweep / sweep, tay phải | Đổi vật, chết, logout |
+| reef_shift | Giữ Shift 20 tick | Đang đứng | 30 tick | Đổi trạng thái ở tick 20 | Hiệu ứng cổ tay | Nhả sớm |
+
+- Ghi rõ mechanic gốc, plugin cung cấp, bản đã cài, lựa chọn thay thế và phần mất khi đổi stack. `mxVfx` là ví dụ cầu nối tùy dự án, không mặc định có trong MythicMobs Free. Nếu thiếu, chọn mechanic do engine thực tế hỗ trợ hoặc ghi phụ thuộc còn thiếu.
+- Tránh nhận cùng thao tác là giữ và nhấp đúp. Thử bấm nhanh, hai tay, trễ mạng, cooldown dùng chung, đánh hụt và hủy. Chặn lặp damage cho cùng mục tiêu. Đặt giới hạn số entity VFX và thời gian tồn tại. Bản nocool nếu cần chỉ để kiểm tra riêng.
+- Gắn âm thanh tại tick hợp lý theo [thiết kế âm thanh](sound_design_pipeline.md). Khi sửa Java plugin, chạy bộ build/test có thật trong repo. Không tự ghi kết quả nếu thiếu môi trường.
+
+## 4. Kiểm tra bản cuối
+
+```bash
+python scripts/bbmodel_studio.py validate-pack work/r17 --mc 1.21.4 --profile item --json
+```
+
+`item` và `auto` kiểm gói có item, kiểm bổ sung plugin nếu có. `class` cần cả định nghĩa skill trong thư mục MythicMobs/Skills. Cả ba nhận thư mục cha của resourcepack. Không áp profile này cho boss độc lập hoặc pack chỉ có âm thanh. Bộ kiểm tra xem các nhánh model, texture, định dạng, ánh sáng, một số schema YAML, header Ogg Vorbis và tham chiếu tĩnh dạng mxVfx. Không mô phỏng toàn bộ engine, Molang, điều kiện động, alias plugin, parent vanilla hoặc dữ liệu trong JAR.
+
+Sau khi thêm âm hoặc sửa file, tạo ZIP mới từ nội dung cuối. Chạy từ thư mục skill, đổi tên thư mục và file đích cho phù hợp.
+
+```bash
+python -c "import sys; sys.path.insert(0, 'scripts'); from delivery import write_zip; from pathlib import Path; write_zip(Path('work/r17/resourcepack'), Path('work/r17/resourcepack-final.zip'))"
+```
+
+Mở ZIP và kiểm pack.mcmeta nằm ngay ở gốc. Bản QA của bước item không thay thế báo cáo sau khi thêm class. Cài trên máy thử sạch, thử cài ghép, khởi động lại, đọc latest.log, kiểm điều kiện lỗi và dọn dẹp. Lưu tên phiên bản, log và ảnh. Nếu không truy cập được game, ghi rõ chỉ kiểm tra tĩnh.

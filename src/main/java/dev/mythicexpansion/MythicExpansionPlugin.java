@@ -520,6 +520,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
             encounterManager.onEntityLeave(id, dev.mythicexpansion.core.encounter.EncounterManager.LeaveReason.DEATH);
         }
         if (auraEngine != null) auraEngine.clearEntity(id);
+        if (mobScalingListener != null) mobScalingListener.removeEntity(id);
         variableStore.clearEntity(id);
         damageEngine.clearEntity(id);
         aiAndBossEngine.clearEntity(id);

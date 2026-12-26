@@ -225,6 +225,24 @@ The following features are **MythicExpansion product extensions** and are explic
   - `26.4.1.build.90-beta`: **`232/232`** tests PASSED
 - **Verified Release Artifact (`v3.3.0-mc.26.x`):** `releases/MythicExpansion-3.3.0-mc.26.x.jar` (`841K`, SHA-256 `9eb16648fb051a03b9031eab23233331fad54f829d83a79d32ff2b17a12b9cde`, `0` `io/lumine/` entries, `api-version: '1.21'`, `folia-supported: true`).
 
+---
+
+## 11. `v3.3.1-mc.26.x` — Review Regression Fixes (`DANH_GIA_PAPER_3.3.0.md`)
+
+- **Fixes (8/8 failures from `MythicExpansionPaperReviewTest` resolved -> 11/11 PASS):**
+  1. `DamageEngine`: synchronized bounded `LinkedHashMap` (`MAX_TOTAL_AUDIT_ENTRIES = 4096`) + `auditLock` evicting matching entries across both `auditByCastId` and `auditsByVictim`, with O(1) bounded cleanup in `clearEntity(...)`; `MythicDamageListener` records `0.0` for `actualHealthLost` before Bukkit armor/plugin modifiers run.
+  2. `RaytraceEngine`: exact 3D voxel DDA (`Amanatides-Woo`) decoupled from visual particle `stepSize`, reusing `traceContinuous(...)` for entity hits, exact `finalTraveled` distance, null-safe `hit-block-type`.
+  3. `ChainMissileEngine`: tracks locked homing target directly via `world.getEntity(UUID)` regardless of `chainRadius`, using `chainRadius` only for next-hop / retarget candidates, with null-safe optional collaborators.
+  4. `PackValidatorEngine` & `TargeterConditionEvaluator`: aligned trigger validation with `WeaponRegistry` (`triggers.<TRIGGER>.skill` & `triggers.<TRIGGER>.forms.<FORM>(.skill)`), added `isCaster`/`dead`/`stunned` predicates, scanned all mechanic skill callbacks (`onHitSkill`, `onEndSkill`, etc.), routed `blockConditions`/`@mxLocationsInRadius` to location validator (`packs/amethyst-spear` now validates with **0 errors, 0 warnings**).
+  5. `OriginSpec.parse(...)`: shared parser preserving `pin:<id>` / `anchor:<id>`, `@targeter`, and offsets across `MxSkillMechanic`, `MxMathMechanic`, and `MxExecMechanic`.
+  6. `MobScalingListener` & `EngineProfiler`: proportional HP preservation on cross-world teleport (`computeProportionalHealth`, e.g., `20/100 -> 40/200`), cache cleanup on despawn/chunk unload, and `"n/a"` display for unmeasured `targets`/`alloc` counters in `EngineProfiler.formatSummary()` and `/mx debug perf`.
+- **Verified Paper `26.x` Matrix (OpenJDK `25`):**
+  - `26.1.2.build.74-stable`: **`249/249`** tests PASSED
+  - `26.2.build.135-stable`: **`249/249`** tests PASSED
+  - `26.3.build.277-stable` (default): **`249/249`** tests PASSED, JaCoCo LINE **`43.684%`** (up from `41.773%`), BRANCH **`31.673%`** (up from `30.284%`), PIT **`94.798%`** (`164/173` unchanged)
+  - `26.4.1.build.90-beta`: **`249/249`** tests PASSED
+- **Verified Release Artifact (`v3.3.1-mc.26.x`):** `releases/MythicExpansion-3.3.1-mc.26.x.jar` (`845K`, SHA-256 `03b706f7be3ac8175fd668c98b4c41931c89132d68f13eb2ca4490d89f2e8516`, `0` `io/lumine/` entries, `api-version: '1.21'`, `folia-supported: true`).
+
 
 
 

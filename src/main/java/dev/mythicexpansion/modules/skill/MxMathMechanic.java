@@ -128,20 +128,17 @@ public final class MxMathMechanic implements ITargetedEntitySkill, INoTargetSkil
         private SkillResult applyOrigin(SkillMetadata data, AbstractEntity target) {
             VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(data, target);
             String resolvedRaw = variableResolver.resolveString(originTypeRaw, ctx).trim();
-            OriginSpec spec = new OriginSpec(
-                    OriginSpec.parseType(resolvedRaw),
-                    worldName.isBlank() ? null : worldName,
+            OriginSpec spec = OriginSpec.parse(
+                    resolvedRaw,
+                    worldName,
                     variableResolver.resolveDouble(xExpr, ctx, 0.0),
                     variableResolver.resolveDouble(yExpr, ctx, 0.0),
                     variableResolver.resolveDouble(zExpr, ctx, 0.0),
                     variableResolver.resolveDouble(forwardExpr, ctx, 0.0),
                     variableResolver.resolveDouble(sideExpr, ctx, 0.0),
                     variableResolver.resolveDouble(upExpr, ctx, 0.0),
-                    null,
-                    null,
-                    OriginSpec.isTargeterExpression(resolvedRaw) ? resolvedRaw : null,
-                    OriginSpec.SelectionMode.parse(originModeRaw),
-                    OriginSpec.EmptyPolicy.parse(emptyOriginPolicyRaw),
+                    originModeRaw,
+                    emptyOriginPolicyRaw,
                     requireSameWorld
             );
             Location current = data.getOrigin() != null ? MythicMobsContextBuilder.adaptLocation(data.getOrigin()) : null;

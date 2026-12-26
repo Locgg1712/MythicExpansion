@@ -147,6 +147,39 @@ public record OriginSpec(
         return colon >= 0 ? raw.substring(colon + 1).trim() : null;
     }
 
+    /**
+     * Shared parser preserving targeter expressions ({@code @...}), pin/anchor IDs
+     * ({@code pin:<id>} / {@code anchor:<id>}), offsets, selection mode, and fallback policy.
+     */
+    public static OriginSpec parse(
+            String rawOrigin,
+            String worldName,
+            double x,
+            double y,
+            double z,
+            double forward,
+            double side,
+            double up,
+            String selectionModeRaw,
+            String emptyPolicyRaw,
+            boolean requireSameWorld
+    ) {
+        String trimmed = rawOrigin == null ? "" : rawOrigin.trim();
+        OriginType type = parseType(trimmed);
+        String expr = isTargeterExpression(trimmed)
+                ? trimmed
+                : (isPinExpression(trimmed) ? extractPinId(trimmed) : null);
+        return new OriginSpec(
+                type,
+                worldName != null && !worldName.isBlank() ? worldName : null,
+                x, y, z, forward, side, up, null, null,
+                expr,
+                SelectionMode.parse(selectionModeRaw),
+                EmptyPolicy.parse(emptyPolicyRaw),
+                requireSameWorld
+        );
+    }
+
     public static OriginType parseType(String raw) {
         if (raw == null || raw.isBlank()) {
             return OriginType.CASTER;

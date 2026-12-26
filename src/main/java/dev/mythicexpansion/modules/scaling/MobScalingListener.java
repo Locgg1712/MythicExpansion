@@ -113,12 +113,26 @@ public final class MobScalingListener implements Listener {
     }
 
     /**
+     * Pure helper preserving a wounded mob's HP fraction when max health changes (e.g., 20/100 -> 40/200).
+     */
+    public static double computeProportionalHealth(double currentHealth, double previousMaxHealth, double newMaxHealth) {
+        if (!Double.isFinite(newMaxHealth) || newMaxHealth <= 0.0) {
+            return 0.0;
+        }
+        if (!Double.isFinite(previousMaxHealth) || previousMaxHealth <= 0.0) {
+            return newMaxHealth;
+        }
+        double ratio = Math.clamp(currentHealth / previousMaxHealth, 0.0, 1.0);
+        return newMaxHealth * ratio;
+    }
+
+    /**
      * Applies scaling using the entity's immutable base stats snapshot so repeated calls or reloads
      * never compound previously scaled attribute values.
      */
     public ScalingEngine.ScaledStats applyToEntity(LivingEntity living, String mobType, double level, double power) {
         String worldName = living.getWorld() != null ? living.getWorld().getName() : null;
-        return applyToEntity(living, mobType, level, power, worldName, 0.0);
+        return applyToEntity(living, mobType, level, power, worldName, 0.0, false);
     }
 
     public ScalingEngine.ScaledStats applyToEntity(
@@ -128,6 +142,18 @@ public final class MobScalingListener implements Listener {
             double power,
             String worldName,
             double fallbackArmor
+    ) {
+        return applyToEntity(living, mobType, level, power, worldName, fallbackArmor, false);
+    }
+
+    public ScalingEngine.ScaledStats applyToEntity(
+            LivingEntity living,
+            String mobType,
+            double level,
+            double power,
+            String worldName,
+            double fallbackArmor,
+            boolean preserveHealthRatio
     ) {
         if (living == null) {
             return null;
@@ -139,8 +165,14 @@ public final class MobScalingListener implements Listener {
 
         AttributeInstance maxHealthAttr = living.getAttribute(Attribute.MAX_HEALTH);
         if (maxHealthAttr != null) {
+            double prevMax = maxHealthAttr.getValue();
+            double prevHealth = living.getHealth();
             maxHealthAttr.setBaseValue(scaled.health());
-            living.setHealth(Math.min(scaled.health(), maxHealthAttr.getValue()));
+            double effectiveMax = maxHealthAttr.getValue();
+            double targetHealth = preserveHealthRatio
+                    ? computeProportionalHealth(prevHealth, prevMax, effectiveMax)
+                    : Math.min(scaled.health(), effectiveMax);
+            living.setHealth(Math.min(effectiveMax, Math.max(0.0, targetHealth)));
         }
         AttributeInstance damageAttr = living.getAttribute(Attribute.ATTACK_DAMAGE);
         if (damageAttr != null) {
@@ -268,13 +300,29 @@ public final class MobScalingListener implements Listener {
             if (base == null) return;
             baseStatsCache.put(living.getUniqueId(), base);
         }
-        applyToEntity(living, base.mobType(), base.level(), base.power(), event.getTo().getWorld().getName(), base.armor());
+        applyToEntity(living, base.mobType(), base.level(), base.power(),
+                event.getTo().getWorld().getName(), base.armor(), true);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onEntityDeath(EntityDeathEvent event) {
         if (event.getEntity() != null) {
-            baseStatsCache.remove(event.getEntity().getUniqueId());
+            removeEntity(event.getEntity().getUniqueId());
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onEntitiesUnload(org.bukkit.event.world.EntitiesUnloadEvent event) {
+        for (Entity entity : event.getEntities()) {
+            if (entity != null) {
+                removeEntity(entity.getUniqueId());
+            }
+        }
+    }
+
+    public void removeEntity(UUID entityId) {
+        if (entityId != null) {
+            baseStatsCache.remove(entityId);
         }
     }
 

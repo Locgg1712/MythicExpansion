@@ -48,17 +48,17 @@ Mốc trước sửa là **129 test**. Bản hiện tại thêm **87 ca** và c�
 | [GameplayContractTest](../src/test/java/dev/mythicexpansion/contract/GameplayContractTest.java) | 14 | Thứ tự tính sát thương, ranh giới chí mạng, sát thương cộng thêm, trạng thái hai boss, biến skill con, trần đồ rơi và 512 quỹ đạo với seed 5140. |
 | [TrajectoryContractTest](../src/test/java/dev/mythicexpansion/contract/TrajectoryContractTest.java) | 14 | Mặt va chạm, góc cạnh, tọa độ âm, đạn quay đầu, hướng thẳng đứng, bảo toàn vận tốc và độ lệch ngang/dọc. |
 
-**Kết quả JVM (`v3.3.0-mc.26.x`)** — Toàn bộ **232/232** ca JUnit 5 (thêm 16 ca `Phase1`–`Phase4` contract test) đã qua trên cả 4 phiên bản Paper API `26.1.2.build.74-stable`, `26.2.build.135-stable`, `26.3.build.277-stable` và `26.4.1.build.90-beta` với MythicMobs 5.14.0. `python3 tools/refactor_guard.py compare` so với mốc `3.2.2-mc.26.x` trả mã `0`.
+**Kết quả JVM (`v3.3.1-mc.26.x`)** — Toàn bộ **249/249** ca JUnit 5 (bao gồm **11/11** ca trong `MythicExpansionPaperReviewTest` và **6/6** ca trong `V331GameplayIntegrationTest`) đã qua trên cả 4 phiên bản Paper API `26.1.2.build.74-stable`, `26.2.build.135-stable`, `26.3.build.277-stable` và `26.4.1.build.90-beta` với MythicMobs 5.14.0. `python3 tools/refactor_guard.py compare` so với mốc `3.3.0-mc.26.x` trả mã `0`.
 
 ## 4. Cách đọc kết quả để chọn phần nên sửa
 
-| Chỉ số trên Paper API 26.3 | Mốc `3.2.2` | `v3.3.0-mc.26.x` |
+| Chỉ số trên Paper API 26.3 | Mốc `3.3.0` | `v3.3.1-mc.26.x` |
 | --- | ---: | ---: |
-| Độ phủ dòng JaCoCo toàn plugin | 39,351% | **41,773%** |
-| Độ phủ nhánh JaCoCo toàn plugin | 28,117% | **30,284%** |
+| Độ phủ dòng JaCoCo toàn plugin | 41,773% | **43,684%** |
+| Độ phủ nhánh JaCoCo toàn plugin | 30,284% | **31,673%** |
 | Đột biến PIT bị phát hiện trong bốn lớp được chọn | 164 / 173 (94,798%) | **164 / 173 (94,798%)** |
 
-Mẫu số thay đổi do mã sản phẩm tăng từ `27.440` lên `29.580` dòng Java. PIT trên bốn lớp giữ nguyên **94,798%**. Hai công cụ đo hai việc khác nhau. Một nhánh đã chạy qua vẫn có thể thiếu khẳng định về kết quả.
+Mẫu số thay đổi do mã sản phẩm tăng từ `29.580` lên `29.872` dòng Java. PIT trên bốn lớp giữ nguyên **94,798%**. Hai công cụ đo hai việc khác nhau. Một nhánh đã chạy qua vẫn có thể thiếu khẳng định về kết quả.
 
 | Lớp thuộc phạm vi PIT | Đột biến bị phát hiện | Còn lọt |
 | --- | ---: | ---: |

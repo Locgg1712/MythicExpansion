@@ -637,9 +637,11 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
             } else {
                 for (var m : all.values()) {
                     sender.sendMessage(Component.text(String.format(Locale.ROOT,
-                            "- %s: n=%d avg=%.1fus p50=%.1fus p95=%.1fus p99=%.1fus max=%.1fus targets=%d alloc=%dB",
+                            "- %s: n=%d avg=%.1fus p50=%.1fus p95=%.1fus p99=%.1fus max=%.1fus targets=%s alloc=%s",
                             m.engine(), m.totalSamples(), m.avgMicros(), m.p50Micros(), m.p95Micros(),
-                            m.p99Micros(), m.maxMicros(), m.targetsScanned(), m.allocatedBytes()),
+                            m.p99Micros(), m.maxMicros(),
+                            m.targetsScanned() > 0L ? String.valueOf(m.targetsScanned()) : "n/a",
+                            m.allocatedBytes() > 0L ? m.allocatedBytes() + "B" : "n/a"),
                             NamedTextColor.GRAY));
                 }
             }

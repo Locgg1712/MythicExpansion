@@ -72,8 +72,8 @@ public final class TargeterConditionEvaluator {
 
     private static final java.util.Set<String> ENTITY_FLAG_PREDICATES = java.util.Set.of(
             "true", "false", "isliving", "living", "isplayer", "player", "ismob", "mob",
-            "ismythicmob", "mythicmob", "onground", "inwater", "onfire",
-            "sneaking", "sprinting", "flying"
+            "ismythicmob", "mythicmob", "iscaster", "caster", "dead", "isdead", "stunned",
+            "onground", "inwater", "onfire", "sneaking", "sprinting", "flying"
     );
     private static final java.util.Set<String> ENTITY_KV_PREDICATES = java.util.Set.of(
             "haspermission", "permission", "perm", "entitytype", "type", "world", "inbiome", "biome", "expr"
@@ -105,6 +105,13 @@ public final class TargeterConditionEvaluator {
      */
     public java.util.List<String> validateLocationCondition(ConditionExpressionParser.ConditionNode node) {
         return validateConditionNode(node, customLocationPredicates.keySet(), true);
+    }
+
+    /**
+     * Statically validates a parsed location condition AST against built-in predicates only.
+     */
+    public static java.util.List<String> validateBuiltInLocationCondition(ConditionExpressionParser.ConditionNode node) {
+        return validateConditionNode(node, java.util.Set.of(), true);
     }
 
     /**
@@ -219,6 +226,16 @@ public final class TargeterConditionEvaluator {
             case "ismob", "mob" -> { return entity instanceof Mob; }
             case "ismythicmob", "mythicmob" -> {
                 return ctx.mythicMobCheck() != null && ctx.mythicMobCheck().test(entity);
+            }
+            case "iscaster", "caster" -> {
+                return ctx.variableContext() != null
+                        && ctx.variableContext().getCasterId() != null
+                        && ctx.variableContext().getCasterId().equals(entity.getUniqueId());
+            }
+            case "dead", "isdead" -> { return entity.isDead(); }
+            case "stunned" -> {
+                BiPredicate<EntityEvalContext, String> customStun = customEntityPredicates.get("stunned");
+                return customStun != null && customStun.test(ctx, "");
             }
             case "onground" -> { return entity.isOnGround(); }
             case "inwater" -> { return entity.isInWater(); }

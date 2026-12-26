@@ -98,22 +98,17 @@ public final class MxSkillMechanic implements ITargetedEntitySkill, ITargetedLoc
         OriginSpec originSpec = null;
         if (originTypeRaw != null && !originTypeRaw.isBlank()) {
             String resolvedOriginRaw = variableResolver.resolveString(originTypeRaw, ctx).trim();
-            OriginSpec.OriginType type = OriginSpec.parseType(resolvedOriginRaw);
-            String targeterExpr = OriginSpec.isTargeterExpression(resolvedOriginRaw) ? resolvedOriginRaw : null;
-            originSpec = new OriginSpec(
-                    type,
-                    originWorld.isBlank() ? null : originWorld,
+            originSpec = OriginSpec.parse(
+                    resolvedOriginRaw,
+                    originWorld,
                     variableResolver.resolveDouble(oxExpr, ctx, 0.0),
                     variableResolver.resolveDouble(oyExpr, ctx, 0.0),
                     variableResolver.resolveDouble(ozExpr, ctx, 0.0),
                     variableResolver.resolveDouble(forwardExpr, ctx, 0.0),
                     variableResolver.resolveDouble(sideExpr, ctx, 0.0),
                     variableResolver.resolveDouble(upExpr, ctx, 0.0),
-                    null,
-                    null,
-                    targeterExpr,
-                    OriginSpec.SelectionMode.parse(originModeRaw),
-                    OriginSpec.EmptyPolicy.parse(emptyOriginPolicyRaw),
+                    originModeRaw,
+                    emptyOriginPolicyRaw,
                     requireSameWorld
             );
         }

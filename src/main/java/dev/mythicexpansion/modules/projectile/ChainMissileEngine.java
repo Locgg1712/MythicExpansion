@@ -258,6 +258,7 @@ public final class ChainMissileEngine {
         Set<UUID> excluded = new HashSet<>(initialVisited);
         final SchedulerAdapter.CancellableTask[] holder = new SchedulerAdapter.CancellableTask[1];
         final Entity[] lastHitRef = {initialTarget};
+        final Entity[] activeTargetRef = {initialTarget};
         holder[0] = schedulerAdapter.runGlobalRepeating(plugin, () -> {
             if (state.isEnded() || shouldAbortForCaster(casterEntity, cfg.cancelOnCasterDeath())) {
                 if (holder[0] != null) {
@@ -268,14 +269,36 @@ public final class ChainMissileEngine {
             }
             Vector curPos = state.getPosition();
             Location curLoc = new Location(world, curPos.getX(), curPos.getY(), curPos.getZ());
-            double r = cfg.chainRadius() + 2.0;
-            Collection<Entity> nearby = world.getNearbyEntities(curLoc, r, r, r);
             Map<UUID, Entity> byId = new java.util.HashMap<>();
             java.util.List<ChainProjectileState.TargetSnapshot> snapshots = new java.util.ArrayList<>();
+
+            // Always include the currently locked target via direct UUID lookup, regardless of chainRadius.
+            UUID lockedId = state.getCurrentTargetId();
+            if (lockedId != null && !excluded.contains(lockedId)) {
+                Entity locked = null;
+                try {
+                    locked = world.getEntity(lockedId);
+                } catch (Throwable ignored) {}
+                if (locked == null && activeTargetRef[0] != null && lockedId.equals(activeTargetRef[0].getUniqueId())) {
+                    locked = activeTargetRef[0];
+                }
+                if (locked != null && locked.isValid() && !locked.isDead()
+                        && locked.getWorld() != null && locked.getWorld().equals(world)) {
+                    Location lLoc = locked instanceof LivingEntity le ? le.getEyeLocation() : locked.getLocation();
+                    byId.put(lockedId, locked);
+                    snapshots.add(new ChainProjectileState.TargetSnapshot(
+                            lockedId, world.getName(), lLoc.toVector(), true));
+                }
+            }
+
+            // Query chainRadius only for discovering next-hop / retarget candidates.
+            double r = cfg.chainRadius();
+            Collection<Entity> nearby = world.getNearbyEntities(curLoc, r, r, r);
             for (Entity cand : nearby) {
                 if (cand == null || !cand.isValid() || cand.isDead()) continue;
-                if (excluded.contains(cand.getUniqueId())) continue;
-                if (!cand.getUniqueId().equals(state.getCurrentTargetId())) {
+                UUID cid = cand.getUniqueId();
+                if (excluded.contains(cid) || byId.containsKey(cid)) continue;
+                if (conditionEvaluator != null && cfg.hitConditions() != null) {
                     AbstractEntity abs = BukkitAdapter.adapt(cand);
                     VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(meta, abs);
                     var evalCtx = new TargeterConditionEvaluator.EntityEvalContext(
@@ -285,12 +308,23 @@ public final class ChainMissileEngine {
                     }
                 }
                 Location cLoc = cand instanceof LivingEntity le ? le.getEyeLocation() : cand.getLocation();
-                byId.put(cand.getUniqueId(), cand);
+                byId.put(cid, cand);
                 snapshots.add(new ChainProjectileState.TargetSnapshot(
-                        cand.getUniqueId(), world.getName(), cLoc.toVector(), true));
+                        cid, world.getName(), cLoc.toVector(), true));
             }
+
             Vector prevPos = state.getPosition();
             ChainProjectileState.StepResult step = state.step(snapshots);
+            UUID nextLockedId = state.getCurrentTargetId();
+            if (nextLockedId != null) {
+                Entity resolvedNext = byId.get(nextLockedId);
+                if (resolvedNext != null) {
+                    activeTargetRef[0] = resolvedNext;
+                }
+            } else {
+                activeTargetRef[0] = null;
+            }
+
             Vector nextPos = state.getPosition();
             Location nextLoc = new Location(world, nextPos.getX(), nextPos.getY(), nextPos.getZ());
             spawnBeamParticles(new Location(world, prevPos.getX(), prevPos.getY(), prevPos.getZ()), nextLoc, cfg.particle());
@@ -301,9 +335,12 @@ public final class ChainMissileEngine {
                     lastHitRef[0] = hitEnt;
                     int hopIdx = Math.max(0, state.getCompletedHops() - 1);
                     double dmg = computeHopDamage(cfg.initialDamage(), cfg.damageFalloff(), hopIdx);
-                    if (dmg > 0.0 && hitEnt instanceof LivingEntity living) {
-                        String mobType = MythicBukkit.inst().getMobManager().getActiveMob(hitEnt.getUniqueId())
-                                .map(ActiveMob::getMobType).orElse(null);
+                    if (dmg > 0.0 && damageEngine != null && hitEnt instanceof LivingEntity living) {
+                        String mobType = null;
+                        try {
+                            mobType = MythicBukkit.inst().getMobManager().getActiveMob(hitEnt.getUniqueId())
+                                    .map(ActiveMob::getMobType).orElse(null);
+                        } catch (Throwable ignored) {}
                         DamageCalculationRequest req = new DamageCalculationRequest(
                                 dmg, cfg.element(), 1.0, 0.0, damageEngine.getDefaultCritMultiplier(),
                                 false, false, false,
@@ -312,7 +349,7 @@ public final class ChainMissileEngine {
                         );
                         damageEngine.applyDamage(casterEntity, living, req, mobType);
                     }
-                    if (cfg.onHitSkill() != null && !cfg.onHitSkill().isBlank()) {
+                    if (skillService != null && cfg.onHitSkill() != null && !cfg.onHitSkill().isBlank()) {
                         skillService.invokeSkill(
                                 cfg.onHitSkill(), meta, BukkitAdapter.adapt(hitEnt), BukkitAdapter.adapt(nextLoc),
                                 Map.of("chain_hop", String.valueOf(hopIdx), "chain_damage", String.valueOf(dmg)),

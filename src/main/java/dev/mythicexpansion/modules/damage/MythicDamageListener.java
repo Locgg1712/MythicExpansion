@@ -96,7 +96,7 @@ public final class MythicDamageListener implements Listener {
         damageEngine.recordAudit(new DamageAuditEntry(
                 req.castId(), damageEngine.currentTimeMillis(), req.attackerId(), req.victimId(),
                 req.sourceTag(), element, result.finalDamage(), result.immune(),
-                result.absorbedAmount(), result.immune() ? 0.0 : result.finalDamage(), shield.chargesConsumed()
+                result.absorbedAmount(), 0.0, shield.chargesConsumed()
         ));
         triggerAuraSkills(event, target, shield.triggeredSkills(), result.finalDamage(), element.id());
     }

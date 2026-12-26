@@ -182,14 +182,11 @@ public final class MxExecMechanic implements ITargetedEntitySkill, ITargetedLoca
         }
         if (!originRaw.isBlank()) {
             String resolvedOrigin = variableResolver != null ? variableResolver.resolveString(originRaw, ctx).trim() : originRaw.trim();
-            OriginSpec.OriginType type = OriginSpec.parseType(resolvedOrigin);
-            String targeterExpr = OriginSpec.isTargeterExpression(resolvedOrigin) ? resolvedOrigin : null;
-            OriginSpec spec = new OriginSpec(
-                    type, null, 0, 0, 0, 0, 0, 0, null, null,
-                    targeterExpr, OriginSpec.SelectionMode.FIRST, OriginSpec.EmptyPolicy.FALLBACK_CURRENT, false
+            OriginSpec spec = OriginSpec.parse(
+                    resolvedOrigin, null, 0, 0, 0, 0, 0, 0, "FIRST", "FALLBACK_CURRENT", false
             );
             Location curOrigin = clone.getOrigin() != null ? MythicMobsContextBuilder.adaptLocation(clone.getOrigin()) : casterLoc;
-            OriginResolver.TargeterOriginProvider provider = targeterExpr != null
+            OriginResolver.TargeterOriginProvider provider = spec.type() == OriginSpec.OriginType.TARGETER
                     ? new MythicTargeterOriginProvider(clone) : null;
             List<Location> origins = OriginResolver.resolveAll(
                     spec, curOrigin,

@@ -100,15 +100,17 @@ public final class DamageEngine {
     public record ShieldOutcome(boolean blocked, List<String> triggeredSkills, int chargesConsumed) {}
 
     private static final int MAX_AUDIT_ENTRIES_PER_VICTIM = 32;
+    private static final int MAX_TOTAL_AUDIT_ENTRIES = 4096;
 
     private final DamageEventGuard guard = new DamageEventGuard();
     private final LongSupplier clockMillis;
+    private final Object auditLock = new Object();
     private final Map<String, DamageModifierProfile> mobProfiles = new ConcurrentHashMap<>();
     private final Map<UUID, DamageModifierProfile> entityProfiles = new ConcurrentHashMap<>();
     private final Map<UUID, Map<String, TimedDamageAura>> entityAuras = new ConcurrentHashMap<>();
     private final Map<UUID, DamageCalculationResult> lastDamageByVictim = new ConcurrentHashMap<>();
-    private final Map<String, DamageAuditEntry> auditByCastId = new ConcurrentHashMap<>();
-    private final Map<UUID, java.util.Deque<DamageAuditEntry>> auditsByVictim = new ConcurrentHashMap<>();
+    private final java.util.LinkedHashMap<String, DamageAuditEntry> auditByCastId = new java.util.LinkedHashMap<>();
+    private final Map<UUID, java.util.Deque<DamageAuditEntry>> auditsByVictim = new java.util.HashMap<>();
     private volatile DamageModifierProfile defaultProfile = DamageModifierProfile.neutral();
     private volatile boolean preventRecursiveEvents = true;
     private volatile double defaultCritMultiplier = 1.5;
@@ -202,7 +204,16 @@ public final class DamageEngine {
             entityProfiles.remove(entityId);
             entityAuras.remove(entityId);
             lastDamageByVictim.remove(entityId);
-            auditsByVictim.remove(entityId);
+            synchronized (auditLock) {
+                java.util.Deque<DamageAuditEntry> deque = auditsByVictim.remove(entityId);
+                if (deque != null) {
+                    for (DamageAuditEntry entry : deque) {
+                        if (entry.castId() != null) {
+                            auditByCastId.remove(entry.castId(), entry);
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -210,8 +221,10 @@ public final class DamageEngine {
         entityProfiles.clear();
         entityAuras.clear();
         lastDamageByVictim.clear();
-        auditByCastId.clear();
-        auditsByVictim.clear();
+        synchronized (auditLock) {
+            auditByCastId.clear();
+            auditsByVictim.clear();
+        }
     }
 
     public long currentTimeMillis() {
@@ -296,26 +309,61 @@ public final class DamageEngine {
 
     public void recordAudit(DamageAuditEntry entry) {
         if (entry == null) return;
-        if (entry.castId() != null && !entry.castId().isBlank()) {
-            auditByCastId.put(entry.castId(), entry);
-        }
-        if (entry.victimId() != null) {
-            var deque = auditsByVictim.computeIfAbsent(entry.victimId(), k -> new java.util.concurrent.ConcurrentLinkedDeque<>());
-            deque.addFirst(entry);
-            while (deque.size() > MAX_AUDIT_ENTRIES_PER_VICTIM) {
-                deque.pollLast();
+        synchronized (auditLock) {
+            if (entry.victimId() != null) {
+                var deque = auditsByVictim.computeIfAbsent(entry.victimId(), k -> new java.util.ArrayDeque<>());
+                deque.addFirst(entry);
+                while (deque.size() > MAX_AUDIT_ENTRIES_PER_VICTIM) {
+                    DamageAuditEntry evicted = deque.pollLast();
+                    if (evicted != null && evicted.castId() != null) {
+                        auditByCastId.remove(evicted.castId(), evicted);
+                    }
+                }
+            }
+            if (entry.castId() != null && !entry.castId().isBlank()) {
+                DamageAuditEntry replaced = auditByCastId.remove(entry.castId());
+                if (replaced != null && replaced.victimId() != null) {
+                    var oldDeque = auditsByVictim.get(replaced.victimId());
+                    if (oldDeque != null) {
+                        oldDeque.remove(replaced);
+                        if (oldDeque.isEmpty()) {
+                            auditsByVictim.remove(replaced.victimId());
+                        }
+                    }
+                }
+                auditByCastId.put(entry.castId(), entry);
+                while (auditByCastId.size() > MAX_TOTAL_AUDIT_ENTRIES) {
+                    var it = auditByCastId.entrySet().iterator();
+                    if (!it.hasNext()) break;
+                    DamageAuditEntry eldest = it.next().getValue();
+                    it.remove();
+                    if (eldest != null && eldest.victimId() != null) {
+                        var oldDeque = auditsByVictim.get(eldest.victimId());
+                        if (oldDeque != null) {
+                            oldDeque.remove(eldest);
+                            if (oldDeque.isEmpty()) {
+                                auditsByVictim.remove(eldest.victimId());
+                            }
+                        }
+                    }
+                }
             }
         }
     }
 
     public Optional<DamageAuditEntry> getAuditByCastId(String castId) {
-        return castId == null ? Optional.empty() : Optional.ofNullable(auditByCastId.get(castId));
+        if (castId == null) return Optional.empty();
+        synchronized (auditLock) {
+            return Optional.ofNullable(auditByCastId.get(castId));
+        }
     }
 
     public List<DamageAuditEntry> getRecentAudits(UUID victimId) {
         if (victimId == null) return List.of();
-        var deque = auditsByVictim.get(victimId);
-        return deque == null ? List.of() : List.copyOf(deque);
+        synchronized (auditLock) {
+            var deque = auditsByVictim.get(victimId);
+            return deque == null ? List.of() : List.copyOf(deque);
+        }
     }
 
     public DamageCalculationResult calculate(

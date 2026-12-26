@@ -84,9 +84,15 @@ public final class PackValidatorEngine {
             "(?i)\\b(cond|(?:hit|stop|block|terminate|self|bounce|raytrace)?conditions)\\s*=\\s*\"([^\"]*)\"");
     private static final Pattern SKILL_REF_ATTR = Pattern.compile(
             "(?i)\\b(?:mxskill|metaskill|skill)\\{[^}]*\\b(?:s|skill)\\s*=\\s*([A-Za-z0-9_.-]+)");
+    private static final Pattern SKILL_CALLBACK_ATTR = Pattern.compile(
+            "(?i)[{;]\\s*(?:onHitSkill|onHit|onStartSkill|onStart|onEndSkill|onEnd|onTickSkill|onTick|"
+                    + "onHitBlockSkill|onBlockHitSkill|onHeadshotSkill|onTerminateSkill|onDamagedSkill|"
+                    + "onAttackSkill|onShootSkill|onDeathSkill|onBounceSkill|onBounce|"
+                    + "entitySkill|locationSkill|headshotSkill)\\s*=\\s*([A-Za-z_][A-Za-z0-9_.-]*)");
     private static final Pattern MATH_EXPR_ATTR = Pattern.compile(
             "(?i)\\bmxmath\\{[^}]*\\b(?:expr|expression|e)\\s*=\\s*\"([^\"]+)\"");
     private static final Pattern DUPLICATE_KEY_MSG = Pattern.compile("found duplicate key\\s+(.+)", Pattern.CASE_INSENSITIVE);
+    private static final Set<String> NON_SKILL_LITERALS = Set.of("true", "false", "null", "none");
 
     private final ExpressionEngine expressionEngine;
     private final TargeterConditionEvaluator conditionEvaluator;
@@ -295,22 +301,55 @@ public final class PackValidatorEngine {
             }
             Object triggersObj = def.get("triggers");
             if (triggersObj instanceof Map<?, ?> triggersMap) {
-                for (Map.Entry<?, ?> formEntry : triggersMap.entrySet()) {
-                    String formKey = String.valueOf(formEntry.getKey());
-                    if (formEntry.getValue() instanceof Map<?, ?> actions) {
-                        if (!lowerForms.contains(formKey.toLowerCase(Locale.ROOT))) {
-                            int line = findKeyLine(pf.lines(), formKey, weaponLine);
+                for (Map.Entry<?, ?> trigEntry : triggersMap.entrySet()) {
+                    String trigKey = String.valueOf(trigEntry.getKey());
+                    Object trigVal = trigEntry.getValue();
+                    var parsedTrig = dev.mythicexpansion.modules.weapon.WeaponTriggerType.parse(trigKey);
+
+                    if (parsedTrig.isPresent() && trigVal instanceof Map<?, ?> trigMap) {
+                        // Real WeaponRegistry schema: triggers.<TRIGGER>.skill / triggers.<TRIGGER>.forms.<FORM>(.skill)
+                        Object directSkill = trigMap.get("skill");
+                        if (directSkill instanceof String s && !s.isBlank() && checkSkillRefs
+                                && !knownSkills.contains(s.trim().toLowerCase(Locale.ROOT))) {
+                            int line = findLineContaining(pf.lines(), s.trim(), weaponLine);
                             issues.add(new ValidationIssue(pf.file(), line,
-                                    "weapons." + weaponId + ".triggers." + formKey,
-                                    Severity.WARNING, "Trigger form '" + formKey + "' is not declared in forms " + forms));
+                                    "weapons." + weaponId + ".triggers." + trigKey + ".skill",
+                                    Severity.ERROR, "Unknown skill reference '" + s.trim() + "'"));
                         }
-                        for (Map.Entry<?, ?> actionEntry : actions.entrySet()) {
+                        Object nestedForms = trigMap.get("forms");
+                        if (nestedForms instanceof Map<?, ?> nestedFormsMap) {
+                            for (Map.Entry<?, ?> formEntry : nestedFormsMap.entrySet()) {
+                                String formKey = String.valueOf(formEntry.getKey());
+                                if (!lowerForms.contains(formKey.toLowerCase(Locale.ROOT))) {
+                                    int line = findKeyLine(pf.lines(), formKey, weaponLine);
+                                    issues.add(new ValidationIssue(pf.file(), line,
+                                            "weapons." + weaponId + ".triggers." + trigKey + ".forms." + formKey,
+                                            Severity.WARNING, "Trigger form '" + formKey + "' is not declared in forms " + forms));
+                                }
+                                String skillName = extractSkillNameFromBinding(formEntry.getValue());
+                                if (checkSkillRefs && skillName != null && !knownSkills.contains(skillName.toLowerCase(Locale.ROOT))) {
+                                    int line = findLineContaining(pf.lines(), skillName, weaponLine);
+                                    issues.add(new ValidationIssue(pf.file(), line,
+                                            "weapons." + weaponId + ".triggers." + trigKey + ".forms." + formKey,
+                                            Severity.ERROR, "Unknown skill reference '" + skillName + "'"));
+                                }
+                            }
+                        }
+                    } else if (trigVal instanceof Map<?, ?> legacyActions) {
+                        // Legacy form-first format: triggers.<FORM>.<TRIGGER>: <skill>
+                        if (!lowerForms.contains(trigKey.toLowerCase(Locale.ROOT))) {
+                            int line = findKeyLine(pf.lines(), trigKey, weaponLine);
+                            issues.add(new ValidationIssue(pf.file(), line,
+                                    "weapons." + weaponId + ".triggers." + trigKey,
+                                    Severity.WARNING, "Trigger form '" + trigKey + "' is not declared in forms " + forms));
+                        }
+                        for (Map.Entry<?, ?> actionEntry : legacyActions.entrySet()) {
                             String triggerName = String.valueOf(actionEntry.getKey());
                             String skillName = extractSkillNameFromBinding(actionEntry.getValue());
                             if (checkSkillRefs && skillName != null && !knownSkills.contains(skillName.toLowerCase(Locale.ROOT))) {
                                 int line = findLineContaining(pf.lines(), skillName, weaponLine);
                                 issues.add(new ValidationIssue(pf.file(), line,
-                                        "weapons." + weaponId + ".triggers." + formKey + "." + triggerName,
+                                        "weapons." + weaponId + ".triggers." + trigKey + "." + triggerName,
                                         Severity.ERROR, "Unknown skill reference '" + skillName + "'"));
                             }
                         }
@@ -364,13 +403,23 @@ public final class PackValidatorEngine {
             int lineNum = i + 1;
 
             Matcher condMatcher = CONDITION_ATTR.matcher(raw);
+            String lowerRaw = raw.toLowerCase(Locale.ROOT);
+            boolean locationTargeter = lowerRaw.contains("@mxlocationsinradius") || lowerRaw.contains("@mxlir");
             while (condMatcher.find()) {
                 String attrKey = condMatcher.group(1);
                 String expr = condMatcher.group(2);
                 ConditionExpressionParser.ConditionNode node = ConditionExpressionParser.parse(expr);
-                List<String> errs = conditionEvaluator != null
-                        ? conditionEvaluator.validateCondition(node)
-                        : TargeterConditionEvaluator.validateBuiltInCondition(node);
+                boolean isLocationCond = attrKey.equalsIgnoreCase("blockConditions") || locationTargeter;
+                List<String> errs;
+                if (isLocationCond) {
+                    errs = conditionEvaluator != null
+                            ? conditionEvaluator.validateLocationCondition(node)
+                            : TargeterConditionEvaluator.validateBuiltInLocationCondition(node);
+                } else {
+                    errs = conditionEvaluator != null
+                            ? conditionEvaluator.validateCondition(node)
+                            : TargeterConditionEvaluator.validateBuiltInCondition(node);
+                }
                 for (String err : errs) {
                     issues.add(new ValidationIssue(pf.file(), lineNum, attrKey, Severity.ERROR, err));
                 }
@@ -380,8 +429,18 @@ public final class PackValidatorEngine {
                 Matcher skillMatcher = SKILL_REF_ATTR.matcher(raw);
                 while (skillMatcher.find()) {
                     String skillName = skillMatcher.group(1);
-                    if (!skillName.contains("<") && !knownSkills.contains(skillName.toLowerCase(Locale.ROOT))) {
+                    if (!skillName.contains("<") && !NON_SKILL_LITERALS.contains(skillName.toLowerCase(Locale.ROOT))
+                            && !knownSkills.contains(skillName.toLowerCase(Locale.ROOT))) {
                         issues.add(new ValidationIssue(pf.file(), lineNum, "skill", Severity.ERROR,
+                                "Unknown skill reference '" + skillName + "'"));
+                    }
+                }
+                Matcher cbMatcher = SKILL_CALLBACK_ATTR.matcher(raw);
+                while (cbMatcher.find()) {
+                    String skillName = cbMatcher.group(1);
+                    if (!skillName.contains("<") && !NON_SKILL_LITERALS.contains(skillName.toLowerCase(Locale.ROOT))
+                            && !knownSkills.contains(skillName.toLowerCase(Locale.ROOT))) {
+                        issues.add(new ValidationIssue(pf.file(), lineNum, "callbackSkill", Severity.ERROR,
                                 "Unknown skill reference '" + skillName + "'"));
                     }
                 }

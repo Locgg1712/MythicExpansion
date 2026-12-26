@@ -109,6 +109,8 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
     private WorldEditOperationLimiter worldEditLimiter;
     private AiAndBossEngine aiAndBossEngine;
     private PackConverterEngine packConverterEngine;
+    private dev.mythicexpansion.modules.converter.PackValidatorEngine packValidatorEngine;
+    private dev.mythicexpansion.core.encounter.EncounterManager encounterManager;
     private CustomMenuEngine customMenuEngine;
     private DialogEngine dialogEngine;
     private CommandSkillEngine commandSkillEngine;
@@ -179,6 +181,8 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         this.worldEditLimiter = new WorldEditOperationLimiter(pluginConfig);
         this.aiAndBossEngine = new AiAndBossEngine(this, pluginConfig, targeterConditionEvaluator, parameterService);
         this.packConverterEngine = new PackConverterEngine();
+        this.packValidatorEngine = new dev.mythicexpansion.modules.converter.PackValidatorEngine(expressionEngine, targeterConditionEvaluator);
+        this.encounterManager = new dev.mythicexpansion.core.encounter.EncounterManager();
         this.customMenuEngine = new CustomMenuEngine(variableResolver, targeterConditionEvaluator, parameterService, getLogger());
         this.customMenuEngine.setSchedulerAdapter(this, schedulerAdapter);
         this.dialogEngine = new DialogEngine(this, variableResolver, parameterService, getLogger());
@@ -189,6 +193,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         this.cinematicEngine.setSchedulerAdapter(schedulerAdapter);
         this.cinematicEngine.setSkillService(parameterService);
         this.pinEngine = new PinEngine(getLogger());
+        this.parameterService.setPinEngine(pinEngine);
         this.weaponRegistry = new WeaponRegistry(this, itemsAdderBridge, getLogger());
         this.weaponCooldownManager = new WeaponCooldownManager();
         this.weaponSkillEngine = new WeaponSkillEngine(
@@ -281,6 +286,8 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         if (asyncAiExecutor != null) asyncAiExecutor.shutdown();
         if (guiManager != null) guiManager.shutdown();
         if (aiAndBossEngine != null) aiAndBossEngine.clearAll();
+        if (encounterManager != null) encounterManager.endAll();
+        if (mobScalingListener != null) mobScalingListener.clearCache();
         if (damageEngine != null) damageEngine.clearAllRuntimeState();
         if (itemAttributeEngine != null) itemAttributeEngine.clearCache();
         if (variableStore != null) variableStore.clearAll();
@@ -491,8 +498,27 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         }
     }
 
+    @EventHandler
+    public void onPlayerQuit(org.bukkit.event.player.PlayerQuitEvent event) {
+        if (encounterManager != null && event.getPlayer() != null) {
+            encounterManager.onEntityLeave(event.getPlayer().getUniqueId(),
+                    dev.mythicexpansion.core.encounter.EncounterManager.LeaveReason.QUIT);
+        }
+    }
+
+    @EventHandler
+    public void onPlayerChangedWorld(org.bukkit.event.player.PlayerChangedWorldEvent event) {
+        if (encounterManager != null && event.getPlayer() != null) {
+            encounterManager.onEntityLeave(event.getPlayer().getUniqueId(),
+                    dev.mythicexpansion.core.encounter.EncounterManager.LeaveReason.WORLD_CHANGE);
+        }
+    }
+
     private void cleanupEntityState(java.util.UUID id) {
         if (id == null) return;
+        if (encounterManager != null) {
+            encounterManager.onEntityLeave(id, dev.mythicexpansion.core.encounter.EncounterManager.LeaveReason.DEATH);
+        }
         if (auraEngine != null) auraEngine.clearEntity(id);
         variableStore.clearEntity(id);
         damageEngine.clearEntity(id);
@@ -529,6 +555,8 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
     public WorldEditOperationLimiter getWorldEditLimiter() { return worldEditLimiter; }
     public AiAndBossEngine getAiAndBossEngine() { return aiAndBossEngine; }
     public PackConverterEngine getPackConverterEngine() { return packConverterEngine; }
+    public dev.mythicexpansion.modules.converter.PackValidatorEngine getPackValidatorEngine() { return packValidatorEngine; }
+    public dev.mythicexpansion.core.encounter.EncounterManager getEncounterManager() { return encounterManager; }
     public CustomMenuEngine getCustomMenuEngine() { return customMenuEngine; }
     public DialogEngine getDialogEngine() { return dialogEngine; }
     public CommandSkillEngine getCommandSkillEngine() { return commandSkillEngine; }

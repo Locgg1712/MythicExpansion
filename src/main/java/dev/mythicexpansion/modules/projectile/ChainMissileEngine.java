@@ -60,8 +60,36 @@ public final class ChainMissileEngine {
             boolean allowRehit,
             boolean returnToCaster,
             boolean fromOrigin,
-            boolean cancelOnCasterDeath
+            boolean cancelOnCasterDeath,
+            ChainProjectileState.ChainMode mode,
+            double speed,
+            boolean retargetOnLoss
     ) {
+        public ChainConfig(
+                int maxChains,
+                double chainRadius,
+                int delayTicks,
+                double initialDamage,
+                double damageFalloff,
+                double maxTravelDistance,
+                DamageElement element,
+                Particle particle,
+                ConditionExpressionParser.ConditionNode hitConditions,
+                String onHitSkill,
+                String onStartSkill,
+                String onEndSkill,
+                boolean excludeCaster,
+                boolean allowRehit,
+                boolean returnToCaster,
+                boolean fromOrigin,
+                boolean cancelOnCasterDeath
+        ) {
+            this(maxChains, chainRadius, delayTicks, initialDamage, damageFalloff, maxTravelDistance,
+                    element, particle, hitConditions, onHitSkill, onStartSkill, onEndSkill,
+                    excludeCaster, allowRehit, returnToCaster, fromOrigin, cancelOnCasterDeath,
+                    ChainProjectileState.ChainMode.INSTANT, 1.5, true);
+        }
+
         public ChainConfig(
                 int maxChains,
                 double chainRadius,
@@ -82,7 +110,8 @@ public final class ChainMissileEngine {
         ) {
             this(maxChains, chainRadius, delayTicks, initialDamage, damageFalloff, maxTravelDistance,
                     element, particle, hitConditions, onHitSkill, onStartSkill, onEndSkill,
-                    excludeCaster, allowRehit, returnToCaster, fromOrigin, false);
+                    excludeCaster, allowRehit, returnToCaster, fromOrigin, false,
+                    ChainProjectileState.ChainMode.INSTANT, 1.5, true);
         }
 
         public ChainConfig(
@@ -101,7 +130,8 @@ public final class ChainMissileEngine {
                 boolean returnToCaster
         ) {
             this(maxChains, chainRadius, delayTicks, initialDamage, damageFalloff, maxTravelDistance,
-                    element, particle, hitConditions, onHitSkill, "", "", excludeCaster, allowRehit, returnToCaster, false, false);
+                    element, particle, hitConditions, onHitSkill, "", "", excludeCaster, allowRehit, returnToCaster, false, false,
+                    ChainProjectileState.ChainMode.INSTANT, 1.5, true);
         }
     }
 
@@ -164,7 +194,10 @@ public final class ChainMissileEngine {
                 rawConfig.allowRehit(),
                 rawConfig.returnToCaster(),
                 rawConfig.fromOrigin(),
-                rawConfig.cancelOnCasterDeath()
+                rawConfig.cancelOnCasterDeath(),
+                rawConfig.mode() != null ? rawConfig.mode() : ChainProjectileState.ChainMode.INSTANT,
+                Math.max(0.05, rawConfig.speed()),
+                rawConfig.retargetOnLoss()
         );
 
         SkillMetadata cloned = data.deepClone();
@@ -190,7 +223,113 @@ public final class ChainMissileEngine {
         if (cfg.excludeCaster() && casterEntity != null) {
             visited.add(casterEntity.getUniqueId());
         }
+        if (cfg.mode() == ChainProjectileState.ChainMode.HOMING && plugin != null) {
+            launchHomingChain(cloned, casterEntity, startLoc, initialTarget, cfg, visited);
+            return;
+        }
         executeHop(cloned, casterEntity, startLoc, initialTarget, cfg, 0, cfg.initialDamage(), 0.0, visited);
+    }
+
+    private void launchHomingChain(
+            SkillMetadata meta,
+            Entity casterEntity,
+            Location startLoc,
+            Entity initialTarget,
+            ChainConfig cfg,
+            Set<UUID> initialVisited
+    ) {
+        World world = startLoc.getWorld();
+        if (world == null) return;
+        Location initLoc = initialTarget instanceof LivingEntity le ? le.getEyeLocation() : initialTarget.getLocation();
+        ChainProjectileState state = new ChainProjectileState(
+                ChainProjectileState.ChainMode.HOMING,
+                world.getName(),
+                startLoc.toVector(),
+                initialTarget.getUniqueId(),
+                initLoc.toVector(),
+                cfg.speed(),
+                0.8,
+                cfg.chainRadius(),
+                cfg.maxTravelDistance(),
+                cfg.maxChains(),
+                cfg.retargetOnLoss(),
+                cfg.allowRehit()
+        );
+        Set<UUID> excluded = new HashSet<>(initialVisited);
+        final SchedulerAdapter.CancellableTask[] holder = new SchedulerAdapter.CancellableTask[1];
+        final Entity[] lastHitRef = {initialTarget};
+        holder[0] = schedulerAdapter.runGlobalRepeating(plugin, () -> {
+            if (state.isEnded() || shouldAbortForCaster(casterEntity, cfg.cancelOnCasterDeath())) {
+                if (holder[0] != null) {
+                    holder[0].cancel();
+                    activeTasks.remove(holder[0]);
+                }
+                return;
+            }
+            Vector curPos = state.getPosition();
+            Location curLoc = new Location(world, curPos.getX(), curPos.getY(), curPos.getZ());
+            double r = cfg.chainRadius() + 2.0;
+            Collection<Entity> nearby = world.getNearbyEntities(curLoc, r, r, r);
+            Map<UUID, Entity> byId = new java.util.HashMap<>();
+            java.util.List<ChainProjectileState.TargetSnapshot> snapshots = new java.util.ArrayList<>();
+            for (Entity cand : nearby) {
+                if (cand == null || !cand.isValid() || cand.isDead()) continue;
+                if (excluded.contains(cand.getUniqueId())) continue;
+                if (!cand.getUniqueId().equals(state.getCurrentTargetId())) {
+                    AbstractEntity abs = BukkitAdapter.adapt(cand);
+                    VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(meta, abs);
+                    var evalCtx = new TargeterConditionEvaluator.EntityEvalContext(
+                            cand, curLoc, ctx, e -> MythicBukkit.inst().getMobManager().isMythicMob(e));
+                    if (!conditionEvaluator.testEntity(cfg.hitConditions(), evalCtx)) {
+                        continue;
+                    }
+                }
+                Location cLoc = cand instanceof LivingEntity le ? le.getEyeLocation() : cand.getLocation();
+                byId.put(cand.getUniqueId(), cand);
+                snapshots.add(new ChainProjectileState.TargetSnapshot(
+                        cand.getUniqueId(), world.getName(), cLoc.toVector(), true));
+            }
+            Vector prevPos = state.getPosition();
+            ChainProjectileState.StepResult step = state.step(snapshots);
+            Vector nextPos = state.getPosition();
+            Location nextLoc = new Location(world, nextPos.getX(), nextPos.getY(), nextPos.getZ());
+            spawnBeamParticles(new Location(world, prevPos.getX(), prevPos.getY(), prevPos.getZ()), nextLoc, cfg.particle());
+
+            if (step.hitCurrentTarget() && step.hitTargetId() != null) {
+                Entity hitEnt = byId.get(step.hitTargetId());
+                if (hitEnt != null) {
+                    lastHitRef[0] = hitEnt;
+                    int hopIdx = Math.max(0, state.getCompletedHops() - 1);
+                    double dmg = computeHopDamage(cfg.initialDamage(), cfg.damageFalloff(), hopIdx);
+                    if (dmg > 0.0 && hitEnt instanceof LivingEntity living) {
+                        String mobType = MythicBukkit.inst().getMobManager().getActiveMob(hitEnt.getUniqueId())
+                                .map(ActiveMob::getMobType).orElse(null);
+                        DamageCalculationRequest req = new DamageCalculationRequest(
+                                dmg, cfg.element(), 1.0, 0.0, damageEngine.getDefaultCritMultiplier(),
+                                false, false, false,
+                                casterEntity != null ? casterEntity.getUniqueId() : null,
+                                hitEnt.getUniqueId(), "mxChainMissile"
+                        );
+                        damageEngine.applyDamage(casterEntity, living, req, mobType);
+                    }
+                    if (cfg.onHitSkill() != null && !cfg.onHitSkill().isBlank()) {
+                        skillService.invokeSkill(
+                                cfg.onHitSkill(), meta, BukkitAdapter.adapt(hitEnt), BukkitAdapter.adapt(nextLoc),
+                                Map.of("chain_hop", String.valueOf(hopIdx), "chain_damage", String.valueOf(dmg)),
+                                true, null
+                        );
+                    }
+                }
+            }
+            if (step.finishedNow()) {
+                finishChain(meta, casterEntity, lastHitRef[0], nextLoc, cfg, state.getCompletedHops());
+                if (holder[0] != null) {
+                    holder[0].cancel();
+                    activeTasks.remove(holder[0]);
+                }
+            }
+        }, 1L, 1L);
+        activeTasks.add(holder[0]);
     }
 
     private void executeHop(
@@ -398,6 +537,9 @@ public final class ChainMissileEngine {
         private final boolean returnToCaster;
         private final boolean fromOrigin;
         private final boolean cancelOnCasterDeath;
+        private final ChainProjectileState.ChainMode mode;
+        private final double speed;
+        private final boolean retargetOnLoss;
 
         public MxChainMissileMechanic(
                 ChainMissileEngine engine,
@@ -425,6 +567,9 @@ public final class ChainMissileEngine {
             this.returnToCaster = config.getBoolean(new String[]{"returnToCaster", "return", "rtc"}, false);
             this.fromOrigin = config.getBoolean(new String[]{"fromOrigin", "fo", "sourceIsOrigin"}, false);
             this.cancelOnCasterDeath = config.getBoolean(new String[]{"cancelOnCasterDeath", "stopOnDeath", "cod"}, false);
+            this.mode = ChainProjectileState.ChainMode.parse(config.getString(new String[]{"mode", "chainMode"}, "INSTANT"));
+            this.speed = config.getDouble(new String[]{"speed", "velocity", "v"}, 1.5);
+            this.retargetOnLoss = config.getBoolean(new String[]{"retargetOnLoss", "retarget", "switchTarget"}, true);
         }
 
         @Override
@@ -450,7 +595,10 @@ public final class ChainMissileEngine {
                     allowRehit,
                     returnToCaster,
                     fromOrigin,
-                    cancelOnCasterDeath
+                    cancelOnCasterDeath,
+                    mode,
+                    speed,
+                    retargetOnLoss
             );
             engine.startChain(data, target.getBukkitEntity(), cfg);
             return SkillResult.SUCCESS;

@@ -55,6 +55,8 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
             case "weapon", "weapons" -> handleWeapon(sender, args);
             case "reload" -> handleReload(sender);
             case "convert" -> handleConvert(sender, args);
+            case "validate" -> handleValidate(sender, args);
+            case "scaling" -> handleScaling(sender, args);
             case "debug" -> handleDebug(sender, args);
             case "version" -> handleVersion(sender);
             default -> sendUsage(sender);
@@ -555,6 +557,64 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
                 () -> sender.sendMessage(Component.text("[MythicExpansion] Configuration reloaded.", NamedTextColor.GREEN)));
     }
 
+    private void handleValidate(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("mythicexpansion.admin") && !sender.hasPermission("mythicexpansion.reload")) {
+            sender.sendMessage(Component.text("You lack permission: mythicexpansion.admin", NamedTextColor.RED));
+            return;
+        }
+        java.nio.file.Path targetDir = args.length >= 2
+                ? plugin.getDataFolder().toPath().resolve(args[1]).normalize()
+                : plugin.getDataFolder().toPath();
+        java.util.Set<String> externalSkills = new java.util.LinkedHashSet<>();
+        try {
+            if (MythicBukkit.inst() != null && MythicBukkit.inst().getSkillManager() != null) {
+                externalSkills.addAll(MythicBukkit.inst().getSkillManager().getSkillNames());
+            }
+        } catch (Throwable ignored) {}
+        var report = plugin.getPackValidatorEngine().validateDirectory(targetDir, externalSkills);
+        sender.sendMessage(Component.text("[MythicExpansion] " + report.formatSummary(),
+                report.hasErrors() ? NamedTextColor.RED : NamedTextColor.GREEN));
+        int shown = 0;
+        for (var issue : report.issues()) {
+            if (shown++ >= 20) {
+                sender.sendMessage(Component.text("... and " + (report.issues().size() - 20) + " more issue(s).", NamedTextColor.GRAY));
+                break;
+            }
+            sender.sendMessage(Component.text(issue.format(),
+                    issue.severity() == dev.mythicexpansion.modules.converter.PackValidatorEngine.Severity.ERROR
+                            ? NamedTextColor.RED : NamedTextColor.YELLOW));
+        }
+    }
+
+    private void handleScaling(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("mythicexpansion.debug") && !sender.hasPermission("mythicexpansion.admin")) {
+            sender.sendMessage(Component.text("You lack permission: mythicexpansion.debug", NamedTextColor.RED));
+            return;
+        }
+        if (args.length < 4 || !args[1].equalsIgnoreCase("preview")) {
+            sender.sendMessage(Component.text("Usage: /mx scaling preview <mobType> <level> [world]", NamedTextColor.YELLOW));
+            return;
+        }
+        String mobType = args[2];
+        double level;
+        try {
+            level = Double.parseDouble(args[3]);
+        } catch (NumberFormatException ex) {
+            sender.sendMessage(Component.text("Invalid level: " + args[3], NamedTextColor.RED));
+            return;
+        }
+        String world = args.length >= 5 ? args[4] : "world";
+        var scaled = plugin.getScalingEngine().preview(world, mobType, 100.0, 10.0, 0.0, 0.25, level, 1.0);
+        var sources = plugin.getScalingEngine().resolveEffectiveRuleSource(world, mobType);
+        sender.sendMessage(Component.text(String.format(Locale.ROOT,
+                "Scaling preview [%s @ %s lvl=%.1f] HP=%.1f(%s) DMG=%.1f(%s) ARM=%.1f(%s) SPD=%.3f(%s)",
+                mobType, world, level,
+                scaled.health(), sources.health(),
+                scaled.damage(), sources.damage(),
+                scaled.armor(), sources.armor(),
+                scaled.speed(), sources.speed()), NamedTextColor.AQUA));
+    }
+
     private void handleDebug(CommandSender sender, String[] args) {
         if (!sender.hasPermission("mythicexpansion.debug")) {
             sender.sendMessage(Component.text("You lack permission: mythicexpansion.debug", NamedTextColor.RED));
@@ -577,8 +637,9 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
             } else {
                 for (var m : all.values()) {
                     sender.sendMessage(Component.text(String.format(Locale.ROOT,
-                            "- %s: n=%d avg=%.1fus p99=%.1fus max=%.1fus",
-                            m.engine(), m.totalSamples(), m.avgMicros(), m.p99Micros(), m.maxMicros()),
+                            "- %s: n=%d avg=%.1fus p50=%.1fus p95=%.1fus p99=%.1fus max=%.1fus targets=%d alloc=%dB",
+                            m.engine(), m.totalSamples(), m.avgMicros(), m.p50Micros(), m.p95Micros(),
+                            m.p99Micros(), m.maxMicros(), m.targetsScanned(), m.allocatedBytes()),
                             NamedTextColor.GRAY));
                 }
             }
@@ -623,6 +684,7 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
                 + " (loc=" + plugin.getPinEngine().listLocationIds().size()
                 + ", reg=" + plugin.getPinEngine().listRegionIds().size() + ")", NamedTextColor.GRAY));
         sender.sendMessage(Component.text("Math AST Cache Entries: " + plugin.getExpressionEngine().cacheSize(), NamedTextColor.GRAY));
+        sender.sendMessage(Component.text("Active Encounters: " + plugin.getEncounterManager().activeEncounterCount(), NamedTextColor.GRAY));
         sender.sendMessage(Component.text("Active Projectiles: " + plugin.getProjectileEngine().activeCount(), NamedTextColor.GRAY));
         sender.sendMessage(Component.text("Active Bullets: " + plugin.getBulletEngine().getActiveCount(), NamedTextColor.GRAY));
         sender.sendMessage(Component.text("Active Damage Auras: " + plugin.getDamageEngine().totalActiveAuraCount(), NamedTextColor.GRAY));
@@ -638,7 +700,7 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
 
     private void sendUsage(CommandSender sender) {
         sender.sendMessage(Component.text(
-                "Usage: /mx <menu [list|<id>] | dialog <list|show <id>> | cmdskill <list|reload> | camera <list|play|stop> | pin <list|add|move|tp|info|remove|region> | mobs browse|edit | items browse|edit | spawners browse|edit | weapon list|give | convert <packPath|preview <path>|compile [pack]> | reload | debug [registry|perf|compat] | version>",
+                "Usage: /mx <menu [list|<id>] | dialog <list|show <id>> | cmdskill <list|reload> | camera <list|play|stop> | pin <list|add|move|tp|info|remove|region> | mobs browse|edit | items browse|edit | spawners browse|edit | weapon list|give | convert <packPath|preview <path>|compile [pack]> | validate [path] | scaling preview <mob> <level> [world] | reload | debug [registry|perf|compat] | version>",
                 NamedTextColor.YELLOW
         ));
     }
@@ -646,7 +708,10 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
-            return filterPrefix(List.of("menu", "dialog", "cmdskill", "camera", "pin", "mobs", "items", "spawners", "weapon", "convert", "reload", "debug", "version"), args[0]);
+            return filterPrefix(List.of("menu", "dialog", "cmdskill", "camera", "pin", "mobs", "items", "spawners", "weapon", "convert", "validate", "scaling", "reload", "debug", "version"), args[0]);
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("scaling")) {
+            return filterPrefix(List.of("preview"), args[1]);
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("menu")) {
             List<String> opts = new ArrayList<>();

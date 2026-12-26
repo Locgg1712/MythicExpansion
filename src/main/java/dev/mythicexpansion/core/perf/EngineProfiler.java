@@ -17,9 +17,23 @@ public final class EngineProfiler {
             String engine,
             long totalSamples,
             double avgMicros,
+            double p50Micros,
+            double p95Micros,
             double p99Micros,
-            double maxMicros
-    ) {}
+            double maxMicros,
+            long targetsScanned,
+            long allocatedBytes
+    ) {
+        public EngineMetrics(
+                String engine,
+                long totalSamples,
+                double avgMicros,
+                double p99Micros,
+                double maxMicros
+        ) {
+            this(engine, totalSamples, avgMicros, avgMicros, p99Micros, p99Micros, maxMicros, 0L, 0L);
+        }
+    }
 
     private static final class RingBuffer {
         final long[] samples = new long[RING_SIZE];
@@ -27,6 +41,8 @@ public final class EngineProfiler {
         int filled;
         long totalCount;
         long maxNanos;
+        long targetsScanned;
+        long allocatedBytes;
 
         synchronized void add(long nanos) {
             long val = Math.max(0L, nanos);
@@ -37,19 +53,41 @@ public final class EngineProfiler {
             if (val > maxNanos) maxNanos = val;
         }
 
+        synchronized void addTargets(long count) {
+            if (count > 0L) targetsScanned += count;
+        }
+
+        synchronized void addBytes(long bytes) {
+            if (bytes > 0L) allocatedBytes += bytes;
+        }
+
         synchronized EngineMetrics snapshot(String name) {
             if (filled == 0) {
-                return new EngineMetrics(name, 0L, 0.0, 0.0, 0.0);
+                return new EngineMetrics(name, 0L, 0.0, 0.0, 0.0, 0.0, 0.0, targetsScanned, allocatedBytes);
             }
             long[] copy = Arrays.copyOf(samples, filled);
             long sum = 0L;
             for (long v : copy) sum += v;
             Arrays.sort(copy);
-            int p99Index = Math.min(filled - 1, Math.max(0, (int) Math.ceil(filled * 0.99) - 1));
+            int p50Index = percentileIndex(filled, 0.50);
+            int p95Index = percentileIndex(filled, 0.95);
+            int p99Index = percentileIndex(filled, 0.99);
             double avgUs = (sum / (double) filled) / 1000.0;
-            double p99Us = copy[p99Index] / 1000.0;
-            double maxUs = maxNanos / 1000.0;
-            return new EngineMetrics(name, totalCount, avgUs, p99Us, maxUs);
+            return new EngineMetrics(
+                    name,
+                    totalCount,
+                    avgUs,
+                    copy[p50Index] / 1000.0,
+                    copy[p95Index] / 1000.0,
+                    copy[p99Index] / 1000.0,
+                    maxNanos / 1000.0,
+                    targetsScanned,
+                    allocatedBytes
+            );
+        }
+
+        private static int percentileIndex(int n, double pct) {
+            return Math.min(n - 1, Math.max(0, (int) Math.ceil(n * pct) - 1));
         }
     }
 
@@ -62,10 +100,24 @@ public final class EngineProfiler {
         buffers.computeIfAbsent(engine, k -> new RingBuffer()).add(durationNanos);
     }
 
+    public void recordTargetsScanned(String engine, long count) {
+        if (engine == null || engine.isBlank() || count <= 0L) {
+            return;
+        }
+        buffers.computeIfAbsent(engine, k -> new RingBuffer()).addTargets(count);
+    }
+
+    public void recordAllocatedBytes(String engine, long bytes) {
+        if (engine == null || engine.isBlank() || bytes <= 0L) {
+            return;
+        }
+        buffers.computeIfAbsent(engine, k -> new RingBuffer()).addBytes(bytes);
+    }
+
     public EngineMetrics snapshot(String engine) {
         RingBuffer rb = buffers.get(engine);
         if (rb == null) {
-            return new EngineMetrics(engine, 0L, 0.0, 0.0, 0.0);
+            return new EngineMetrics(engine, 0L, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, 0L);
         }
         return rb.snapshot(engine);
     }
@@ -76,6 +128,22 @@ public final class EngineProfiler {
             out.put(entry.getKey(), entry.getValue().snapshot(entry.getKey()));
         }
         return out;
+    }
+
+    public String formatSummary() {
+        Map<String, EngineMetrics> all = snapshotAll();
+        if (all.isEmpty()) {
+            return "No engine samples recorded.";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (EngineMetrics m : all.values()) {
+            if (sb.length() > 0) sb.append('\n');
+            sb.append(String.format(java.util.Locale.ROOT,
+                    "- %s: n=%d avg=%.1fus p50=%.1fus p95=%.1fus p99=%.1fus max=%.1fus targets=%d alloc=%dB",
+                    m.engine(), m.totalSamples(), m.avgMicros(), m.p50Micros(), m.p95Micros(),
+                    m.p99Micros(), m.maxMicros(), m.targetsScanned(), m.allocatedBytes()));
+        }
+        return sb.toString();
     }
 
     public void reset() {

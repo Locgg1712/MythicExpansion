@@ -30,9 +30,14 @@ import java.util.Optional;
 public final class MetaSkillParameterService {
 
     private final VariableResolver variableResolver;
+    private dev.mythicexpansion.modules.pin.PinEngine pinEngine;
 
     public MetaSkillParameterService(VariableResolver variableResolver) {
         this.variableResolver = variableResolver;
+    }
+
+    public void setPinEngine(dev.mythicexpansion.modules.pin.PinEngine pinEngine) {
+        this.pinEngine = pinEngine;
     }
 
     public ParameterScope getScope(SkillMetadata data) {
@@ -107,6 +112,35 @@ public final class MetaSkillParameterService {
                 ? parentData.getCaster().getEntity().getBukkitEntity()
                 : null;
         Entity targetBukkit = targetEntity != null ? targetEntity.getBukkitEntity() : null;
+
+        if (originSpec.type() == OriginSpec.OriginType.PIN) {
+            OriginSpec.AnchorMissingPolicy missingPolicy = originSpec.emptyPolicy() == OriginSpec.EmptyPolicy.FALLBACK_CASTER
+                    ? OriginSpec.AnchorMissingPolicy.FALLBACK_CASTER
+                    : OriginSpec.AnchorMissingPolicy.CANCEL;
+            OriginResolver.PinOriginProvider pinProvider = pinId -> {
+                if (pinEngine == null) return Optional.empty();
+                return pinEngine.getLocation(pinId).flatMap(pin -> {
+                    org.bukkit.World w = org.bukkit.Bukkit.getServer() != null
+                            ? org.bukkit.Bukkit.getWorld(pin.worldName())
+                            : null;
+                    if (w == null && org.bukkit.Bukkit.getServer() != null) {
+                        return Optional.empty();
+                    }
+                    return Optional.of(new Location(w, pin.x(), pin.y(), pin.z()));
+                });
+            };
+            Optional<Location> resolved = OriginResolver.resolveWithAnchor(
+                    originSpec,
+                    originSpec.targeterExpression(),
+                    missingPolicy,
+                    currentOrigin,
+                    casterBukkit != null ? casterBukkit.getLocation() : null,
+                    pinProvider
+            );
+            return resolved.map(loc -> List.of(buildChildClone(parentData, targetEntity, targetLocation, childScope, inheritParentParams, loc)))
+                    .orElseGet(List::of);
+        }
+
         OriginResolver.TargeterOriginProvider provider = targeterProvider != null
                 ? targeterProvider
                 : new MythicTargeterOriginProvider(parentData);

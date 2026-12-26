@@ -24,7 +24,46 @@ public final class OriginResolver {
         List<Location> resolveTargeter(String targeterExpression);
     }
 
+    @FunctionalInterface
+    public interface PinOriginProvider {
+        java.util.Optional<Location> resolvePin(String pinId);
+    }
+
     private OriginResolver() {}
+
+    /**
+     * Resolves an anchor/pin origin with explicit missing-anchor policy ({@code CANCEL},
+     * {@code FALLBACK_LAST_KNOWN}, or {@code FALLBACK_CASTER}) while keeping the resolved origin
+     * decoupled from subsequent caster movement.
+     */
+    public static java.util.Optional<Location> resolveWithAnchor(
+            OriginSpec spec,
+            String pinId,
+            OriginSpec.AnchorMissingPolicy missingPolicy,
+            Location lastKnownLocation,
+            Location casterLocation,
+            PinOriginProvider pinProvider
+    ) {
+        OriginSpec.AnchorMissingPolicy policy = missingPolicy != null
+                ? missingPolicy
+                : OriginSpec.AnchorMissingPolicy.CANCEL;
+        Location base = null;
+        if (pinProvider != null && pinId != null && !pinId.isBlank()) {
+            base = pinProvider.resolvePin(pinId.trim()).orElse(null);
+        }
+        if (base == null || !isFiniteLocation(base)) {
+            base = switch (policy) {
+                case CANCEL -> null;
+                case FALLBACK_LAST_KNOWN -> lastKnownLocation;
+                case FALLBACK_CASTER -> casterLocation;
+            };
+        }
+        if (base == null || !isFiniteLocation(base)) {
+            return java.util.Optional.empty();
+        }
+        Location copy = base.clone();
+        return java.util.Optional.of(spec != null ? applyOffsets(copy, spec) : copy);
+    }
 
     public static Location resolve(
             OriginSpec spec,
@@ -189,7 +228,7 @@ public final class OriginResolver {
                 float pitch = spec.pitch() != null ? spec.pitch() : (currentOrigin != null ? currentOrigin.getPitch() : 0f);
                 yield new Location(world, spec.x(), spec.y(), spec.z(), yaw, pitch);
             }
-            case CURRENT, TARGETER -> currentOrigin != null ? currentOrigin : (casterEntity != null ? casterEntity.getLocation() : null);
+            case CURRENT, TARGETER, PIN -> currentOrigin != null ? currentOrigin : (casterEntity != null ? casterEntity.getLocation() : null);
         };
     }
 

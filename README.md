@@ -1,12 +1,12 @@
 # MythicExpansion
 
-**MythicExpansion `v3.2.2-mc.26.x`** là plugin mở rộng **độc lập, module hoá, zero-NMS** dành cho **Paper / Folia `26.x` (`26.1`–`26.4+`)**, hoạt động song hành cùng **MythicMobs `5.14.0`** để mang lại bộ công cụ toàn diện cho server RPG: biểu thức toán học & biến theo phạm vi, sát thương nguyên tố, đạn vật lý 3D & raytrace, **10 AI Goals có điều kiện**, Boss Phase & Threat Table, RPG Class Weapon Engine, Aura v3.1, Custom YAML Menus phân trang & animation, Native Minecraft `26.x` Dialogs có validation & wizard, CommandSkills, Cinematic Camera Catmull-Rom spline, Pins đa hình học, Pack Converter kèm dry-run preview, lớp tương thích đa phiên bản `26.x`, Engine Profiler & TPS Guard, và trình chỉnh sửa GUI/CLI an toàn.
+**MythicExpansion `v3.3.0-mc.26.x`** là plugin mở rộng **độc lập, module hoá, zero-NMS** dành cho **Paper / Folia `26.x` (`26.1`–`26.4+`)**, hoạt động song hành cùng **MythicMobs `5.14.0`** để mang lại bộ công cụ toàn diện cho server RPG: biểu thức toán học & biến theo phạm vi, sát thương nguyên tố kèm khiên & audit log, đạn vật lý 3D, chain projectile tự dẫn đổi mục tiêu giữa đường & raytrace va chạm liên tục, **10 AI Goals có điều kiện**, Boss Phase & Threat Table, Encounter isolation, RPG Class Weapon Engine, Aura v3.1, Custom YAML Menus phân trang & animation, Native Minecraft `26.x` Dialogs có validation & wizard, CommandSkills, Cinematic Camera Catmull-Rom spline, Pins đa hình học, Pack Validator & Converter kèm dry-run preview, lớp tương thích đa phiên bản `26.x`, Engine Profiler (`p50`/`p95`/`p99`/`targets`) & TPS Guard, và trình chỉnh sửa GUI/CLI an toàn.
 
-- **Phiên bản:** `3.2.2-mc.26.x` (`api-version: '1.21'`, `folia-supported: true` — kiểm chứng 100% định tuyến qua `SchedulerAdapter`)
+- **Phiên bản:** `3.3.0-mc.26.x` (`api-version: '1.21'`, `folia-supported: true` — kiểm chứng 100% định tuyến qua `SchedulerAdapter`)
 - **Tương thích MC `26.x`:** Một file JAR duy nhất chạy xuyên suốt Paper / Folia **`26.1.2`**, **`26.2`**, **`26.3`**, **`26.4.1+`** (tự dò runtime qua `ServerPlatformProfile`, `DataComponentBridge`, `AttributeCompat`, `NativeDialogAdapter`)
 - **Thành phần mở rộng:** **55** mechanic / condition / targeter / drop (tiền tố `mx*`, không xung đột định danh gốc)
 - **Placeholder:** **30** class `@MythicPlaceholder` chuẩn mới (`GenericPlaceholder<String>`, 0 cảnh báo API cũ)
-- **Kiểm thử tự động:** **216/216** ca JUnit 5 đã qua trên cả 4 phiên bản Paper API (`26.1.2`, `26.2`, `26.3`, `26.4.1`, OpenJDK `25`)
+- **Kiểm thử tự động:** **232/232** ca JUnit 5 đã qua trên cả 4 phiên bản Paper API (`26.1.2`, `26.2`, `26.3`, `26.4.1`, OpenJDK `25`)
 - **CI tự động:** GitHub Actions (`.github/workflows/ci.yml`) matrix build/test 4 phiên bản Paper `26.x` & kiểm tra JAR sạch
 - **Kiến trúc:** 100% public API, zero-NMS, build sạch hoàn toàn từ Maven
 
@@ -70,7 +70,7 @@
 
 ### Hỗ trợ Folia 100%, Profiler & TPS Guard
 - **100% định tuyến qua `SchedulerAdapter`** (`GlobalRegionScheduler`, `RegionScheduler`, `EntityScheduler`, `AsyncScheduler`) và bật sẵn `folia-supported: true` trong `plugin.yml` — được bảo vệ tự động bởi `ArchitectureGuardTest`.
-- **`EngineProfiler` (`/mx debug perf`):** ring buffer 64 mẫu đo `avg` / `p99` / `max` (µs) cho từng engine kèm chỉ báo TPS Guard (`computeThrottleMultiplier`, `shouldShedLoad`).
+- **`EngineProfiler` (`/mx debug perf`):** ring buffer 64 mẫu đo `avg` / `p50` / `p95` / `p99` / `max` (µs), `targets` và `alloc` cho từng engine kèm chỉ báo TPS Guard (`computeThrottleMultiplier`, `shouldShedLoad`).
 
 ---
 
@@ -114,9 +114,9 @@ Xem thêm 6 bộ ví dụ đầy đủ tại:
 
 ## Cài đặt nhanh & Lệnh `/mx`
 
-1. Tải hoặc build `releases/MythicExpansion-3.2.2-mc.26.x.jar`.
+1. Tải hoặc build `releases/MythicExpansion-3.3.0-mc.26.x.jar`.
 2. Đặt cùng `MythicMobs` (`5.14.0`) vào thư mục `plugins/` trên server Paper/Folia `26.x` (Java `25`).
-3. Khởi động server và kiểm tra bằng `/mx version`, `/mx debug`, `/mx debug compat`, `/mx debug registry`, `/mx debug perf`.
+3. Khởi động server và kiểm tra bằng `/mx version`, `/mx validate`, `/mx debug`, `/mx debug compat`, `/mx debug registry`, `/mx debug perf`.
 
 | Lệnh | Chức năng |
 |---|---|
@@ -129,7 +129,9 @@ Xem thêm 6 bộ ví dụ đầy đủ tại:
 | `/mx mobs\|items\|spawners <browse\|edit> ...` | Duyệt/sửa Mob, Item, Spawner qua GUI hoặc CLI `/mx items edit <item> <lore\|enchants\|stats\|components> ...` |
 | `/mx weapon <list\|give <id> [player]>` | Quản lý RPG Class Weapons |
 | `/mx convert <preview <packPath>\|<packPath>\|compile [packName]>` | Xem trước dry-run, chuyển đổi & biên dịch pack sang cú pháp `mx*` |
-| `/mx reload` / `/mx debug [registry\|perf\|compat]` / `/mx version` | Tải lại cấu hình, chẩn đoán runtime, hiệu năng engine, tương thích `26.x` & phiên bản |
+| `/mx validate [path]` | Kiểm tra chỉ đọc YAML, ID trùng, tham chiếu skill, điều kiện lọc & công thức trước khi nạp |
+| `/mx scaling preview <mobType> <level> [world]` | Xem trước chỉ số mob theo cấp (kể cả cấp 1) và thế giới kèm lớp quy tắc áp dụng |
+| `/mx reload` / `/mx debug [registry\|perf\|compat]` / `/mx version` | Tải lại cấu hình, chẩn đoán runtime, hiệu năng engine (`p50`/`p95`/`p99`/`targets`), tương thích `26.x` & phiên bản |
 
 ---
 
@@ -151,7 +153,7 @@ Xem [kiểm thử sớm và so sánh trước/sau refactor](docs/KIEM_THU_SHIFT_
 ./gradlew clean test -PpaperApiVersion=26.4.1.build.90-beta --no-daemon
 ```
 
-Artifact sau khi build: `build/libs/MythicExpansion-3.2.2-mc.26.x.jar` (bản phát hành: `releases/MythicExpansion-3.2.2-mc.26.x.jar`).
+Artifact sau khi build: `build/libs/MythicExpansion-3.3.0-mc.26.x.jar` (bản phát hành: `releases/MythicExpansion-3.3.0-mc.26.x.jar`).
 
 ---
 

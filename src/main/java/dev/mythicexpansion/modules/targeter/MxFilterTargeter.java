@@ -31,6 +31,8 @@ import java.util.function.Supplier;
  */
 public final class MxFilterTargeter implements IEntityTargeter, ILocationTargeter {
 
+    private final org.bukkit.plugin.Plugin plugin;
+    private final dev.mythicexpansion.core.scheduler.SchedulerAdapter schedulerAdapter;
     private final TargeterConditionEvaluator evaluator;
     private final VariableResolver variableResolver;
     private final String primaryTargeter;
@@ -47,6 +49,18 @@ public final class MxFilterTargeter implements IEntityTargeter, ILocationTargete
             VariableResolver variableResolver,
             MythicLineConfig mlc
     ) {
+        this(null, new dev.mythicexpansion.core.scheduler.SchedulerAdapter(), evaluator, variableResolver, mlc);
+    }
+
+    public MxFilterTargeter(
+            org.bukkit.plugin.Plugin plugin,
+            dev.mythicexpansion.core.scheduler.SchedulerAdapter schedulerAdapter,
+            TargeterConditionEvaluator evaluator,
+            VariableResolver variableResolver,
+            MythicLineConfig mlc
+    ) {
+        this.plugin = plugin;
+        this.schedulerAdapter = schedulerAdapter != null ? schedulerAdapter : new dev.mythicexpansion.core.scheduler.SchedulerAdapter();
         this.evaluator = evaluator;
         this.variableResolver = variableResolver;
         this.primaryTargeter = mlc.getString(new String[]{"targeter", "t", "source"}, "@self").trim();
@@ -69,24 +83,41 @@ public final class MxFilterTargeter implements IEntityTargeter, ILocationTargete
             Supplier<List<T>> fallbackSupplier,
             int limit
     ) {
-        List<T> out = new ArrayList<>();
-        if (primary != null) {
-            for (T item : primary) {
-                if (predicate == null || predicate.test(item)) {
-                    out.add(item);
+        return selectFilteredAndSorted(primary, predicate, null, fallbackSupplier, limit);
+    }
+
+    /**
+     * Strict selection pipeline: filter independently per candidate -> sort matched candidates
+     * -> invoke fallback if empty -> apply target limit.
+     */
+    public static <T> List<T> selectFilteredAndSorted(
+            List<T> candidates,
+            Predicate<T> filter,
+            Comparator<T> sorter,
+            Supplier<List<T>> fallbackSupplier,
+            int limit
+    ) {
+        List<T> matched = new ArrayList<>();
+        if (candidates != null) {
+            for (T item : candidates) {
+                if (filter == null || filter.test(item)) {
+                    matched.add(item);
                 }
             }
         }
-        if (out.isEmpty() && fallbackSupplier != null) {
+        if (matched.isEmpty() && fallbackSupplier != null) {
             List<T> fb = fallbackSupplier.get();
             if (fb != null) {
-                out.addAll(fb);
+                matched.addAll(fb);
             }
         }
-        if (limit > 0 && out.size() > limit) {
-            return List.copyOf(out.subList(0, limit));
+        if (sorter != null && matched.size() > 1) {
+            matched.sort(sorter);
         }
-        return List.copyOf(out);
+        if (limit > 0 && matched.size() > limit) {
+            return List.copyOf(matched.subList(0, limit));
+        }
+        return List.copyOf(matched);
     }
 
     @Override
@@ -96,13 +127,21 @@ public final class MxFilterTargeter implements IEntityTargeter, ILocationTargete
         }
         SkillMetadata evalMeta = applySudoContext(data);
         Location origin = resolveOrigin(evalMeta);
-        List<AbstractEntity> primary = resolveRawEntities(evalMeta, primaryTargeter);
-        sortEntities(primary, origin);
-        return filterAndFallback(
-                primary,
-                ent -> passesEntityCondition(ent, origin, evalMeta),
-                () -> fallbackTargeter.isEmpty() ? List.of() : resolveRawEntities(evalMeta, fallbackTargeter),
-                limit
+        return schedulerAdapter.callAtLocationSync(
+                plugin,
+                origin,
+                () -> {
+                    List<AbstractEntity> primary = resolveRawEntities(evalMeta, primaryTargeter);
+                    Comparator<AbstractEntity> sorter = entityComparator(origin);
+                    return selectFilteredAndSorted(
+                            primary,
+                            ent -> passesEntityCondition(ent, origin, evalMeta),
+                            sorter,
+                            () -> fallbackTargeter.isEmpty() ? List.of() : resolveRawEntities(evalMeta, fallbackTargeter),
+                            limit
+                    );
+                },
+                List.of()
         );
     }
 
@@ -194,15 +233,15 @@ public final class MxFilterTargeter implements IEntityTargeter, ILocationTargete
         ));
     }
 
-    private void sortEntities(List<AbstractEntity> list, Location origin) {
-        if (list.size() <= 1 || origin == null) return;
-        switch (sortMode) {
-            case "farthest", "furthest" -> list.sort(Comparator.comparingDouble(
-                    (AbstractEntity e) -> distSq(e, origin)).reversed());
-            case "lowest_health", "lowhp" -> list.sort(Comparator.comparingDouble(MxFilterTargeter::entityHealth));
-            case "highest_health", "highhp" -> list.sort(Comparator.comparingDouble(MxFilterTargeter::entityHealth).reversed());
-            default -> list.sort(Comparator.comparingDouble(e -> distSq(e, origin)));
-        }
+    private Comparator<AbstractEntity> entityComparator(Location origin) {
+        if (origin == null) return null;
+        return switch (sortMode) {
+            case "farthest", "furthest" -> Comparator.comparingDouble(
+                    (AbstractEntity e) -> distSq(e, origin)).reversed();
+            case "lowest_health", "lowhp" -> Comparator.comparingDouble(MxFilterTargeter::entityHealth);
+            case "highest_health", "highhp" -> Comparator.comparingDouble(MxFilterTargeter::entityHealth).reversed();
+            default -> Comparator.comparingDouble(e -> distSq(e, origin));
+        };
     }
 
     private static double distSq(AbstractEntity e, Location origin) {

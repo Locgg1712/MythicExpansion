@@ -77,6 +77,42 @@ public final class AsyncAiSnapshotExecutor {
         return selectBestAsync(snapshots, s -> s.distanceSquared(originX, originY, originZ));
     }
 
+    public record ApplyDecision(Optional<UUID> targetId, boolean accepted, String reason) {}
+
+    /**
+     * Validates an asynchronously computed target candidate on the owning tick thread before applying.
+     * Rejects stale results, dead mobs, world changes, and invalidated targets.
+     */
+    public static ApplyDecision validateResult(
+            Optional<UUID> candidateId,
+            boolean mobAlive,
+            String expectedWorld,
+            String currentWorld,
+            long capturedTick,
+            long currentTick,
+            long maxAgeTicks,
+            java.util.function.Predicate<UUID> targetValidInWorld
+    ) {
+        if (!mobAlive) {
+            return new ApplyDecision(Optional.empty(), false, "MOB_DEAD");
+        }
+        if (expectedWorld != null && !expectedWorld.equals(currentWorld)) {
+            return new ApplyDecision(Optional.empty(), false, "WORLD_CHANGED");
+        }
+        long age = currentTick - capturedTick;
+        if (age < 0L || (maxAgeTicks >= 0L && age > maxAgeTicks)) {
+            return new ApplyDecision(Optional.empty(), false, "STALE_RESULT");
+        }
+        if (candidateId == null || candidateId.isEmpty()) {
+            return new ApplyDecision(Optional.empty(), false, "EMPTY_CANDIDATE");
+        }
+        UUID id = candidateId.get();
+        if (targetValidInWorld != null && !targetValidInWorld.test(id)) {
+            return new ApplyDecision(Optional.empty(), false, "TARGET_INVALID");
+        }
+        return new ApplyDecision(Optional.of(id), true, "OK");
+    }
+
     public int getWorkerThreads() {
         return workerThreads;
     }

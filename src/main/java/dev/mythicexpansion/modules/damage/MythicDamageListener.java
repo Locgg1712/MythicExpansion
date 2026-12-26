@@ -56,15 +56,6 @@ public final class MythicDamageListener implements Listener {
                 .orElse(null);
 
         DamageModifierProfile profile = damageEngine.resolveProfile(target.getUniqueId(), victimMobType);
-        DamageEngine.AuraHitEffect auraEffect = damageEngine.consumeHitAuras(target.getUniqueId());
-
-        if (auraEffect.cancelDamage()) {
-            event.setCancelled(true);
-            event.setDamage(0.0);
-            triggerAuraSkills(event, target, auraEffect.triggeredSkills(), 0.0, hasElement ? elementName : "PHYSICAL");
-            return;
-        }
-
         DamageElement element = hasElement ? DamageElement.of(elementName) : DamageElement.PHYSICAL;
         DamageCalculationRequest req = new DamageCalculationRequest(
                 event.getDamage(),
@@ -83,13 +74,31 @@ public final class MythicDamageListener implements Listener {
         );
 
         DamageCalculationResult result = damageEngine.calculate(req, profile, () -> 1.0);
+        DamageEngine.ShieldOutcome shield = damageEngine.evaluateAndConsumeShields(target.getUniqueId(), result.finalDamage());
+        if (shield.blocked()) {
+            event.setCancelled(true);
+            event.setDamage(0.0);
+            damageEngine.recordAudit(new DamageAuditEntry(
+                    req.castId(), damageEngine.currentTimeMillis(), req.attackerId(), req.victimId(),
+                    req.sourceTag(), element, result.finalDamage(), true,
+                    result.absorbedAmount(), 0.0, shield.chargesConsumed()
+            ));
+            triggerAuraSkills(event, target, shield.triggeredSkills(), 0.0, element.id());
+            return;
+        }
+
         if (result.immune()) {
             event.setCancelled(true);
             event.setDamage(0.0);
         } else {
             event.setDamage(result.finalDamage());
         }
-        triggerAuraSkills(event, target, auraEffect.triggeredSkills(), result.finalDamage(), element.id());
+        damageEngine.recordAudit(new DamageAuditEntry(
+                req.castId(), damageEngine.currentTimeMillis(), req.attackerId(), req.victimId(),
+                req.sourceTag(), element, result.finalDamage(), result.immune(),
+                result.absorbedAmount(), result.immune() ? 0.0 : result.finalDamage(), shield.chargesConsumed()
+        ));
+        triggerAuraSkills(event, target, shield.triggeredSkills(), result.finalDamage(), element.id());
     }
 
     private void triggerAuraSkills(

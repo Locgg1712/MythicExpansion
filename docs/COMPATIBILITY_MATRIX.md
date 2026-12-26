@@ -197,5 +197,34 @@ The following features are **MythicExpansion product extensions** and are explic
   - `26.4.1.build.90-beta`: **`129/129`** tests PASSED
 - **Verified Release Artifact (`v3.2.2-mc.26.x`):** `releases/MythicExpansion-3.2.2-mc.26.x.jar` (`774K`, SHA-256 `85b1d4c56fa2151a263d38e73417503b6bae8a68aa605bf1db92c3f35636a2cd`, `0` `io/lumine/` entries, `api-version: '1.21'`, `folia-supported: true`).
 
+---
+
+## 10. `v3.3.0-mc.26.x` — Roadmap Phases 1–4 (`HUONG_PHAT_TRIEN.md`)
+
+- **Phase 1 — Pre-load Validation, Per-target Filter & Continuous Raytrace:**
+  - `PackValidatorEngine` (`/mx validate [path]`): read-only strict SnakeYAML duplicate-key check, cross-file weapon ID & `defaultForm` validation, skill reference resolution across files, inline condition static checks, math expression precompile, and `packinfo.yml` dependency warning.
+  - `TargeterConditionEvaluator`: static AST validation (`validateCondition`, `validateLocationCondition`, `validateBuiltInCondition`).
+  - `MxFilterTargeter`: strict filter-before-sort pipeline (`selectFilteredAndSorted`) wrapped in `SchedulerAdapter.callAtLocationSync(...)` (wired in `MythicMobsComponentRegistrar`).
+  - `RaytraceEngine`: continuous `traceContinuous(...)` ray-AABB solver and exact segment first-contact block/entity ordering separating range from damage.
+- **Phase 2 — Mid-flight Target-Switching Projectiles & Level/World Scaling:**
+  - `ChainProjectileState` (`HOMING`/`INSTANT`, mid-flight retargeting preserving exact speed, visited exclusion, distance budget, one-shot completion latch) integrated into `ChainMissileEngine`.
+  - `ScalingEngine`: level-1 formula evaluation enabled, `ScaledStats`, `RuleSource`/`RuleSources`, `preview(...)`, `previewLevels(...)`, and `/mx scaling preview <mobType> <level> [world]`.
+  - `MobScalingListener`: immutable base stats snapshot (PDC + cache), `applyWithSnapshot(...)`, cross-world `EntityTeleportEvent` recomputation, and `EntityDeathEvent` cleanup.
+- **Phase 3 — Compiled Expressions, Anchor Origin, Decoupled Shields/Audit & Encounter Scope:**
+  - `ExpressionEngine.precompileAll(...)`; `OriginType.PIN` + `AnchorMissingPolicy` wired into `MetaSkillParameterService` with `PinEngine`.
+  - `DamageAuditEntry`, `castId` on `DamageCalculationRequest`, decoupled `maxBlockDamage` & `consumeChargeOnPassThrough` on `TimedDamageAura` / `MxOnDamagedMechanic`, `evaluateAndConsumeShields(...)` & audit recording in `DamageEngine` and `MythicDamageListener`.
+  - `EncounterManager` isolating participants, viewers, rewards, and idempotent cleanup hooks across death/quit/world-change/reset (wired into `MythicExpansionPlugin`).
+- **Phase 4 — Profiling Metrics, Async AI Stale Guard & Particle LOD:**
+  - `EngineProfiler`: added `p50Micros`, `p95Micros`, `targetsScanned`, `allocatedBytes`, `formatSummary()`, and updated `/mx debug perf`.
+  - `AsyncAiSnapshotExecutor.validateResult(...)` rejecting dead mob, world change, stale tick, empty, or invalid target.
+  - `SafeParticleSpawner.computeLodParticleCount(...)` & `spawnWithLod(...)` preserving 100% of critical warnings while attenuating distant decorative particles.
+- **Verified Paper `26.x` Matrix (OpenJDK `25`):**
+  - `26.1.2.build.74-stable`: **`232/232`** tests PASSED
+  - `26.2.build.135-stable`: **`232/232`** tests PASSED
+  - `26.3.build.277-stable` (default): **`232/232`** tests PASSED, JaCoCo LINE **`41.773%`** (up from `39.351%`), BRANCH **`30.284%`** (up from `28.117%`), PIT **`94.798%`** (`164/173` unchanged)
+  - `26.4.1.build.90-beta`: **`232/232`** tests PASSED
+- **Verified Release Artifact (`v3.3.0-mc.26.x`):** `releases/MythicExpansion-3.3.0-mc.26.x.jar` (`841K`, SHA-256 `9eb16648fb051a03b9031eab23233331fad54f829d83a79d32ff2b17a12b9cde`, `0` `io/lumine/` entries, `api-version: '1.21'`, `folia-supported: true`).
+
+
 
 

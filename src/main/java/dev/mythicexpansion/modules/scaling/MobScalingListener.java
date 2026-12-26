@@ -4,24 +4,44 @@ import dev.mythicexpansion.modules.math.ExpressionEngine;
 import io.lumine.mythic.api.config.MythicConfig;
 import io.lumine.mythic.bukkit.events.MythicMobSpawnEvent;
 import io.lumine.mythic.core.mobs.ActiveMob;
+import org.bukkit.NamespacedKey;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.EntityTeleportEvent;
+import org.bukkit.persistence.PersistentDataContainer;
+import org.bukkit.persistence.PersistentDataType;
 
 import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Applies configured health and damage scaling equations on {@link MythicMobSpawnEvent},
- * plus optional {@code MythicExpansion.DynamicOptions} expression-driven attributes
- * ({@code FollowRange}, {@code KnockbackResistance}, {@code MovementSpeed}, {@code Scale}).
+ * Applies configured health, damage, armor, and speed scaling equations on {@link MythicMobSpawnEvent}
+ * (including level 1), snapshots immutable base stats so re-applying/reloading never stacks modifiers,
+ * recomputes stats on cross-world teleport using only the new world + mob overrides, and applies
+ * optional {@code MythicExpansion.DynamicOptions} expression-driven attributes.
  */
 public final class MobScalingListener implements Listener {
 
+    public record BaseStats(double health, double damage, double armor, double speed, String mobType, double level, double power) {}
+
+    private static final NamespacedKey BASE_HEALTH_KEY = new NamespacedKey("mythicexpansion", "scale_base_hp");
+    private static final NamespacedKey BASE_DAMAGE_KEY = new NamespacedKey("mythicexpansion", "scale_base_dmg");
+    private static final NamespacedKey BASE_ARMOR_KEY = new NamespacedKey("mythicexpansion", "scale_base_armor");
+    private static final NamespacedKey BASE_SPEED_KEY = new NamespacedKey("mythicexpansion", "scale_base_speed");
+    private static final NamespacedKey MOB_TYPE_KEY = new NamespacedKey("mythicexpansion", "scale_mob_type");
+    private static final NamespacedKey LEVEL_KEY = new NamespacedKey("mythicexpansion", "scale_level");
+    private static final NamespacedKey POWER_KEY = new NamespacedKey("mythicexpansion", "scale_power");
+
     private final ScalingEngine scalingEngine;
     private ExpressionEngine expressionEngine;
+    private final Map<UUID, BaseStats> baseStatsCache = new ConcurrentHashMap<>();
 
     public MobScalingListener(ScalingEngine scalingEngine) {
         this(scalingEngine, null);
@@ -62,6 +82,149 @@ public final class MobScalingListener implements Listener {
         }
     }
 
+    /**
+     * Pure headless-testable scaling applicator backed by immutable base stats snapshot keyed by entity ID.
+     * Repeated calls or reloads recompute strictly against the captured base stats (never compounding),
+     * and world changes apply only the new world + mob overrides in priority order.
+     */
+    public ScalingEngine.ScaledStats applyWithSnapshot(
+            UUID entityId,
+            String mobType,
+            double level,
+            double power,
+            String worldName,
+            double currentHealth,
+            double currentDamage,
+            double currentArmor,
+            double currentSpeed,
+            java.util.function.Consumer<ScalingEngine.ScaledStats> applier
+    ) {
+        BaseStats base = entityId != null
+                ? baseStatsCache.computeIfAbsent(entityId,
+                    id -> new BaseStats(currentHealth, currentDamage, currentArmor, currentSpeed, mobType, level, power))
+                : new BaseStats(currentHealth, currentDamage, currentArmor, currentSpeed, mobType, level, power);
+        ScalingEngine.ScaledStats scaled = scalingEngine.preview(
+                worldName, base.mobType(), base.health(), base.damage(), base.armor(), base.speed(), level, power
+        );
+        if (applier != null) {
+            applier.accept(scaled);
+        }
+        return scaled;
+    }
+
+    /**
+     * Applies scaling using the entity's immutable base stats snapshot so repeated calls or reloads
+     * never compound previously scaled attribute values.
+     */
+    public ScalingEngine.ScaledStats applyToEntity(LivingEntity living, String mobType, double level, double power) {
+        String worldName = living.getWorld() != null ? living.getWorld().getName() : null;
+        return applyToEntity(living, mobType, level, power, worldName, 0.0);
+    }
+
+    public ScalingEngine.ScaledStats applyToEntity(
+            LivingEntity living,
+            String mobType,
+            double level,
+            double power,
+            String worldName,
+            double fallbackArmor
+    ) {
+        if (living == null) {
+            return null;
+        }
+        BaseStats base = getOrCaptureBaseStats(living, mobType, level, power, fallbackArmor);
+        ScalingEngine.ScaledStats scaled = scalingEngine.preview(
+                worldName, base.mobType(), base.health(), base.damage(), base.armor(), base.speed(), level, power
+        );
+
+        AttributeInstance maxHealthAttr = living.getAttribute(Attribute.MAX_HEALTH);
+        if (maxHealthAttr != null) {
+            maxHealthAttr.setBaseValue(scaled.health());
+            living.setHealth(Math.min(scaled.health(), maxHealthAttr.getValue()));
+        }
+        AttributeInstance damageAttr = living.getAttribute(Attribute.ATTACK_DAMAGE);
+        if (damageAttr != null) {
+            damageAttr.setBaseValue(scaled.damage());
+        }
+        AttributeInstance armorAttr = living.getAttribute(Attribute.ARMOR);
+        if (armorAttr != null && Math.abs(armorAttr.getBaseValue() - scaled.armor()) > 1e-6) {
+            armorAttr.setBaseValue(scaled.armor());
+        }
+        AttributeInstance speedAttr = living.getAttribute(Attribute.MOVEMENT_SPEED);
+        if (speedAttr != null && Math.abs(speedAttr.getBaseValue() - scaled.speed()) > 1e-6) {
+            speedAttr.setBaseValue(scaled.speed());
+        }
+        return scaled;
+    }
+
+    private BaseStats getOrCaptureBaseStats(LivingEntity living, String mobType, double level, double power, double fallbackArmor) {
+        UUID id = living.getUniqueId();
+        BaseStats cached = id != null ? baseStatsCache.get(id) : null;
+        if (cached != null) {
+            return cached;
+        }
+        BaseStats persisted = readFromPdc(living);
+        if (persisted != null) {
+            if (id != null) baseStatsCache.put(id, persisted);
+            return persisted;
+        }
+
+        AttributeInstance maxHealthAttr = living.getAttribute(Attribute.MAX_HEALTH);
+        double baseHealth = maxHealthAttr != null ? maxHealthAttr.getBaseValue() : living.getHealth();
+        AttributeInstance damageAttr = living.getAttribute(Attribute.ATTACK_DAMAGE);
+        double baseDamage = damageAttr != null ? damageAttr.getBaseValue() : 0.0;
+        AttributeInstance armorAttr = living.getAttribute(Attribute.ARMOR);
+        double baseArmor = armorAttr != null ? armorAttr.getBaseValue() : fallbackArmor;
+        AttributeInstance speedAttr = living.getAttribute(Attribute.MOVEMENT_SPEED);
+        double baseSpeed = speedAttr != null ? speedAttr.getBaseValue() : 0.25;
+
+        BaseStats captured = new BaseStats(baseHealth, baseDamage, baseArmor, baseSpeed, mobType, level, power);
+        if (id != null) {
+            baseStatsCache.put(id, captured);
+        }
+        writeToPdc(living, captured);
+        return captured;
+    }
+
+    private static BaseStats readFromPdc(LivingEntity living) {
+        try {
+            PersistentDataContainer pdc = living.getPersistentDataContainer();
+            if (pdc == null || !pdc.has(BASE_HEALTH_KEY, PersistentDataType.DOUBLE)) {
+                return null;
+            }
+            Double h = pdc.get(BASE_HEALTH_KEY, PersistentDataType.DOUBLE);
+            Double d = pdc.get(BASE_DAMAGE_KEY, PersistentDataType.DOUBLE);
+            Double a = pdc.get(BASE_ARMOR_KEY, PersistentDataType.DOUBLE);
+            Double s = pdc.get(BASE_SPEED_KEY, PersistentDataType.DOUBLE);
+            String m = pdc.get(MOB_TYPE_KEY, PersistentDataType.STRING);
+            Double lvl = pdc.get(LEVEL_KEY, PersistentDataType.DOUBLE);
+            Double pwr = pdc.get(POWER_KEY, PersistentDataType.DOUBLE);
+            if (h == null) return null;
+            return new BaseStats(h, d != null ? d : 0.0, a != null ? a : 0.0, s != null ? s : 0.25,
+                    m, lvl != null ? lvl : 1.0, pwr != null ? pwr : 1.0);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static void writeToPdc(LivingEntity living, BaseStats stats) {
+        try {
+            PersistentDataContainer pdc = living.getPersistentDataContainer();
+            if (pdc == null) return;
+            pdc.set(BASE_HEALTH_KEY, PersistentDataType.DOUBLE, stats.health());
+            pdc.set(BASE_DAMAGE_KEY, PersistentDataType.DOUBLE, stats.damage());
+            pdc.set(BASE_ARMOR_KEY, PersistentDataType.DOUBLE, stats.armor());
+            pdc.set(BASE_SPEED_KEY, PersistentDataType.DOUBLE, stats.speed());
+            if (stats.mobType() != null) {
+                pdc.set(MOB_TYPE_KEY, PersistentDataType.STRING, stats.mobType());
+            }
+            pdc.set(LEVEL_KEY, PersistentDataType.DOUBLE, stats.level());
+            pdc.set(POWER_KEY, PersistentDataType.DOUBLE, stats.power());
+        } catch (Throwable ignored) {
+            // Headless/mock entity without PDC backing
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onMythicMobSpawn(MythicMobSpawnEvent event) {
         LivingEntity living = event.getLivingEntity();
@@ -73,41 +236,9 @@ public final class MobScalingListener implements Listener {
         double level = event.getMobLevel();
         double power = activeMob.getPower();
 
-        if (scalingEngine.isEnabled() && level > 1.0) {
+        if (scalingEngine.isEnabled()) {
             String worldName = living.getWorld() != null ? living.getWorld().getName() : null;
-            String mobType = activeMob.getMobType();
-            double armor = activeMob.getArmor();
-
-            AttributeInstance maxHealthAttr = living.getAttribute(Attribute.MAX_HEALTH);
-            double baseHealth = maxHealthAttr != null ? maxHealthAttr.getBaseValue() : living.getHealth();
-
-            AttributeInstance damageAttr = living.getAttribute(Attribute.ATTACK_DAMAGE);
-            double baseDamage = damageAttr != null ? damageAttr.getBaseValue() : activeMob.getDamage();
-
-            AttributeInstance armorAttr = living.getAttribute(Attribute.ARMOR);
-            double baseArmor = armorAttr != null ? armorAttr.getBaseValue() : armor;
-
-            AttributeInstance speedAttr = living.getAttribute(Attribute.MOVEMENT_SPEED);
-            double baseSpeed = speedAttr != null ? speedAttr.getBaseValue() : 0.25;
-
-            double scaledHealth = scalingEngine.computeScaledHealth(worldName, mobType, baseHealth, level, power, baseDamage, baseArmor);
-            double scaledDamage = scalingEngine.computeScaledDamage(worldName, mobType, baseDamage, level, power, baseHealth, baseArmor);
-            double scaledArmor = scalingEngine.computeScaledArmor(worldName, mobType, baseArmor, level, power, baseHealth, baseDamage);
-            double scaledSpeed = scalingEngine.computeScaledSpeed(worldName, mobType, baseSpeed, level, power, baseHealth, baseDamage);
-
-            if (maxHealthAttr != null) {
-                maxHealthAttr.setBaseValue(scaledHealth);
-                living.setHealth(Math.min(scaledHealth, maxHealthAttr.getValue()));
-            }
-            if (damageAttr != null) {
-                damageAttr.setBaseValue(scaledDamage);
-            }
-            if (armorAttr != null && Math.abs(scaledArmor - baseArmor) > 1e-6) {
-                armorAttr.setBaseValue(scaledArmor);
-            }
-            if (speedAttr != null && Math.abs(scaledSpeed - baseSpeed) > 1e-6) {
-                speedAttr.setBaseValue(scaledSpeed);
-            }
+            applyToEntity(living, activeMob.getMobType(), level, power, worldName, activeMob.getArmor());
         }
 
         if (expressionEngine != null && activeMob.getType() != null && activeMob.getType().getConfig() != null) {
@@ -117,6 +248,38 @@ public final class MobScalingListener implements Listener {
             applyDynamicOption(living, cfg, "MovementSpeed", Attribute.MOVEMENT_SPEED, level, power, 0.01, 10.0);
             applyDynamicOption(living, cfg, "Scale", Attribute.SCALE, level, power, 0.0625, 16.0);
         }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onEntityTeleport(EntityTeleportEvent event) {
+        if (!scalingEngine.isEnabled() || event.getTo() == null || event.getTo().getWorld() == null) {
+            return;
+        }
+        if (event.getFrom().getWorld() != null && event.getFrom().getWorld().equals(event.getTo().getWorld())) {
+            return;
+        }
+        Entity entity = event.getEntity();
+        if (!(entity instanceof LivingEntity living)) {
+            return;
+        }
+        BaseStats base = baseStatsCache.get(living.getUniqueId());
+        if (base == null) {
+            base = readFromPdc(living);
+            if (base == null) return;
+            baseStatsCache.put(living.getUniqueId(), base);
+        }
+        applyToEntity(living, base.mobType(), base.level(), base.power(), event.getTo().getWorld().getName(), base.armor());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onEntityDeath(EntityDeathEvent event) {
+        if (event.getEntity() != null) {
+            baseStatsCache.remove(event.getEntity().getUniqueId());
+        }
+    }
+
+    public void clearCache() {
+        baseStatsCache.clear();
     }
 
     private void applyDynamicOption(

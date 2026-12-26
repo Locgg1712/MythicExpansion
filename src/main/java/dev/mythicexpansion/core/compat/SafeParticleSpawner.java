@@ -127,6 +127,65 @@ public final class SafeParticleSpawner {
         }
     }
 
+    /**
+     * Distance LOD for decorative particles. Critical warning telegraphs ({@code criticalWarning == true})
+     * are never attenuated; decorative particles linearly attenuate between {@code nearRadius} and
+     * {@code farRadius} and drop to {@code 0} beyond {@code farRadius}.
+     */
+    public static int computeLodParticleCount(
+            int baseCount,
+            double distanceSq,
+            double nearRadius,
+            double farRadius,
+            boolean criticalWarning
+    ) {
+        if (baseCount <= 0) {
+            return 0;
+        }
+        if (criticalWarning) {
+            return baseCount;
+        }
+        double near = Math.max(0.0, nearRadius);
+        double far = Math.max(near + 0.001, farRadius);
+        double dist = Math.sqrt(Math.max(0.0, distanceSq));
+        if (dist <= near) {
+            return baseCount;
+        }
+        if (dist >= far) {
+            return 0;
+        }
+        double ratio = 1.0 - ((dist - near) / (far - near));
+        return Math.max(1, (int) Math.round(baseCount * ratio));
+    }
+
+    public static boolean spawnWithLod(
+            World world,
+            Particle particle,
+            Location loc,
+            Location viewerLocation,
+            int baseCount,
+            double ox,
+            double oy,
+            double oz,
+            double extra,
+            double nearRadius,
+            double farRadius,
+            boolean criticalWarning
+    ) {
+        if (world == null || particle == null || loc == null) {
+            return false;
+        }
+        double distSq = (viewerLocation != null && viewerLocation.getWorld() != null
+                && viewerLocation.getWorld().equals(loc.getWorld()))
+                ? viewerLocation.distanceSquared(loc)
+                : 0.0;
+        int effectiveCount = computeLodParticleCount(baseCount, distSq, nearRadius, farRadius, criticalWarning);
+        if (effectiveCount <= 0) {
+            return false;
+        }
+        return spawn(world, particle, loc, effectiveCount, ox, oy, oz, extra, null);
+    }
+
     private static Object instantiate(Class<?> type, Class<?>[] paramTypes, Object[] args) {
         try {
             Constructor<?> ctor = type.getConstructor(paramTypes);

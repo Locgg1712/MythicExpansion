@@ -48,3 +48,13 @@ Dùng chung bộ đọc công thức cho máu, giáp, tốc độ và sát thư�
 - Chạy kiểm tra nhanh trong lúc sửa. Kiểm tra cả trường hợp sai cấu hình, thiếu mục tiêu, thoát giữa chừng và nạp lại.
 - Chạy đầy đủ các bài kiểm thử trước khi đóng gói. Với thay đổi liên quan đến sự kiện, thời gian hoặc plugin bên ngoài, thử thêm trên máy chủ Paper dùng đúng bộ plugin dự kiến.
 - Ghi lại phiên bản, kết quả và cách quay về bản ổn định. Chỉ đưa vào ghi chú phát hành những tính năng đã được xác nhận.
+
+## Trạng thái triển khai (`v3.3.0-mc.26.x`)
+
+| Đợt | Thành phần chính đã triển khai | Test hợp đồng (`@Tag("contract")`) |
+| --- | --- | --- |
+| Đợt 1 | `PackValidatorEngine` (`/mx validate [path]`), `TargeterConditionEvaluator.validateCondition(...)`, `MxFilterTargeter.selectFilteredAndSorted(...)` (sync-safe), `RaytraceEngine.traceContinuous(...)` & giao cắt `intersectRayAabb` theo đoạn | `Phase1TargetAndRaytraceContractTest` (6 ca) |
+| Đợt 2 | `ChainProjectileState` (`HOMING`/`INSTANT`, đổi đích giữa đường giữ tốc độ, `onEndSkill` chạy đúng 1 lần) tích hợp `ChainMissileEngine`; `ScalingEngine` hỗ trợ cấp 1 + `previewLevels` + `RuleSources`, `MobScalingListener` lưu base stats bất biến & tự tính lại khi đổi thế giới (`/mx scaling preview`) | `Phase2ProjectileAndScalingContractTest` (3 ca) |
+| Đợt 3 | `ExpressionEngine.precompileAll(...)`, `OriginType.PIN` + `AnchorMissingPolicy` tích hợp `MetaSkillParameterService`; `DamageAuditEntry`, `castId` & quy tắc khiên tách biệt (`maxBlockDamage`, `consumeChargeOnPassThrough`) trên `DamageEngine`/`MxOnDamagedMechanic`/`MythicDamageListener`; `EncounterManager` cách ly theo `encounterId` | `Phase3SkillOriginShieldEncounterContractTest` (4 ca) |
+| Đợt 4 | `EngineProfiler` (`p50`, `p95`, `p99`, `targetsScanned`, `allocatedBytes`, `/mx debug perf`), `AsyncAiSnapshotExecutor.validateResult(...)`, `SafeParticleSpawner.computeLodParticleCount(...)` & `spawnWithLod(...)` | `Phase4PerfAndLodContractTest` (3 ca) |
+

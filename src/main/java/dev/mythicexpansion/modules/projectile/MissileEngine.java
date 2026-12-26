@@ -241,7 +241,7 @@ public final class MissileEngine {
 
             Particle pt = resolveParticle(m.config.particleName());
             if (pt != null) {
-                m.position.getWorld().spawnParticle(pt, m.position, 1, 0.02, 0.02, 0.02, 0.0);
+                dev.mythicexpansion.core.compat.SafeParticleSpawner.spawn(m.position.getWorld(), pt, m.position, 1, 0.02, 0.02, 0.02, 0.0);
             }
             if (!m.config.onTickSkill().isBlank() && skillService != null) {
                 skillService.invokeSkill(m.config.onTickSkill(), m.originMeta, null,

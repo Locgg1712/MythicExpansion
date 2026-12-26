@@ -113,6 +113,8 @@ public final class RaytraceEngine {
     private final DamageEngine damageEngine;
     private final TargeterConditionEvaluator conditionEvaluator;
     private final MetaSkillParameterService skillService;
+    private org.bukkit.plugin.Plugin plugin;
+    private dev.mythicexpansion.core.scheduler.SchedulerAdapter schedulerAdapter = new dev.mythicexpansion.core.scheduler.SchedulerAdapter();
 
     public RaytraceEngine(
             PluginConfig pluginConfig,
@@ -126,6 +128,13 @@ public final class RaytraceEngine {
         this.skillService = skillService;
     }
 
+    public void setSchedulerAdapter(org.bukkit.plugin.Plugin plugin, dev.mythicexpansion.core.scheduler.SchedulerAdapter schedulerAdapter) {
+        this.plugin = plugin;
+        if (schedulerAdapter != null) {
+            this.schedulerAdapter = schedulerAdapter;
+        }
+    }
+
     public void reload(PluginConfig newConfig) {
         this.pluginConfig = newConfig;
     }
@@ -134,6 +143,15 @@ public final class RaytraceEngine {
         if (origin == null || origin.getWorld() == null || direction == null || direction.lengthSquared() < 1e-8) {
             return new RaytraceOutcome(List.of(), null, origin, 0.0);
         }
+        return schedulerAdapter.callAtLocationSync(
+                plugin,
+                origin,
+                () -> executeRaytrace(data, origin, direction, rawConfig),
+                new RaytraceOutcome(List.of(), null, origin, 0.0)
+        );
+    }
+
+    private RaytraceOutcome executeRaytrace(SkillMetadata data, Location origin, Vector direction, RaytraceConfig rawConfig) {
         World world = origin.getWorld();
         double range = Math.max(0.5, Math.min(rawConfig.range(), pluginConfig.getMaxRaytraceRangeLimit()));
         double stepSize = Math.max(0.1, rawConfig.stepSize() > 0 ? rawConfig.stepSize() : pluginConfig.getDefaultRaytraceStepSize());
@@ -162,7 +180,7 @@ public final class RaytraceEngine {
                 break;
             }
             if (rawConfig.particle() != null) {
-                world.spawnParticle(rawConfig.particle(), cursor, 1, 0, 0, 0, 0);
+                dev.mythicexpansion.core.compat.SafeParticleSpawner.spawn(world, rawConfig.particle(), cursor, 1, 0, 0, 0, 0);
             }
 
             Block block = cursor.getBlock();
@@ -348,6 +366,11 @@ public final class RaytraceEngine {
      * Directional / targeted raytrace mechanic ({@code mxRaytrace}, {@code mxRaytraceTo}).
      */
     public static final class MxRaytraceMechanic implements INoTargetSkill, ITargetedEntitySkill, ITargetedLocationSkill {
+
+        @Override
+        public io.lumine.mythic.api.skills.ThreadSafetyLevel getThreadSafetyLevel() {
+            return io.lumine.mythic.api.skills.ThreadSafetyLevel.SYNC_ONLY;
+        }
 
         private final RaytraceEngine engine;
         private final VariableResolver variableResolver;

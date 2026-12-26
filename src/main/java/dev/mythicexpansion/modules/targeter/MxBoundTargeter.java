@@ -1,6 +1,7 @@
 package dev.mythicexpansion.modules.targeter;
 
 import dev.mythicexpansion.core.integration.MythicMobsContextBuilder;
+import dev.mythicexpansion.core.scheduler.SchedulerAdapter;
 import dev.mythicexpansion.modules.variable.VariableContext;
 import dev.mythicexpansion.modules.variable.VariableResolver;
 import io.lumine.mythic.api.adapters.AbstractEntity;
@@ -12,6 +13,7 @@ import io.lumine.mythic.bukkit.MythicBukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
+import org.bukkit.plugin.Plugin;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -110,6 +112,8 @@ public final class MxBoundTargeter implements IEntityTargeter {
         }
     }
 
+    private final Plugin plugin;
+    private final SchedulerAdapter schedulerAdapter;
     private final TargeterConditionEvaluator evaluator;
     private final VariableResolver variableResolver;
     private final BoundShape shape;
@@ -127,6 +131,18 @@ public final class MxBoundTargeter implements IEntityTargeter {
             VariableResolver variableResolver,
             MythicLineConfig config
     ) {
+        this(null, new SchedulerAdapter(), evaluator, variableResolver, config);
+    }
+
+    public MxBoundTargeter(
+            Plugin plugin,
+            SchedulerAdapter schedulerAdapter,
+            TargeterConditionEvaluator evaluator,
+            VariableResolver variableResolver,
+            MythicLineConfig config
+    ) {
+        this.plugin = plugin;
+        this.schedulerAdapter = schedulerAdapter != null ? schedulerAdapter : new SchedulerAdapter();
         this.evaluator = evaluator;
         this.variableResolver = variableResolver;
         this.shape = BoundShape.parse(config.getString(new String[]{"shape", "type", "s"}, "cuboid"));
@@ -167,6 +183,25 @@ public final class MxBoundTargeter implements IEntityTargeter {
                 ? data.getCaster().getEntity().getUniqueId()
                 : null;
 
+        return schedulerAdapter.callAtLocationSync(
+                plugin,
+                center,
+                () -> collectEntities(data, origin, world, volume, center, dx, dy, dz, casterId),
+                List.of()
+        );
+    }
+
+    private Collection<AbstractEntity> collectEntities(
+            SkillMetadata data,
+            Location origin,
+            World world,
+            BoundVolume volume,
+            Location center,
+            double dx,
+            double dy,
+            double dz,
+            UUID casterId
+    ) {
         List<Entity> matched = new ArrayList<>();
         for (Entity candidate : world.getNearbyEntities(center, dx, dy, dz)) {
             if (!candidate.isValid() || candidate.isDead()) continue;

@@ -621,15 +621,15 @@ public final class MythicMobsComponentRegistrar implements Listener {
         var cfg = event.getConfig();
         switch (name) {
             case "mxentitiesinradius", "mxfiltered", "mxeir" ->
-                    event.register(new MxFilteredEntityTargeter(plugin.getTargeterConditionEvaluator(), plugin.getVariableResolver(), cfg));
+                    event.register(new MxFilteredEntityTargeter(plugin, plugin.getSchedulerAdapter(), plugin.getTargeterConditionEvaluator(), plugin.getVariableResolver(), cfg));
             case "mxlocationsinradius", "mxlir" ->
                     event.register(new MxFilteredLocationTargeter(plugin.getTargeterConditionEvaluator(), plugin.getVariableResolver(), cfg));
             case "mxbound", "mxbounds" ->
-                    event.register(new MxBoundTargeter(plugin.getTargeterConditionEvaluator(), plugin.getVariableResolver(), cfg));
+                    event.register(new MxBoundTargeter(plugin, plugin.getSchedulerAdapter(), plugin.getTargeterConditionEvaluator(), plugin.getVariableResolver(), cfg));
             case "mxfilter", "mxtargetfilter" ->
                     event.register(new MxFilterTargeter(plugin.getTargeterConditionEvaluator(), plugin.getVariableResolver(), cfg));
             case "mxentitiesnearpin", "mxnearpin" ->
-                    event.register(new MxEntitiesNearPinTargeter(plugin.getPinEngine(), cfg));
+                    event.register(new MxEntitiesNearPinTargeter(plugin, plugin.getSchedulerAdapter(), plugin.getPinEngine(), cfg));
             case "mxblocksinpinregion", "mxpinregionblocks" ->
                     event.register(new MxBlocksInPinRegionTargeter(plugin.getPinEngine(), cfg));
             default -> {}

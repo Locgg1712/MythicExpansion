@@ -368,7 +368,7 @@ public final class ProjectileEngine {
         }
 
         if (proj.config.trailParticle() != null) {
-            world.spawnParticle(proj.config.trailParticle(), proj.position, 1, 0, 0, 0, 0);
+            dev.mythicexpansion.core.compat.SafeParticleSpawner.spawn(world, proj.config.trailParticle(), proj.position, 1, 0, 0, 0, 0);
         }
         if (proj.config.onTickSkill() != null && !proj.config.onTickSkill().isBlank()) {
             fireLocationCallback(proj, proj.config.onTickSkill(), proj.position, null);

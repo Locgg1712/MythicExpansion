@@ -175,6 +175,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         this.chainMissileEngine = new ChainMissileEngine(this, pluginConfig, damageEngine, targeterConditionEvaluator, parameterService);
         this.chainMissileEngine.setSchedulerAdapter(schedulerAdapter);
         this.raytraceEngine = new RaytraceEngine(pluginConfig, damageEngine, targeterConditionEvaluator, parameterService);
+        this.raytraceEngine.setSchedulerAdapter(this, schedulerAdapter);
         this.worldEditLimiter = new WorldEditOperationLimiter(pluginConfig);
         this.aiAndBossEngine = new AiAndBossEngine(this, pluginConfig, targeterConditionEvaluator, parameterService);
         this.packConverterEngine = new PackConverterEngine();

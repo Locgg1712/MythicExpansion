@@ -183,5 +183,19 @@ The following features are **MythicExpansion product extensions** and are explic
   - `26.4.1.build.90-beta`: **`124/124`** tests PASSED
 - **Verified Release Artifact (`v3.2.1-mc.26.x`):** `releases/MythicExpansion-3.2.1-mc.26.x.jar` (`768K`, SHA-256 `323190cce2664000a930d560b1a43bc062efc07a605d909e312035890828f0fd`, `0` `io/lumine/` entries, `api-version: '1.21'`, `folia-supported: true`).
 
+---
+
+## 9. `v3.2.2-mc.26.x` — Async Targeter Safety & Paper `26.x` `SafeParticleSpawner` Hotfix
+
+- **Fixes:**
+  1. `IllegalStateException: Asynchronous getNearbyEntities!` (from MythicMobs async delay scheduler threads): added `SchedulerAdapter.isOnLocationThread(...)` & `callAtLocationSync(...)` (inline when already on owning thread; Paper/Folia region-safe dispatch + await otherwise). Wired into `MxFilteredEntityTargeter`, `MxBoundTargeter`, `MxEntitiesNearPinTargeter`, and `RaytraceEngine`. Marked `MxSkillMechanic` & `MxRaytraceMechanic` as `ThreadSafetyLevel.SYNC_ONLY`.
+  2. `IllegalArgumentException: missing required data class java.lang.Float` (`DRAGON_BREATH` on Paper `26.3+` & typed particles): added `SafeParticleSpawner` automatically supplying valid default data for `Float`, `Integer`, `Color`, `DustOptions`, `DustTransition`, `Particle$Spell`, `Particle$Trail`, `Particle$Geyser` (`26.2+`), `Particle$GeyserBase` (`26.2+`), `Vibration`, `BlockData`, and `ItemStack`. Replaced all raw `.spawnParticle(` calls across 7 classes (enforced by `RuntimeHotfixTest.noDirectSpawnParticleCallsOutsideSafeParticleSpawner()`).
+- **Verified Paper `26.x` Matrix (OpenJDK `25`):**
+  - `26.1.2.build.74-stable`: **`129/129`** tests PASSED
+  - `26.2.build.135-stable`: **`129/129`** tests PASSED
+  - `26.3.build.277-stable` (default): **`129/129`** tests PASSED
+  - `26.4.1.build.90-beta`: **`129/129`** tests PASSED
+- **Verified Release Artifact (`v3.2.2-mc.26.x`):** `releases/MythicExpansion-3.2.2-mc.26.x.jar` (`774K`, SHA-256 `85b1d4c56fa2151a263d38e73417503b6bae8a68aa605bf1db92c3f35636a2cd`, `0` `io/lumine/` entries, `api-version: '1.21'`, `folia-supported: true`).
+
 
 

@@ -523,3 +523,10 @@ Triển khai bằng API chính thức **Paper `Bukkit.getMobGoals()`** (không d
 - Đăng ký qua `PlaceholderManager.register(Class<?>)` với `MxPlaceholderServices` (tự động giải phóng trong `onDisable()`), loại bỏ **100% cảnh báo deprecated/removal** trong mã nguồn chính (`src/main/java/`).
 - Giữ nguyên tương thích ngược cú pháp cũ có dấu chấm (`<mx.math.1.5 + 2.5>`, `<mx.var.caster.hp>`, `<mx.if.5>2?yes:no>`) nhờ `extractArgumentFromRaw(...)` và kiểm chứng **`124/124` PASSED** trên cả 4 dòng Paper `26.1.2`, `26.2`, `26.3`, `26.4.1`.
 
+---
+
+## 21. Bản Vá Runtime Async & Typed Particles (`v3.2.2-mc.26.x`)
+
+- **Chống `IllegalStateException: Asynchronous getNearbyEntities!`:** bổ sung `SchedulerAdapter.isOnLocationThread(...)` và `callAtLocationSync(...)` (chạy trực tiếp nếu đã ở đúng thread, tự động đẩy về main/region thread khi bị gọi từ async thread sau `delay`). Áp dụng cho `MxFilteredEntityTargeter`, `MxBoundTargeter`, `MxEntitiesNearPinTargeter`, `RaytraceEngine` và gắn `ThreadSafetyLevel.SYNC_ONLY` cho `MxSkillMechanic` / `MxRaytraceMechanic`.
+- **Chống `IllegalArgumentException: missing required data`:** thêm `SafeParticleSpawner` tự cấp data mặc định cho mọi particle có kiểu dữ liệu trên Paper `26.x` (`DRAGON_BREATH` → `Float`, `EFFECT`/`INSTANT_EFFECT` → `Spell`, `TRAIL` → `Trail`, `GEYSER`/`GEYSER_BASE` → `Geyser`/`GeyserBase`, `DUST`, `SHRIEK`, `SCULK_CHARGE`...). Đã thay toàn bộ lời gọi `.spawnParticle(` trực tiếp trên 7 class và khóa bằng `RuntimeHotfixTest` (**`129/129` PASSED** trên cả 4 dòng Paper `26.1.2`, `26.2`, `26.3`, `26.4.1`).
+

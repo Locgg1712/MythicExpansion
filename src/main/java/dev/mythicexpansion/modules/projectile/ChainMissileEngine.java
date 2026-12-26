@@ -369,7 +369,7 @@ public final class ChainMissileEngine {
         Vector step = delta.multiply(1.0 / steps);
         Location cursor = from.clone();
         for (int i = 0; i <= steps; i++) {
-            from.getWorld().spawnParticle(particle, cursor, 1, 0, 0, 0, 0);
+            dev.mythicexpansion.core.compat.SafeParticleSpawner.spawn(from.getWorld(), particle, cursor, 1, 0, 0, 0, 0);
             cursor.add(step);
         }
     }

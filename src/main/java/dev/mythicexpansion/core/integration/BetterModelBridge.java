@@ -8,6 +8,7 @@ import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
+import dev.mythicexpansion.core.compat.SafeParticleSpawner;
 import dev.mythicexpansion.core.scheduler.SchedulerAdapter;
 
 import java.lang.reflect.Method;
@@ -308,13 +309,13 @@ public final class BetterModelBridge {
                             ? "DRAGON_BREATH"
                             : request.fallbackParticle().trim().toUpperCase()
             );
-            world.spawnParticle(particle, loc, count, spread, spread * 0.6, spread, 0.02);
+            SafeParticleSpawner.spawn(world, particle, loc, count, spread, spread * 0.6, spread, 0.02);
         } catch (Throwable ignored) {
             try {
                 Color c = request.glowColorRgb() >= 0
                         ? Color.fromRGB(request.glowColorRgb() & 0xFFFFFF)
                         : Color.fromRGB(0xB967FF);
-                world.spawnParticle(Particle.DUST, loc, count, spread, spread * 0.6, spread, 0.0,
+                SafeParticleSpawner.spawn(world, Particle.DUST, loc, count, spread, spread * 0.6, spread, 0.0,
                         new Particle.DustOptions(c, Math.max(0.8f, Math.min(2.5f, request.scale()))));
             } catch (Throwable ignoredAgain) {
                 // Safe no-op in mocked or headless environments

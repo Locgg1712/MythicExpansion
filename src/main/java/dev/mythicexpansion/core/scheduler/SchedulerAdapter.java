@@ -6,6 +6,8 @@ import org.bukkit.entity.Entity;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
 
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -174,6 +176,83 @@ public final class SchedulerAdapter {
             cancelled.set(true);
             bt.cancel();
         };
+    }
+
+    /**
+     * Returns {@code true} when currently executing on the thread permitted to read/mutate world state
+     * at {@code location} (always {@code true} in headless unit tests where {@link Bukkit#getServer()} is {@code null}).
+     */
+    public boolean isOnLocationThread(Location location) {
+        if (Bukkit.getServer() == null) {
+            return true;
+        }
+        try {
+            if (folia) {
+                if (location != null && location.getWorld() != null) {
+                    return Bukkit.isOwnedByCurrentRegion(location);
+                }
+                return Bukkit.isGlobalTickThread();
+            }
+            return Bukkit.isPrimaryThread();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /**
+     * Executes {@code task} synchronously on the owning thread for {@code location}. When already on
+     * that thread, invokes {@code task} inline with zero scheduling overhead. When invoked from an
+     * async thread (e.g. MythicMobs delayed skill scheduler), dispatches to the region/main thread
+     * and awaits completion up to {@code 500ms}, returning {@code fallback} on timeout or error.
+     */
+    public <T> T callAtLocationSync(Plugin plugin, Location location, Callable<T> task, T fallback) {
+        return callAtLocationSync(plugin, location, task, 500L, fallback);
+    }
+
+    public <T> T callAtLocationSync(Plugin plugin, Location location, Callable<T> task, long timeoutMillis, T fallback) {
+        if (task == null) {
+            return fallback;
+        }
+        if (isOnLocationThread(location)) {
+            try {
+                return task.call();
+            } catch (Throwable ignored) {
+                return fallback;
+            }
+        }
+        Plugin effectivePlugin = plugin;
+        if (effectivePlugin == null && Bukkit.getServer() != null) {
+            try {
+                effectivePlugin = Bukkit.getPluginManager().getPlugin("MythicExpansion");
+            } catch (Throwable ignored) {
+                effectivePlugin = null;
+            }
+        }
+        if (effectivePlugin == null || !effectivePlugin.isEnabled() || Bukkit.getServer() == null) {
+            return fallback;
+        }
+        CompletableFuture<T> future = new CompletableFuture<>();
+        Runnable runner = () -> {
+            try {
+                future.complete(task.call());
+            } catch (Throwable ex) {
+                future.completeExceptionally(ex);
+            }
+        };
+        try {
+            if (folia) {
+                if (location != null && location.getWorld() != null) {
+                    Bukkit.getRegionScheduler().execute(effectivePlugin, location, runner);
+                } else {
+                    Bukkit.getGlobalRegionScheduler().execute(effectivePlugin, runner);
+                }
+            } else {
+                Bukkit.getScheduler().runTask(effectivePlugin, runner);
+            }
+            return future.get(Math.max(10L, timeoutMillis), TimeUnit.MILLISECONDS);
+        } catch (Throwable ignored) {
+            return fallback;
+        }
     }
 
     /**

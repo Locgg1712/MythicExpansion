@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "dev.mythicexpansion"
-version = "3.2.1-mc.26.x"
+version = "3.2.2-mc.26.x"
 
 val paperApiVersion = providers.gradleProperty("paperApiVersion").orElse("26.3.build.277-stable").get()
 

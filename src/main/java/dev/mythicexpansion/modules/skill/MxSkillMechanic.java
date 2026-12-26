@@ -12,6 +12,7 @@ import io.lumine.mythic.api.skills.ITargetedEntitySkill;
 import io.lumine.mythic.api.skills.ITargetedLocationSkill;
 import io.lumine.mythic.api.skills.SkillMetadata;
 import io.lumine.mythic.api.skills.SkillResult;
+import io.lumine.mythic.api.skills.ThreadSafetyLevel;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -22,6 +23,11 @@ import java.util.Map;
  * and custom origin resolution including {@code origin=@targeter}.
  */
 public final class MxSkillMechanic implements ITargetedEntitySkill, ITargetedLocationSkill, INoTargetSkill {
+
+    @Override
+    public ThreadSafetyLevel getThreadSafetyLevel() {
+        return ThreadSafetyLevel.SYNC_ONLY;
+    }
 
     private final MetaSkillParameterService parameterService;
     private final VariableResolver variableResolver;

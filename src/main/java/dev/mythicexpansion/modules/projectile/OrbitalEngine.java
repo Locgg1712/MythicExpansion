@@ -242,7 +242,7 @@ public final class OrbitalEngine {
                 Location pt = base.clone().add(computeOrbitOffset(orbit.config.radius(), ang, orbit.config.yOffset()));
                 if (orbit.ticksAlive % orbit.config.intervalTicks() == 0) {
                     if (particle != null) {
-                        world.spawnParticle(particle, pt, 1, 0.04, 0.04, 0.04, 0.0);
+                        dev.mythicexpansion.core.compat.SafeParticleSpawner.spawn(world, particle, pt, 1, 0.04, 0.04, 0.04, 0.0);
                     }
                     if (!orbit.config.onTickSkill().isBlank() && skillService != null) {
                         skillService.invokeSkill(orbit.config.onTickSkill(), orbit.originMeta,

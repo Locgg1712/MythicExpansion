@@ -1,6 +1,7 @@
 package dev.mythicexpansion.modules.targeter;
 
 import dev.mythicexpansion.core.integration.MythicMobsContextBuilder;
+import dev.mythicexpansion.core.scheduler.SchedulerAdapter;
 import dev.mythicexpansion.modules.variable.VariableContext;
 import dev.mythicexpansion.modules.variable.VariableResolver;
 import io.lumine.mythic.api.adapters.AbstractEntity;
@@ -13,6 +14,7 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.plugin.Plugin;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -23,10 +25,12 @@ import java.util.UUID;
 
 /**
  * Spatial entity targeter ({@code @mxEntitiesInRadius} / {@code @mxFiltered})
- * with inline boolean conditions, sorting, and target count limits.
+ * with inline boolean conditions, sorting, target count limits, and sync/region thread safety.
  */
 public final class MxFilteredEntityTargeter implements IEntityTargeter {
 
+    private final Plugin plugin;
+    private final SchedulerAdapter schedulerAdapter;
     private final TargeterConditionEvaluator evaluator;
     private final VariableResolver variableResolver;
     private final String radiusExpr;
@@ -40,6 +44,18 @@ public final class MxFilteredEntityTargeter implements IEntityTargeter {
             VariableResolver variableResolver,
             MythicLineConfig config
     ) {
+        this(null, new SchedulerAdapter(), evaluator, variableResolver, config);
+    }
+
+    public MxFilteredEntityTargeter(
+            Plugin plugin,
+            SchedulerAdapter schedulerAdapter,
+            TargeterConditionEvaluator evaluator,
+            VariableResolver variableResolver,
+            MythicLineConfig config
+    ) {
+        this.plugin = plugin;
+        this.schedulerAdapter = schedulerAdapter != null ? schedulerAdapter : new SchedulerAdapter();
         this.evaluator = evaluator;
         this.variableResolver = variableResolver;
         this.radiusExpr = config.getString(new String[]{"radius", "r"}, "16");
@@ -68,6 +84,22 @@ public final class MxFilteredEntityTargeter implements IEntityTargeter {
                 ? data.getCaster().getEntity().getUniqueId()
                 : null;
 
+        return schedulerAdapter.callAtLocationSync(
+                plugin,
+                origin,
+                () -> collectEntities(data, origin, world, radius, radiusSq, casterId),
+                List.of()
+        );
+    }
+
+    private Collection<AbstractEntity> collectEntities(
+            SkillMetadata data,
+            Location origin,
+            World world,
+            double radius,
+            double radiusSq,
+            UUID casterId
+    ) {
         List<Entity> matched = new ArrayList<>();
         for (Entity candidate : world.getNearbyEntities(origin, radius, radius, radius)) {
             if (!candidate.isValid()) continue;

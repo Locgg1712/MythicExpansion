@@ -212,7 +212,7 @@ public final class MxCommonMechanics {
             double vs = Math.max(0.0, resolver != null ? resolver.resolveDouble(vSpreadExpr, ctx, 0.3) : 0.3);
             double sp = Math.max(0.0, resolver != null ? resolver.resolveDouble(speedExpr, ctx, 0.02) : 0.02);
             double yOff = resolver != null ? resolver.resolveDouble(yOffsetExpr, ctx, 0.5) : 0.5;
-            loc.getWorld().spawnParticle(particle, loc.clone().add(0, yOff, 0), amt, hs, vs, hs, sp);
+            dev.mythicexpansion.core.compat.SafeParticleSpawner.spawn(loc.getWorld(), particle, loc.clone().add(0, yOff, 0), amt, hs, vs, hs, sp);
             return SkillResult.SUCCESS;
         }
     }

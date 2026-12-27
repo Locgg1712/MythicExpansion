@@ -29,3 +29,13 @@ Mỗi hàng dùng trạng thái **đạt**, **cần sửa**, **chưa thử** ho�
 |---|---|---|---|---|---|
 | Mẫu r01 | Java 1.21.4 | Tâm ngắm | Đạt trong mô phỏng | renders/display.png | Thử client và tay trái |
 | Mẫu r01 | Plugin đích | Hủy giữa đòn | Chưa thử | Chưa có log | Thử lại trên server riêng |
+
+## Cổng chấm mù 2 thang (Readability vs Art) & Red-Team Critic
+
+Dùng kèm [thang điểm & giao thức chấm mù](../../mc-combat-vfx-art-direction/references/blind_visual_qa_rubric.md) khi nghiệm thu VFX, vũ khí chủ lực hoặc boss:
+
+- **Tách riêng 2 thang đo:** luôn báo riêng **Readability (0–10)** và **Art (0–10)**, không cộng gộp.
+- **Bộ ảnh tối thiểu:** silhouette/clay ở `360px` (hoặc icon `16/32px`), contact strip nhiều tick (`telegraph`, `hit-1`, `hit`, `hit+1`, `recovery`, và cặp `N-1 → 0` cho clip loop), crop 1:1 vùng khớp/`_e.png`.
+- **VFX & nhịp chuyển động:** kiểm lỗi **Wave Cascade** (mảnh bay cứng đồng bộ), **Progressive Peel** (domain/vòng chém pop 1 frame), tương phản nền tối/sáng và **kiểm duyệt tắt tiếng (Silent-Playback Verdict)**.
+- **Chấm mù chỉ đọc:** khi cần kết luận khách quan, dùng 2 lượt chấm độc lập không xem code/ghi chú tác giả, **lấy điểm thấp hơn**, và kèm **Over-Correction Check** (xem bản sửa có làm tối chết, khựng nhịp hay mất tương phản không).
+

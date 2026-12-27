@@ -109,8 +109,12 @@ fi
 
 # 6. Python 3D, graphics, deploy & graph packages
 if ! python3 - <<'PY' >/dev/null 2>&1
-for mod in ("PIL", "numpy", "scipy", "matplotlib", "cv2", "yaml", "paramiko", "requests", "graphify", "pyautogui", "mss"):
-    __import__(mod)
+import importlib.util
+import sys
+
+mods = ("PIL", "numpy", "scipy", "matplotlib", "cv2", "yaml", "paramiko", "requests", "graphify", "pyautogui", "mss")
+missing = [m for m in mods if importlib.util.find_spec(m) is None]
+sys.exit(1 if missing else 0)
 PY
 then
   echo "[Python] Installing missing Python packages..."
@@ -230,6 +234,15 @@ if [ -d "$SP_DIR/skills" ]; then
   done
 fi
 echo "[Superpowers] Skill symlinks synced into ~/.agents/skills"
+
+# 10b. Repo-scoped Minecraft skills (.agents/skills/*) -> ~/.agents/skills
+if [ -d "$REPO_DIR/.agents/skills" ]; then
+  for skill_dir in "$REPO_DIR"/.agents/skills/*; do
+    [ -d "$skill_dir" ] || continue
+    ln -sfn "$skill_dir" "$HOME_DIR/.agents/skills/$(basename "$skill_dir")"
+  done
+  echo "[Repo Skills] Skill symlinks synced into ~/.agents/skills"
+fi
 
 # 11. Wiki npm deps (if present and not installed)
 if [ -f "$REPO_DIR/wiki/package.json" ] && [ ! -d "$REPO_DIR/wiki/node_modules" ]; then

@@ -60,6 +60,7 @@ Các ngưỡng trên giúp so sánh phương án. Linter cảnh báo khi vượt
 - **Mob và boss** · Chọn tỷ lệ trong [sổ tay pixel](references/mc_look_cookbook.md) và [công thức rig](references/boss_archetypes_and_rigs.md) theo hình thái. Đặt pivot đúng khớp. Kiểm tra ở tư thế vươn xa nhất. Chỉ đánh dấu bộ phận bay có chủ đích. Gắn locator ở tay, miệng hay đầu vũ khí khi gameplay cần.
 - **UV** · Chọn mật độ trước, thường 1 px/u cho vanilla. Với vũ khí HD thử 2 hoặc 4 px/u cho cả cụm. Tăng atlas khi thiếu chỗ. Kiểm mặt đảo, texel bị kéo dài và viền alpha từ hai phía. Đọc [từ concept đến atlas](references/ai_concept_to_bbmodel.md) nếu có ảnh đầu vào.
 - **Animation** · Chốt danh sách clip theo gameplay. Với rig server lấy 20 tick/giây, ghi tick báo hiệu, chạm đích, giữ và hồi. Kiểm tra hướng quay bằng một tư thế thử. Dùng nội suy mượt cho quỹ đạo, linear cho chuyển động đều, step khi cần giữ. Một clip phải có chuyển động có chủ đích. Đừng tạo clip rỗng để qua kiểm tra.
+- **Định hướng thẩm mỹ & QA mù** · Với VFX nguyên tố, boss hoặc vũ khí chủ lực, đọc thêm [`mc-combat-vfx-art-direction`](../mc-combat-vfx-art-direction/SKILL.md) để khóa silhouette 360px/clay, Wave Cascade, nhịp 20 TPS và chấm riêng **Readability vs Art**.
 - **Đích xuất** · Đọc [định dạng](references/targets_mod_datapack.md) và [xương, plugin, GeckoLib](references/engine_tags_and_export.md). Xoay xương runtime khác xoay từng khối JSON. Không làm tròn góc tự động hoặc làm phẳng rig thành item.
 
 ## 4. Kiểm tra đúng bản đã lưu

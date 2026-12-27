@@ -502,7 +502,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
             case "mxskill", "mxmetaskill" ->
                     event.register(new MxSkillMechanic(plugin.getParameterService(), plugin.getVariableResolver(), cfg));
             case "mxexec", "mxrun", "mxdynamic" ->
-                    event.register(new MxExecMechanic(plugin.getVariableResolver(), plugin.getTargeterConditionEvaluator(), cfg));
+                    event.register(new MxExecMechanic(plugin.getVariableResolver(), plugin.getTargeterConditionEvaluator(), plugin.getPinEngine(), cfg));
             case "mxvarskill", "mxmetavarskill" ->
                     event.register(new MxVarSkillMechanic(plugin.getVariableResolver(), plugin.getVariableStore(), plugin.getParameterService(), cfg));
             case "mxopenmenu", "mxcustommenu", "mxmenu" ->
@@ -512,7 +512,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
             case "mxmath", "mxexprvar" ->
                     event.register(new MxMathMechanic(plugin.getVariableResolver(), plugin.getVariableStore(), cfg));
             case "mxorigin", "mxsetorigin" ->
-                    event.register(new MxMathMechanic.MxOriginMechanic(plugin.getVariableResolver(), cfg));
+                    event.register(new MxMathMechanic.MxOriginMechanic(plugin.getVariableResolver(), plugin.getPinEngine(), cfg));
             case "mxdamage", "mxelementdamage" ->
                     event.register(new MxDamageMechanic(plugin.getDamageEngine(), plugin.getVariableResolver(), plugin.getParameterService(), cfg));
             case "mxondamaged", "mxdamagemodifier", "mxelementshield" ->

@@ -284,7 +284,7 @@ public final class MobScalingListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onEntityTeleport(EntityTeleportEvent event) {
-        if (!scalingEngine.isEnabled() || event.getTo() == null || event.getTo().getWorld() == null) {
+        if (event.isCancelled() || !scalingEngine.isEnabled() || event.getTo() == null || event.getTo().getWorld() == null) {
             return;
         }
         if (event.getFrom().getWorld() != null && event.getFrom().getWorld().equals(event.getTo().getWorld())) {

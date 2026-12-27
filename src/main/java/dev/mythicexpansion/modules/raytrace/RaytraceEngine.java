@@ -162,6 +162,34 @@ public final class RaytraceEngine {
             double traveledDistance
     ) {}
 
+    private record BlockTraceResult(
+            Block hitBlock,
+            double blockHitT,
+            double effectiveRange,
+            boolean hitUnloadedChunk
+    ) {}
+
+    private static Vector clampToBox(Vector p, BoundingBox box) {
+        return new Vector(
+                Math.clamp(p.getX(), box.getMinX(), box.getMaxX()),
+                Math.clamp(p.getY(), box.getMinY(), box.getMaxY()),
+                Math.clamp(p.getZ(), box.getMinZ(), box.getMaxZ())
+        );
+    }
+
+    private static Vector resolveEntitySurfacePoint(
+            Vector origin,
+            Vector unitDir,
+            Vector expandedHitPoint,
+            BoundingBox entityBox
+    ) {
+        double realT = intersectRayAabb(origin, unitDir, entityBox, Double.POSITIVE_INFINITY);
+        if (realT >= 0.0) {
+            return origin.clone().add(unitDir.clone().multiply(realT));
+        }
+        return clampToBox(expandedHitPoint, entityBox);
+    }
+
     /**
      * Pure continuous raycast solver separating range, width, penetration, and damage application.
      * Always resolves the nearest solid block impact first so walls strictly occlude entities behind them,
@@ -176,6 +204,39 @@ public final class RaytraceEngine {
             int maxTargets,
             List<RayEntityCandidate> candidates,
             List<BoundingBox> solidBlocks
+    ) {
+        java.util.function.Predicate<Vector> surfaceOccluded = null;
+        if (origin != null && solidBlocks != null && !solidBlocks.isEmpty()) {
+            surfaceOccluded = surfacePoint -> {
+                Vector toSurface = surfacePoint.clone().subtract(origin);
+                double dist = toSurface.length();
+                if (dist <= 1e-6) {
+                    return false;
+                }
+                Vector losDir = toSurface.multiply(1.0 / dist);
+                for (BoundingBox blockBox : solidBlocks) {
+                    if (blockBox == null) continue;
+                    if (intersectRayAabb(origin, losDir, blockBox, dist - 1e-6) >= 0.0) {
+                        return true;
+                    }
+                }
+                return false;
+            };
+        }
+        return traceContinuous(origin, direction, range, rayWidth, penetrate, maxTargets,
+                candidates, solidBlocks, surfaceOccluded);
+    }
+
+    public static ContinuousRayResult traceContinuous(
+            Vector origin,
+            Vector direction,
+            double range,
+            double rayWidth,
+            boolean penetrate,
+            int maxTargets,
+            List<RayEntityCandidate> candidates,
+            List<BoundingBox> solidBlocks,
+            java.util.function.Predicate<Vector> surfacePointOccluded
     ) {
         if (origin == null || direction == null || direction.lengthSquared() < 1e-12 || range <= 0.0) {
             return new ContinuousRayResult(List.of(), -1.0, origin != null ? origin.clone() : new Vector(), 0.0);
@@ -206,6 +267,12 @@ public final class RaytraceEngine {
                 double t = intersectRayAabb(origin, unitDir, expanded, effectiveRange);
                 if (t >= 0.0 && t <= effectiveRange) {
                     Vector hitPoint = origin.clone().add(unitDir.clone().multiply(t));
+                    if (surfacePointOccluded != null) {
+                        Vector surfacePoint = resolveEntitySurfacePoint(origin, unitDir, hitPoint, candidate.box());
+                        if (surfacePointOccluded.test(surfacePoint)) {
+                            continue;
+                        }
+                    }
                     boolean headshot = isHeadshot(hitPoint.getY(), candidate.box());
                     found.add(new RayHit(candidate.id(), t, hitPoint, headshot));
                 }
@@ -218,27 +285,24 @@ public final class RaytraceEngine {
         return new ContinuousRayResult(limited, blockHitT, endPoint, traveled);
     }
 
-    private RaytraceOutcome executeRaytrace(SkillMetadata data, Location origin, Vector direction, RaytraceConfig rawConfig) {
-        World world = origin.getWorld();
-        double range = Math.max(0.5, Math.min(rawConfig.range(), pluginConfig.getMaxRaytraceRangeLimit()));
-        double particleStep = Math.max(0.1, rawConfig.stepSize() > 0 ? rawConfig.stepSize() : pluginConfig.getDefaultRaytraceStepSize());
-        double width = Math.max(0.05, rawConfig.rayWidth());
-        int maxTargets = Math.max(1, Math.min(rawConfig.maxTargets(), pluginConfig.getMaxRaytraceTargetsLimit()));
-        if (!rawConfig.penetrate()) {
-            maxTargets = 1;
+    private static BlockTraceResult traceFirstBlock(
+            World world,
+            Vector originVec,
+            Vector unitDir,
+            double maxDistance,
+            RaytraceConfig rawConfig
+    ) {
+        if (maxDistance <= 0.0) {
+            return new BlockTraceResult(null, -1.0, 0.0, false);
         }
-
-        Vector unitDir = direction.clone().normalize();
-        Vector originVec = origin.toVector();
-
-        // 1. Exact 3D voxel DDA traversal decoupled from visual particle stepSize.
-        double effectiveRange = range;
+        double effectiveRange = maxDistance;
         Block hitBlock = null;
         double blockHitT = -1.0;
+        boolean hitUnloadedChunk = false;
 
-        int bx = origin.getBlockX();
-        int by = origin.getBlockY();
-        int bz = origin.getBlockZ();
+        int bx = (int) Math.floor(originVec.getX());
+        int by = (int) Math.floor(originVec.getY());
+        int bz = (int) Math.floor(originVec.getZ());
         int stepX = unitDir.getX() > 0 ? 1 : (unitDir.getX() < 0 ? -1 : 0);
         int stepY = unitDir.getY() > 0 ? 1 : (unitDir.getY() < 0 ? -1 : 0);
         int stepZ = unitDir.getZ() > 0 ? 1 : (unitDir.getZ() < 0 ? -1 : 0);
@@ -255,18 +319,19 @@ public final class RaytraceEngine {
                 : stepZ < 0 ? (originVec.getZ() - bz) * tDeltaZ : Double.POSITIVE_INFINITY;
 
         double entryT = 0.0;
-        int maxVoxels = (int) Math.ceil(range * 3.0) + 4;
-        for (int i = 0; i < maxVoxels && entryT <= range + 1e-9; i++) {
+        int maxVoxels = (int) Math.ceil(maxDistance * 3.0) + 4;
+        for (int i = 0; i < maxVoxels && entryT <= maxDistance + 1e-9; i++) {
             if (!world.isChunkLoaded(bx >> 4, bz >> 4)) {
                 effectiveRange = Math.min(effectiveRange, entryT);
+                hitUnloadedChunk = true;
                 break;
             }
             if (rawConfig.stopOnBlock()) {
                 Block block = world.getBlockAt(bx, by, bz);
                 if (shouldCollideWithBlock(block, rawConfig)) {
                     BoundingBox blockBox = new BoundingBox(bx, by, bz, bx + 1.0, by + 1.0, bz + 1.0);
-                    double exactT = intersectRayAabb(originVec, unitDir, blockBox, range);
-                    blockHitT = exactT >= 0.0 ? exactT : Math.min(range, entryT);
+                    double exactT = intersectRayAabb(originVec, unitDir, blockBox, maxDistance);
+                    blockHitT = exactT >= 0.0 ? exactT : Math.min(maxDistance, entryT);
                     hitBlock = block;
                     effectiveRange = blockHitT;
                     break;
@@ -286,6 +351,27 @@ public final class RaytraceEngine {
                 bz += stepZ;
             }
         }
+        return new BlockTraceResult(hitBlock, blockHitT, effectiveRange, hitUnloadedChunk);
+    }
+
+    private RaytraceOutcome executeRaytrace(SkillMetadata data, Location origin, Vector direction, RaytraceConfig rawConfig) {
+        World world = origin.getWorld();
+        double range = Math.max(0.5, Math.min(rawConfig.range(), pluginConfig.getMaxRaytraceRangeLimit()));
+        double particleStep = Math.max(0.1, rawConfig.stepSize() > 0 ? rawConfig.stepSize() : pluginConfig.getDefaultRaytraceStepSize());
+        double width = Math.max(0.05, rawConfig.rayWidth());
+        int maxTargets = Math.max(1, Math.min(rawConfig.maxTargets(), pluginConfig.getMaxRaytraceTargetsLimit()));
+        if (!rawConfig.penetrate()) {
+            maxTargets = 1;
+        }
+
+        Vector unitDir = direction.clone().normalize();
+        Vector originVec = origin.toVector();
+
+        // 1. Exact 3D voxel DDA traversal decoupled from visual particle stepSize.
+        BlockTraceResult blockTrace = traceFirstBlock(world, originVec, unitDir, range, rawConfig);
+        double effectiveRange = blockTrace.effectiveRange();
+        Block hitBlock = blockTrace.hitBlock();
+        double blockHitT = blockTrace.blockHitT();
 
         // 2. Collect unique entity candidates along [0, effectiveRange] and reuse traceContinuous.
         UUID casterId = data != null && data.getCaster() != null && data.getCaster().getEntity() != null
@@ -335,8 +421,23 @@ public final class RaytraceEngine {
                 }
             }
 
+            java.util.function.Predicate<Vector> surfaceOccluded = rawConfig.stopOnBlock()
+                    ? surfacePoint -> {
+                        Vector toSurface = surfacePoint.clone().subtract(originVec);
+                        double dist = toSurface.length();
+                        if (dist <= 1e-6) {
+                            return false;
+                        }
+                        BlockTraceResult los = traceFirstBlock(
+                                world, originVec, toSurface.multiply(1.0 / dist), dist - 1e-6, rawConfig
+                        );
+                        return los.hitBlock() != null || los.hitUnloadedChunk();
+                    }
+                    : null;
+
             ContinuousRayResult trace = traceContinuous(
-                    originVec, unitDir, effectiveRange, width, rawConfig.penetrate(), maxTargets, candidates, List.of()
+                    originVec, unitDir, effectiveRange, width, rawConfig.penetrate(), maxTargets,
+                    candidates, List.of(), surfaceOccluded
             );
             for (RayHit hit : trace.hits()) {
                 Entity candidate = candidateMap.get(hit.entityId());

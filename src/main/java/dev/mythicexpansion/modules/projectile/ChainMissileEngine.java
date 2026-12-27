@@ -267,13 +267,11 @@ public final class ChainMissileEngine {
                 }
                 return;
             }
-            Vector curPos = state.getPosition();
-            Location curLoc = new Location(world, curPos.getX(), curPos.getY(), curPos.getZ());
             Map<UUID, Entity> byId = new java.util.HashMap<>();
-            java.util.List<ChainProjectileState.TargetSnapshot> snapshots = new java.util.ArrayList<>();
 
             // Always include the currently locked target via direct UUID lookup, regardless of chainRadius.
             UUID lockedId = state.getCurrentTargetId();
+            ChainProjectileState.TargetSnapshot currentSnapshot = null;
             if (lockedId != null && !excluded.contains(lockedId)) {
                 Entity locked = null;
                 try {
@@ -286,35 +284,40 @@ public final class ChainMissileEngine {
                         && locked.getWorld() != null && locked.getWorld().equals(world)) {
                     Location lLoc = locked instanceof LivingEntity le ? le.getEyeLocation() : locked.getLocation();
                     byId.put(lockedId, locked);
-                    snapshots.add(new ChainProjectileState.TargetSnapshot(
-                            lockedId, world.getName(), lLoc.toVector(), true));
+                    currentSnapshot = new ChainProjectileState.TargetSnapshot(
+                            lockedId, world.getName(), lLoc.toVector(), true);
                 }
             }
 
-            // Query chainRadius only for discovering next-hop / retarget candidates.
+            // Query chainRadius lazily only when retargeting mid-flight or searching from an impact point.
             double r = cfg.chainRadius();
-            Collection<Entity> nearby = world.getNearbyEntities(curLoc, r, r, r);
-            for (Entity cand : nearby) {
-                if (cand == null || !cand.isValid() || cand.isDead()) continue;
-                UUID cid = cand.getUniqueId();
-                if (excluded.contains(cid) || byId.containsKey(cid)) continue;
-                if (conditionEvaluator != null && cfg.hitConditions() != null) {
-                    AbstractEntity abs = BukkitAdapter.adapt(cand);
-                    VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(meta, abs);
-                    var evalCtx = new TargeterConditionEvaluator.EntityEvalContext(
-                            cand, curLoc, ctx, e -> MythicBukkit.inst().getMobManager().isMythicMob(e));
-                    if (!conditionEvaluator.testEntity(cfg.hitConditions(), evalCtx)) {
-                        continue;
+            java.util.function.Function<Vector, Collection<ChainProjectileState.TargetSnapshot>> candidateLookup = searchPos -> {
+                Location searchLoc = new Location(world, searchPos.getX(), searchPos.getY(), searchPos.getZ());
+                java.util.List<ChainProjectileState.TargetSnapshot> found = new java.util.ArrayList<>();
+                Collection<Entity> nearby = world.getNearbyEntities(searchLoc, r, r, r);
+                for (Entity cand : nearby) {
+                    if (cand == null || !cand.isValid() || cand.isDead()) continue;
+                    UUID cid = cand.getUniqueId();
+                    if (excluded.contains(cid) || byId.containsKey(cid)) continue;
+                    if (conditionEvaluator != null && cfg.hitConditions() != null) {
+                        AbstractEntity abs = BukkitAdapter.adapt(cand);
+                        VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(meta, abs);
+                        var evalCtx = new TargeterConditionEvaluator.EntityEvalContext(
+                                cand, searchLoc, ctx, e -> MythicBukkit.inst().getMobManager().isMythicMob(e));
+                        if (!conditionEvaluator.testEntity(cfg.hitConditions(), evalCtx)) {
+                            continue;
+                        }
                     }
+                    Location cLoc = cand instanceof LivingEntity le ? le.getEyeLocation() : cand.getLocation();
+                    byId.put(cid, cand);
+                    found.add(new ChainProjectileState.TargetSnapshot(
+                            cid, world.getName(), cLoc.toVector(), true));
                 }
-                Location cLoc = cand instanceof LivingEntity le ? le.getEyeLocation() : cand.getLocation();
-                byId.put(cid, cand);
-                snapshots.add(new ChainProjectileState.TargetSnapshot(
-                        cid, world.getName(), cLoc.toVector(), true));
-            }
+                return found;
+            };
 
             Vector prevPos = state.getPosition();
-            ChainProjectileState.StepResult step = state.step(snapshots);
+            ChainProjectileState.StepResult step = state.step(currentSnapshot, candidateLookup);
             UUID nextLockedId = state.getCurrentTargetId();
             if (nextLockedId != null) {
                 Entity resolvedNext = byId.get(nextLockedId);

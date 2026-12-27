@@ -100,11 +100,23 @@ public final class ChainProjectileState {
      * is {@code true} strictly once over the projectile's lifetime.
      */
     public StepResult step(Collection<TargetSnapshot> candidates) {
+        return step(findById(candidates, currentTargetId), ignoredPos -> candidates);
+    }
+
+    /**
+     * Advances the projectile by one simulation step using direct lookup of the currently locked target
+     * and lazy candidate discovery invoked strictly when retargeting after target loss (centered at
+     * current position) or selecting the next chain hop after impact (centered at the hit position).
+     */
+    public StepResult step(
+            TargetSnapshot currentTarget,
+            java.util.function.Function<Vector, Collection<TargetSnapshot>> candidateLookup
+    ) {
         if (ended) {
             return new StepResult(false, null, false, null, false, finishReason);
         }
 
-        TargetSnapshot current = findById(candidates, currentTargetId);
+        TargetSnapshot current = currentTarget;
         boolean retargeted = false;
         UUID newTargetId = null;
 
@@ -112,7 +124,10 @@ public final class ChainProjectileState {
             if (!allowRetargetOnTargetLoss) {
                 return finish(false, null, false, null, FinishReason.TARGET_LOST);
             }
-            TargetSnapshot replacement = findNearestUnvisited(candidates);
+            Collection<TargetSnapshot> retargetCandidates = candidateLookup != null
+                    ? candidateLookup.apply(position.clone())
+                    : java.util.List.of();
+            TargetSnapshot replacement = findNearestUnvisited(retargetCandidates, position);
             if (replacement == null) {
                 return finish(false, null, false, null, FinishReason.NO_TARGET);
             }
@@ -132,7 +147,7 @@ public final class ChainProjectileState {
             }
             remainingDistance = Math.max(0.0, remainingDistance - distToTarget);
             position = targetPos.clone();
-            return registerImpact(current, candidates, retargeted, newTargetId);
+            return registerImpact(current, candidateLookup, retargeted, newTargetId);
         }
 
         // HOMING flight mode: advance up to configured speed without exceeding remainingDistance.
@@ -150,7 +165,7 @@ public final class ChainProjectileState {
         remainingDistance = Math.max(0.0, remainingDistance - moveDist);
 
         if (position.distance(targetPos) <= hitRadius) {
-            return registerImpact(current, candidates, retargeted, newTargetId);
+            return registerImpact(current, candidateLookup, retargeted, newTargetId);
         }
         if (remainingDistance <= 1e-9) {
             return finish(false, null, retargeted, newTargetId, FinishReason.OUT_OF_RANGE);
@@ -160,7 +175,7 @@ public final class ChainProjectileState {
 
     private StepResult registerImpact(
             TargetSnapshot hit,
-            Collection<TargetSnapshot> candidates,
+            java.util.function.Function<Vector, Collection<TargetSnapshot>> candidateLookup,
             boolean retargeted,
             UUID retargetedId
     ) {
@@ -172,7 +187,11 @@ public final class ChainProjectileState {
             currentTargetId = null;
             return finish(true, hit.id(), retargeted, retargetedId, FinishReason.MAX_HOPS);
         }
-        TargetSnapshot next = findNearestUnvisited(candidates);
+        Vector searchCenter = hit.position() != null ? hit.position().clone() : position.clone();
+        Collection<TargetSnapshot> nextCandidates = candidateLookup != null
+                ? candidateLookup.apply(searchCenter.clone())
+                : java.util.List.of();
+        TargetSnapshot next = findNearestUnvisited(nextCandidates, searchCenter);
         if (next == null) {
             currentTargetId = null;
             return finish(true, hit.id(), retargeted, retargetedId, FinishReason.NO_TARGET);
@@ -208,15 +227,15 @@ public final class ChainProjectileState {
         return null;
     }
 
-    private TargetSnapshot findNearestUnvisited(Collection<TargetSnapshot> candidates) {
-        if (candidates == null) return null;
+    private TargetSnapshot findNearestUnvisited(Collection<TargetSnapshot> candidates, Vector origin) {
+        if (candidates == null || origin == null) return null;
         double maxSq = chainRadius * chainRadius;
         return candidates.stream()
                 .filter(t -> t != null && t.alive() && t.position() != null && sameWorld(t.worldName()))
                 .filter(t -> allowRehit || !visitedIds.contains(t.id()))
                 .filter(t -> t.id() != null && !t.id().equals(currentTargetId))
-                .filter(t -> position.distanceSquared(t.position()) <= maxSq)
-                .min(Comparator.comparingDouble(t -> position.distanceSquared(t.position())))
+                .filter(t -> origin.distanceSquared(t.position()) <= maxSq)
+                .min(Comparator.comparingDouble(t -> origin.distanceSquared(t.position())))
                 .orElse(null);
     }
 

@@ -168,6 +168,15 @@ public final class PackValidatorEngine {
                         knownSkills.add(skillId.toLowerCase(Locale.ROOT));
                     }
                 }
+            } else if (!isWeaponFile(normalizedPath) && !isMenuFile(normalizedPath)
+                    && !isDialogFile(normalizedPath) && !isPackInfoFile(normalizedPath)) {
+                for (Map.Entry<String, Object> entry : rootMap.entrySet()) {
+                    String skillId = entry.getKey();
+                    if (skillId != null && !skillId.isBlank() && isInlineSkillDefinition(entry.getValue())) {
+                        discoveredSkills.add(skillId);
+                        knownSkills.add(skillId.toLowerCase(Locale.ROOT));
+                    }
+                }
             }
             if (isPackInfoFile(normalizedPath)) {
                 validatePackInfo(file, lines, rootMap, issues);
@@ -403,13 +412,16 @@ public final class PackValidatorEngine {
             int lineNum = i + 1;
 
             Matcher condMatcher = CONDITION_ATTR.matcher(raw);
-            String lowerRaw = raw.toLowerCase(Locale.ROOT);
-            boolean locationTargeter = lowerRaw.contains("@mxlocationsinradius") || lowerRaw.contains("@mxlir");
             while (condMatcher.find()) {
                 String attrKey = condMatcher.group(1);
                 String expr = condMatcher.group(2);
+                String owner = enclosingComponentToken(raw, condMatcher.start());
                 ConditionExpressionParser.ConditionNode node = ConditionExpressionParser.parse(expr);
-                boolean isLocationCond = attrKey.equalsIgnoreCase("blockConditions") || locationTargeter;
+                boolean isLocationCond = attrKey.equalsIgnoreCase("blockConditions")
+                        || owner.equals("@mxlocationsinradius")
+                        || owner.equals("@mxlir")
+                        || ((owner.equals("mxprojectile") || owner.equals("mxbounceprojectile"))
+                        && attrKey.equalsIgnoreCase("stopConditions"));
                 List<String> errs;
                 if (isLocationCond) {
                     errs = conditionEvaluator != null
@@ -498,6 +510,82 @@ public final class PackValidatorEngine {
             }
         }
         return startLine;
+    }
+
+    static String enclosingComponentToken(String line, int attrStart) {
+        if (line == null || attrStart <= 0) {
+            return "";
+        }
+        boolean inQuotes = false;
+        int braceDepth = 0;
+        int openBrace = -1;
+        for (int i = Math.min(attrStart - 1, line.length() - 1); i >= 0; i--) {
+            char c = line.charAt(i);
+            if (c == '"') {
+                inQuotes = !inQuotes;
+            } else if (!inQuotes) {
+                if (c == '}') {
+                    braceDepth++;
+                } else if (c == '{') {
+                    if (braceDepth == 0) {
+                        openBrace = i;
+                        break;
+                    }
+                    braceDepth--;
+                }
+            }
+        }
+        if (openBrace < 0) {
+            return "";
+        }
+        int end = openBrace - 1;
+        while (end >= 0 && (line.charAt(end) == ' ' || line.charAt(end) == '\t')) {
+            end--;
+        }
+        int start = end;
+        while (start >= 0 && isComponentTokenChar(line.charAt(start))) {
+            start--;
+        }
+        return start < end ? line.substring(start + 1, end + 1).toLowerCase(Locale.ROOT) : "";
+    }
+
+    private static boolean isComponentTokenChar(char c) {
+        return (c >= 'a' && c <= 'z')
+                || (c >= 'A' && c <= 'Z')
+                || (c >= '0' && c <= '9')
+                || c == '_' || c == '@' || c == '.' || c == '-';
+    }
+
+    private static boolean isInlineSkillDefinition(Object value) {
+        if (!(value instanceof Map<?, ?> map)) {
+            return false;
+        }
+        Object skills = getValueIgnoreCase(map, "Skills");
+        if (!(skills instanceof List<?>)) {
+            return false;
+        }
+        return !hasKeyIgnoreCase(map, "Type")
+                && !hasKeyIgnoreCase(map, "Id")
+                && !hasKeyIgnoreCase(map, "Material")
+                && !hasKeyIgnoreCase(map, "Drops");
+    }
+
+    private static boolean hasKeyIgnoreCase(Map<?, ?> map, String key) {
+        for (Object k : map.keySet()) {
+            if (k != null && key.equalsIgnoreCase(String.valueOf(k))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static Object getValueIgnoreCase(Map<?, ?> map, String key) {
+        for (Map.Entry<?, ?> e : map.entrySet()) {
+            if (e.getKey() != null && key.equalsIgnoreCase(String.valueOf(e.getKey()))) {
+                return e.getValue();
+            }
+        }
+        return null;
     }
 
     private static boolean isSkillFile(String path) {

@@ -43,8 +43,18 @@ public final class MxExecMechanic implements ITargetedEntitySkill, ITargetedLoca
 
     private final VariableResolver variableResolver;
     private final TargeterConditionEvaluator conditionEvaluator;
+    private final dev.mythicexpansion.modules.pin.PinEngine pinEngine;
     private final String rawLine;
     private final String originRaw;
+    private final String originModeRaw;
+    private final String emptyOriginPolicyRaw;
+    private final boolean requireSameWorld;
+    private final String oxExpr;
+    private final String oyExpr;
+    private final String ozExpr;
+    private final String forwardExpr;
+    private final String sideExpr;
+    private final String upExpr;
     private final String conditionsRaw;
 
     public MxExecMechanic(
@@ -52,10 +62,29 @@ public final class MxExecMechanic implements ITargetedEntitySkill, ITargetedLoca
             TargeterConditionEvaluator conditionEvaluator,
             MythicLineConfig mlc
     ) {
+        this(variableResolver, conditionEvaluator, null, mlc);
+    }
+
+    public MxExecMechanic(
+            VariableResolver variableResolver,
+            TargeterConditionEvaluator conditionEvaluator,
+            dev.mythicexpansion.modules.pin.PinEngine pinEngine,
+            MythicLineConfig mlc
+    ) {
         this.variableResolver = variableResolver;
         this.conditionEvaluator = conditionEvaluator;
+        this.pinEngine = pinEngine;
         this.rawLine = mlc.getString(new String[]{"line", "skillLine", "mechanic", "m"}, "");
         this.originRaw = mlc.getString(new String[]{"origin", "origintype"}, "");
+        this.originModeRaw = mlc.getString(new String[]{"originMode", "originSelect", "om"}, "FIRST");
+        this.emptyOriginPolicyRaw = mlc.getString(new String[]{"onEmptyOrigin", "emptyOrigin"}, "FALLBACK_CURRENT");
+        this.requireSameWorld = mlc.getBoolean(new String[]{"sameWorld", "requireSameWorld"}, false);
+        this.oxExpr = mlc.getString(new String[]{"ox", "xOffset"}, "0");
+        this.oyExpr = mlc.getString(new String[]{"oy", "yOffset"}, "0");
+        this.ozExpr = mlc.getString(new String[]{"oz", "zOffset"}, "0");
+        this.forwardExpr = mlc.getString(new String[]{"forward", "forwardOffset"}, "0");
+        this.sideExpr = mlc.getString(new String[]{"side", "sideOffset"}, "0");
+        this.upExpr = mlc.getString(new String[]{"up", "upOffset"}, "0");
         this.conditionsRaw = mlc.getString(new String[]{"conditions", "cond", "c"}, "");
     }
 
@@ -159,6 +188,36 @@ public final class MxExecMechanic implements ITargetedEntitySkill, ITargetedLoca
             }
         }
 
+        List<Location> resolvedOrigins = List.of();
+        if (!originRaw.isBlank()) {
+            String resolvedOrigin = variableResolver != null ? variableResolver.resolveString(originRaw, ctx).trim() : originRaw.trim();
+            double ox = variableResolver != null ? variableResolver.resolveDouble(oxExpr, ctx, 0.0) : 0.0;
+            double oy = variableResolver != null ? variableResolver.resolveDouble(oyExpr, ctx, 0.0) : 0.0;
+            double oz = variableResolver != null ? variableResolver.resolveDouble(ozExpr, ctx, 0.0) : 0.0;
+            double fwd = variableResolver != null ? variableResolver.resolveDouble(forwardExpr, ctx, 0.0) : 0.0;
+            double side = variableResolver != null ? variableResolver.resolveDouble(sideExpr, ctx, 0.0) : 0.0;
+            double up = variableResolver != null ? variableResolver.resolveDouble(upExpr, ctx, 0.0) : 0.0;
+            OriginSpec spec = OriginSpec.parse(
+                    resolvedOrigin, null, ox, oy, oz, fwd, side, up,
+                    originModeRaw, emptyOriginPolicyRaw, requireSameWorld
+            );
+            Location curOrigin = data.getOrigin() != null ? MythicMobsContextBuilder.adaptLocation(data.getOrigin()) : casterLoc;
+            Entity casterBukkit = caster != null ? caster.getBukkitEntity() : null;
+            Entity targetBukkit = targetEntity != null ? targetEntity.getBukkitEntity() : null;
+            org.bukkit.World refWorld = casterBukkit != null && casterBukkit.getWorld() != null
+                    ? casterBukkit.getWorld()
+                    : (curOrigin != null ? curOrigin.getWorld() : null);
+            OriginResolver.TargeterOriginProvider provider = spec.type() == OriginSpec.OriginType.TARGETER
+                    ? new MythicTargeterOriginProvider(data) : null;
+            resolvedOrigins = OriginResolver.resolveAll(
+                    spec, curOrigin, casterBukkit, targetBukkit, provider,
+                    OriginResolver.fromPinEngine(pinEngine, refWorld)
+            );
+            if (resolvedOrigins.isEmpty()) {
+                return SkillResult.INVALID_TARGET;
+            }
+        }
+
         String resolved = resolveLine(rawLine, variableResolver, ctx, yaw, pitch);
         if (resolved.isBlank()) {
             return SkillResult.INVALID_CONFIG;
@@ -180,23 +239,8 @@ public final class MxExecMechanic implements ITargetedEntitySkill, ITargetedLoca
             locs.add(targetLocation);
             clone.setLocationTargets(locs);
         }
-        if (!originRaw.isBlank()) {
-            String resolvedOrigin = variableResolver != null ? variableResolver.resolveString(originRaw, ctx).trim() : originRaw.trim();
-            OriginSpec spec = OriginSpec.parse(
-                    resolvedOrigin, null, 0, 0, 0, 0, 0, 0, "FIRST", "FALLBACK_CURRENT", false
-            );
-            Location curOrigin = clone.getOrigin() != null ? MythicMobsContextBuilder.adaptLocation(clone.getOrigin()) : casterLoc;
-            OriginResolver.TargeterOriginProvider provider = spec.type() == OriginSpec.OriginType.TARGETER
-                    ? new MythicTargeterOriginProvider(clone) : null;
-            List<Location> origins = OriginResolver.resolveAll(
-                    spec, curOrigin,
-                    caster != null ? caster.getBukkitEntity() : null,
-                    targetEntity != null ? targetEntity.getBukkitEntity() : null,
-                    provider
-            );
-            if (!origins.isEmpty()) {
-                clone.setOrigin(BukkitAdapter.adapt(origins.get(0)));
-            }
+        if (!resolvedOrigins.isEmpty()) {
+            clone.setOrigin(BukkitAdapter.adapt(resolvedOrigins.get(0)));
         }
 
         boolean ok = mechanic.execute(clone);

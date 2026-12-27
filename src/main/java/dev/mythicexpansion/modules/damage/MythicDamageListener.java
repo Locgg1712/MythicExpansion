@@ -35,6 +35,9 @@ public final class MythicDamageListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onMythicDamage(MythicDamageEvent event) {
+        if (event.isCancelled()) {
+            return;
+        }
         AbstractEntity target = event.getTarget();
         if (target == null) return;
         if (damageEngine.getGuard().isGuarded(target.getUniqueId())) {
@@ -51,9 +54,13 @@ public final class MythicDamageListener implements Listener {
             return;
         }
 
-        String victimMobType = MythicBukkit.inst().getMobManager().getActiveMob(target.getUniqueId())
-                .map(ActiveMob::getMobType)
-                .orElse(null);
+        String victimMobType = null;
+        MythicBukkit mythic = MythicBukkit.inst();
+        if (mythic != null && mythic.getMobManager() != null) {
+            victimMobType = mythic.getMobManager().getActiveMob(target.getUniqueId())
+                    .map(ActiveMob::getMobType)
+                    .orElse(null);
+        }
 
         DamageModifierProfile profile = damageEngine.resolveProfile(target.getUniqueId(), victimMobType);
         DamageElement element = hasElement ? DamageElement.of(elementName) : DamageElement.PHYSICAL;
@@ -96,7 +103,9 @@ public final class MythicDamageListener implements Listener {
         damageEngine.recordAudit(new DamageAuditEntry(
                 req.castId(), damageEngine.currentTimeMillis(), req.attackerId(), req.victimId(),
                 req.sourceTag(), element, result.finalDamage(), result.immune(),
-                result.absorbedAmount(), 0.0, shield.chargesConsumed()
+                result.absorbedAmount(),
+                result.immune() ? 0.0 : DamageAuditEntry.UNMEASURED_HEALTH_LOSS,
+                shield.chargesConsumed()
         ));
         triggerAuraSkills(event, target, shield.triggeredSkills(), result.finalDamage(), element.id());
     }

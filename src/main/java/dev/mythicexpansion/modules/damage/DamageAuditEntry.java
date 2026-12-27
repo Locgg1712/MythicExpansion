@@ -18,4 +18,11 @@ public record DamageAuditEntry(
         double absorbedDamage,
         double actualHealthLost,
         int shieldChargesConsumed
-) {}
+) {
+    /** Sentinel used when health loss has not yet been measured (e.g. inside MythicDamageEvent prior to application). */
+    public static final double UNMEASURED_HEALTH_LOSS = Double.NaN;
+
+    public boolean isActualHealthLostMeasured() {
+        return Double.isFinite(actualHealthLost) && actualHealthLost >= 0.0;
+    }
+}

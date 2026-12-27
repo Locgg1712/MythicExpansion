@@ -88,6 +88,7 @@ public final class MxMathMechanic implements ITargetedEntitySkill, INoTargetSkil
     public static final class MxOriginMechanic implements ITargetedEntitySkill, INoTargetSkill {
 
         private final VariableResolver variableResolver;
+        private final dev.mythicexpansion.modules.pin.PinEngine pinEngine;
         private final String originTypeRaw;
         private final String originModeRaw;
         private final String emptyOriginPolicyRaw;
@@ -101,7 +102,16 @@ public final class MxMathMechanic implements ITargetedEntitySkill, INoTargetSkil
         private final String upExpr;
 
         public MxOriginMechanic(VariableResolver variableResolver, MythicLineConfig config) {
+            this(variableResolver, null, config);
+        }
+
+        public MxOriginMechanic(
+                VariableResolver variableResolver,
+                dev.mythicexpansion.modules.pin.PinEngine pinEngine,
+                MythicLineConfig config
+        ) {
             this.variableResolver = variableResolver;
+            this.pinEngine = pinEngine;
             this.originTypeRaw = config.getString(new String[]{"type", "origin", "mode"}, "CASTER");
             this.originModeRaw = config.getString(new String[]{"originMode", "select", "om"}, "FIRST");
             this.emptyOriginPolicyRaw = config.getString(new String[]{"onEmptyOrigin", "emptyOrigin"}, "FALLBACK_CURRENT");
@@ -146,9 +156,13 @@ public final class MxMathMechanic implements ITargetedEntitySkill, INoTargetSkil
                     ? data.getCaster().getEntity().getBukkitEntity()
                     : null;
             Entity targetBukkit = target != null ? target.getBukkitEntity() : null;
+            org.bukkit.World refWorld = caster != null && caster.getWorld() != null
+                    ? caster.getWorld()
+                    : (current != null ? current.getWorld() : null);
             Location resolved = OriginResolver.resolve(
                     spec, current, caster, targetBukkit,
-                    new dev.mythicexpansion.core.integration.MythicTargeterOriginProvider(data)
+                    new dev.mythicexpansion.core.integration.MythicTargeterOriginProvider(data),
+                    OriginResolver.fromPinEngine(pinEngine, refWorld)
             );
             if (resolved == null) {
                 return SkillResult.INVALID_TARGET;

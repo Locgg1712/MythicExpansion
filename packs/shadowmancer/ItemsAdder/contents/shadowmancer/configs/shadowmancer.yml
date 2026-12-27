@@ -1,0 +1,98 @@
+info:
+  namespace: shadowmancer
+items:
+  orb_of_shadowmancer:
+    display_name: "&5&lOrb of Shadowmancer &7[&dMonarch&7]"
+    permission: shadowmancer.use
+    lore:
+      - "&7Quả cầu hắc ám triệu hồi quân đoàn bóng tối."
+      - "&5Passive: &fDark Monarch &8(Spirit orbit & curse)"
+      - "&bLMB: &fShadow Burst &8| &bRMB: &fShadow Teleport / Recall"
+      - "&b2x Shift: &fShadow Knight &8| &bShift+RMB: &fShadow Archer"
+      - "&bHold Shift: &fBlades of Shadow &8| &5Shift+LMB: &fShadow Dragon"
+    resource:
+      material: ECHO_SHARD
+      generate: false
+      model_path: item/orb_of_shadowmancer
+    durability:
+      unbreakable: true
+    attribute_modifiers:
+      mainhand:
+        attackDamage: 7.0
+        attackSpeed: 1.6
+
+  shiny_orb_of_shadowmancer:
+    display_name: "&d&lShiny Orb of Shadowmancer &e[&bAwakened&e]"
+    permission: shadowmancer.use
+    lore:
+      - "&7Phiên bản thức tỉnh ánh kim & lõi quang phổ xanh."
+      - "&5Passive: &fDark Monarch &8| &d+15% Void & Fire Scaling"
+    resource:
+      material: ECHO_SHARD
+      generate: false
+      model_path: item/shiny_orb_of_shadowmancer
+    durability:
+      unbreakable: true
+    attribute_modifiers:
+      mainhand:
+        attackDamage: 8.5
+        attackSpeed: 1.75
+
+  orb_of_shadowmancer_nocool:
+    display_name: "&5&lOrb of Shadowmancer &8(&eNo Cooldown Test&8)"
+    permission: shadowmancer.admin
+    lore:
+      - "&ePhiên bản test không hồi chiêu cho đủ 7 kỹ năng."
+    resource:
+      material: ECHO_SHARD
+      generate: false
+      model_path: item/orb_of_shadowmancer
+    durability:
+      unbreakable: true
+    attribute_modifiers:
+      mainhand:
+        attackDamage: 10.0
+        attackSpeed: 2.0
+
+  icon_dark_monarch:
+    display_name: "&5Dark Monarch"
+    resource:
+      material: PAPER
+      generate: true
+      textures: [item/icons/icon_dark_monarch]
+  icon_shadow_burst:
+    display_name: "&dShadow Burst"
+    resource:
+      material: PAPER
+      generate: true
+      textures: [item/icons/icon_shadow_burst]
+  icon_shadow_teleport:
+    display_name: "&dShadow Teleport"
+    resource:
+      material: PAPER
+      generate: true
+      textures: [item/icons/icon_shadow_teleport]
+  icon_shadow_knight:
+    display_name: "&5Shadow Knight"
+    resource:
+      material: PAPER
+      generate: true
+      textures: [item/icons/icon_shadow_knight]
+  icon_shadow_archer:
+    display_name: "&5Shadow Archer"
+    resource:
+      material: PAPER
+      generate: true
+      textures: [item/icons/icon_shadow_archer]
+  icon_blades_of_shadow:
+    display_name: "&5Blades of Shadow"
+    resource:
+      material: PAPER
+      generate: true
+      textures: [item/icons/icon_blades_of_shadow]
+  icon_shadow_dragon:
+    display_name: "&dShadow Dragon"
+    resource:
+      material: PAPER
+      generate: true
+      textures: [item/icons/icon_shadow_dragon]

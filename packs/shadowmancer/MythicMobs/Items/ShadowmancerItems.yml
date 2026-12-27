@@ -1,0 +1,71 @@
+# MythicMobs Free Items — Shadowmancer Class Pack
+# Copy into plugins/MythicMobs/Items/ShadowmancerItems.yml
+# Compatible with Vanilla Paper 1.21.4-26.x resource pack OR ItemsAdder 4.x (no MMOItems/MythicLib required!)
+
+OrbOfShadowmancer:
+  Id: ECHO_SHARD
+  Display: '&5&lOrb of Shadowmancer &7[&dMonarch&7]'
+  Lore:
+    - '&7A conduit of void shadows that commands an undead vanguard.'
+    - '&8'
+    - '&5✦ Dark Monarch &8(Passive)&7: Orbiting spirit curses & levitates attackers'
+    - '&d✦ Shadow Burst &8(LMB)&7: Surface shadow eruption'
+    - '&d✦ Shadow Teleport &8(RMB)&7: Leave shadow imprint & blink; recast to recall'
+    - '&5✦ Shadow Knight &8(2x Shift)&7: 2 spear slashes + spinning airborne blow'
+    - '&5✦ Shadow Archer &8(Shift+RMB)&7: 3 shadow arrows creating slowing waves'
+    - '&5✦ Blades of Shadow &8(Hold Shift)&7: 5 cascading blades + slowing waves'
+    - '&d✦ Shadow Dragon &8(Shift+LMB)&7: Mount dragon; hold RMB for fire breath'
+  Options:
+    ItemModel: shadowmancer:orb_of_shadowmancer
+    Unbreakable: true
+    HideFlags: true
+  Attributes:
+    MainHand:
+      Damage: 7
+      AttackSpeed: -2.4
+  MythicExpansion:
+    Attributes:
+      MainHand:
+        MovementSpeed: "0.03 MULTIPLY"
+
+ShinyOrbOfShadowmancer:
+  Id: ECHO_SHARD
+  Display: '&d&lShiny Orb of Shadowmancer &e[&bAwakened&e]'
+  Lore:
+    - '&7Awakened royal-gold filigree orb with radiant spectral core.'
+    - '&8'
+    - '&e✦ Reduced cooldowns across all 7 Shadowmancer skills'
+    - '&5✦ Dark Monarch &8(Passive)&7: Orbiting spirit curses & levitates attackers'
+    - '&d✦ Shadow Burst &8(LMB)&7: Surface shadow eruption'
+    - '&d✦ Shadow Teleport &8(RMB)&7: Leave shadow imprint & blink; recast to recall'
+    - '&5✦ Shadow Knight &8(2x Shift)&7: 2 spear slashes + spinning airborne blow'
+    - '&5✦ Shadow Archer &8(Shift+RMB)&7: 3 shadow arrows creating slowing waves'
+    - '&5✦ Blades of Shadow &8(Hold Shift)&7: 5 cascading blades + slowing waves'
+    - '&d✦ Shadow Dragon &8(Shift+LMB)&7: Mount dragon; hold RMB for fire breath'
+  Options:
+    ItemModel: shadowmancer:shiny_orb_of_shadowmancer
+    Unbreakable: true
+    HideFlags: true
+  Attributes:
+    MainHand:
+      Damage: 8.5
+      AttackSpeed: -2.2
+  MythicExpansion:
+    Attributes:
+      MainHand:
+        MovementSpeed: "0.05 MULTIPLY"
+
+OrbOfShadowmancer_NoCool:
+  Id: ECHO_SHARD
+  Display: '&5&lOrb of Shadowmancer &8(&eNo Cooldown Test&8)'
+  Lore:
+    - '&eNo-cooldown showcase version for testing all 7 skills.'
+    - '&dIncludes Shadow Teleport recall & Shadow Dragon form lock.'
+  Options:
+    ItemModel: shadowmancer:orb_of_shadowmancer
+    Unbreakable: true
+    HideFlags: true
+  Attributes:
+    MainHand:
+      Damage: 10
+      AttackSpeed: -2.0

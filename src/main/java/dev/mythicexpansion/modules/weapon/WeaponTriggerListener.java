@@ -7,11 +7,13 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerToggleSneakEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.plugin.Plugin;
 import dev.mythicexpansion.core.scheduler.SchedulerAdapter;
+import dev.mythicexpansion.modules.combat.CombatStateEngine;
 
 import java.util.Optional;
 import java.util.Set;
@@ -32,6 +34,7 @@ public final class WeaponTriggerListener implements Listener {
     private final Set<UUID> activeHolders = ConcurrentHashMap.newKeySet();
     private SchedulerAdapter.CancellableTask holdTask;
     private SchedulerAdapter schedulerAdapter = new SchedulerAdapter();
+    private CombatStateEngine combatStateEngine;
 
     public WeaponTriggerListener(
             Plugin plugin,
@@ -47,6 +50,10 @@ public final class WeaponTriggerListener implements Listener {
 
     public void setSchedulerAdapter(SchedulerAdapter schedulerAdapter) {
         if (schedulerAdapter != null) this.schedulerAdapter = schedulerAdapter;
+    }
+
+    public void setCombatStateEngine(CombatStateEngine combatStateEngine) {
+        this.combatStateEngine = combatStateEngine;
     }
 
     public void startHoldTask() {
@@ -130,11 +137,31 @@ public final class WeaponTriggerListener implements Listener {
         }
     }
 
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onItemHeld(PlayerItemHeldEvent event) {
+        if (event.getNewSlot() == event.getPreviousSlot()) {
+            return;
+        }
+        Player player = event.getPlayer();
+        UUID pid = player.getUniqueId();
+        cooldownManager.cancelHoldShift(pid);
+        activeHolders.remove(pid);
+        if (combatStateEngine != null) {
+            String newWeaponId = registry.resolveItem(player.getInventory().getItem(event.getNewSlot()))
+                    .map(WeaponDefinition::id)
+                    .orElse("");
+            combatStateEngine.onWeaponSwap(pid, newWeaponId);
+        }
+    }
+
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         UUID pid = event.getPlayer().getUniqueId();
         cooldownManager.clearPlayer(pid);
         activeHolders.remove(pid);
+        if (combatStateEngine != null) {
+            combatStateEngine.clearPlayer(pid);
+        }
     }
 
     private void tickHolders() {

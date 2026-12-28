@@ -121,6 +121,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
     private WeaponCooldownManager weaponCooldownManager;
     private WeaponSkillEngine weaponSkillEngine;
     private WeaponTriggerListener weaponTriggerListener;
+    private dev.mythicexpansion.modules.combat.CombatStateEngine combatStateEngine;
     private GuiManager guiManager;
     private MythicMobsComponentRegistrar registrar;
 
@@ -205,8 +206,10 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         this.weaponSkillEngine.setLogger(getLogger());
         this.weaponSkillEngine.setSkillTraceEngine(skillTraceEngine);
         this.skillTraceEngine.setLateFailureListener(weaponSkillEngine::recordLateFailure);
+        this.combatStateEngine = new dev.mythicexpansion.modules.combat.CombatStateEngine();
         this.weaponTriggerListener = new WeaponTriggerListener(this, weaponRegistry, weaponCooldownManager, weaponSkillEngine);
         this.weaponTriggerListener.setSchedulerAdapter(schedulerAdapter);
+        this.weaponTriggerListener.setCombatStateEngine(combatStateEngine);
         int loadedWeapons = loadWeapons();
         int loadedMenus = loadMenus(true);
         int loadedDialogs = loadDialogs(true);
@@ -277,6 +280,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         if (weaponCooldownManager != null) weaponCooldownManager.clearAll();
         if (weaponSkillEngine != null) weaponSkillEngine.clearAllDiagnostics();
         if (skillTraceEngine != null) skillTraceEngine.clearAll();
+        if (combatStateEngine != null) combatStateEngine.clearAll();
         if (commandSkillEngine != null) commandSkillEngine.clearAll();
         if (customMenuEngine != null) {
             customMenuEngine.shutdown();
@@ -538,6 +542,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         }
         if (pinEngine != null) pinEngine.clearOwner(id);
         if (skillTraceEngine != null) skillTraceEngine.clearPlayer(id);
+        if (combatStateEngine != null) combatStateEngine.clearPlayer(id);
         if (auraEngine != null) auraEngine.clearEntity(id);
         if (mobScalingListener != null) mobScalingListener.removeEntity(id);
         variableStore.clearEntity(id);
@@ -550,6 +555,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
     public SchedulerAdapter getSchedulerAdapter() { return schedulerAdapter; }
     public dev.mythicexpansion.core.perf.EngineProfiler getEngineProfiler() { return engineProfiler; }
     public dev.mythicexpansion.core.debug.SkillTraceEngine getSkillTraceEngine() { return skillTraceEngine; }
+    public dev.mythicexpansion.modules.combat.CombatStateEngine getCombatStateEngine() { return combatStateEngine; }
     public AsyncAiSnapshotExecutor getAsyncAiExecutor() { return asyncAiExecutor; }
     public ComponentRegistry getComponentRegistry() { return componentRegistry; }
     public PlaceholderApiBridge getPapiBridge() { return papiBridge; }

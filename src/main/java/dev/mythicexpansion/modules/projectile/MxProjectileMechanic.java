@@ -52,6 +52,7 @@ public final class MxProjectileMechanic implements ITargetedEntitySkill, ITarget
     private final boolean homing;
     private final double homingStrength;
     private final double homingRadius;
+    private final double maxTurnDegPerTick;
     private final boolean targetSwitch;
     private final double hitRadius;
     private final String damageExpr;
@@ -108,6 +109,8 @@ public final class MxProjectileMechanic implements ITargetedEntitySkill, ITarget
         this.homing = config.getBoolean(new String[]{"homing", "h"}, false);
         this.homingStrength = config.getDouble(new String[]{"homingStrength", "hs"}, 0.2);
         this.homingRadius = config.getDouble(new String[]{"homingRadius", "hr"}, 12.0);
+        this.maxTurnDegPerTick = Math.max(0.0, Math.min(180.0,
+                config.getDouble(new String[]{"maxTurnDeg", "maxTurnRate", "turnLimit"}, 0.0)));
         this.targetSwitch = config.getBoolean(new String[]{"targetSwitch", "switchTarget"}, false);
         this.hitRadius = config.getDouble(new String[]{"horizontalRadius", "hRadius", "hR", "hitRadius", "hradius", "radius", "r"}, 0.75);
         this.damageExpr = config.getString(new String[]{"damage", "amount"}, "0");
@@ -254,7 +257,8 @@ public final class MxProjectileMechanic implements ITargetedEntitySkill, ITarget
                 hugSurface,
                 immuneDelayTicks,
                 stopConditions,
-                blockConditions
+                blockConditions,
+                maxTurnDegPerTick
         );
 
         boolean launched = projectileEngine.launch(data, start, direction, targetEntity, projCfg);

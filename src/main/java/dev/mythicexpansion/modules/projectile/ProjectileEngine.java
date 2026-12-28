@@ -144,7 +144,8 @@ public final class ProjectileEngine {
                 rawConfig.hugSurface(),
                 Math.max(0, rawConfig.immuneDelayTicks()),
                 rawConfig.stopConditions(),
-                rawConfig.blockConditions()
+                rawConfig.blockConditions(),
+                Math.max(0.0, Math.min(180.0, rawConfig.maxTurnDegPerTick()))
         );
         Vector vel = direction.lengthSquared() < 1e-8
                 ? new Vector(0, 0, clamped.velocity())
@@ -256,6 +257,150 @@ public final class ProjectileEngine {
         }
     }
 
+    public record BlockSweepHit(Location hitLocation, Block block, Vector normal, double distance) {}
+
+    /**
+     * Steers {@code velocity} toward {@code targetPos} while preserving speed and clamping
+     * the per-tick angular deflection to {@code maxTurnDegPerTick} when positive.
+     */
+    public static Vector steerWithTurnLimit(
+            Vector velocity,
+            Vector currentPos,
+            Vector targetPos,
+            double homingStrength,
+            double maxTurnDegPerTick
+    ) {
+        if (velocity == null || currentPos == null || targetPos == null) {
+            return velocity == null ? new Vector() : velocity.clone();
+        }
+        if (maxTurnDegPerTick <= 0.0) {
+            return BouncePhysics.steerHoming(velocity, currentPos, targetPos, homingStrength);
+        }
+        double speed = velocity.length();
+        if (speed < 1e-8 || homingStrength <= 0.0) {
+            return velocity.clone();
+        }
+        Vector desiredDelta = targetPos.clone().subtract(currentPos);
+        if (desiredDelta.lengthSquared() < 1e-8) {
+            return velocity.clone();
+        }
+        Vector currentDir = velocity.clone().normalize();
+        Vector desiredDir = desiredDelta.normalize();
+        double dot = Math.max(-1.0, Math.min(1.0, currentDir.dot(desiredDir)));
+        double angleRad = Math.acos(dot);
+        if (angleRad < 1e-6) {
+            return currentDir.multiply(speed);
+        }
+        double maxRad = Math.toRadians(Math.min(180.0, maxTurnDegPerTick));
+        double stepRad = Math.min(maxRad, angleRad * Math.max(0.0, Math.min(1.0, homingStrength)));
+        Vector axis = currentDir.clone().crossProduct(desiredDir);
+        if (axis.lengthSquared() < 1e-10) {
+            // Antiparallel 180-degree turn: pick an arbitrary perpendicular axis.
+            Vector ref = Math.abs(currentDir.getY()) < 0.9 ? new Vector(0, 1, 0) : new Vector(1, 0, 0);
+            axis = currentDir.clone().crossProduct(ref);
+        }
+        axis.normalize();
+        // Rodrigues' rotation formula around unit axis by stepRad
+        double cos = Math.cos(stepRad);
+        double sin = Math.sin(stepRad);
+        Vector rotated = currentDir.clone().multiply(cos)
+                .add(axis.clone().crossProduct(currentDir).multiply(sin))
+                .add(axis.clone().multiply(axis.dot(currentDir) * (1.0 - cos)));
+        return rotated.normalize().multiply(speed);
+    }
+
+    /**
+     * Exact 3D Amanatides-Woo DDA voxel sweep from {@code start} along {@code delta} returning
+     * the first solid block satisfying {@code blockConditions}, or {@code null} when clear.
+     */
+    public static BlockSweepHit sweepFirstSolidBlock(
+            World world,
+            Location start,
+            Vector delta,
+            ProjectileConfig config,
+            TargeterConditionEvaluator eval
+    ) {
+        if (world == null || start == null || delta == null || config == null || !config.stopAtBlock()) {
+            return null;
+        }
+        double totalDist = delta.length();
+        if (totalDist < 1e-8) {
+            return null;
+        }
+        double dx = delta.getX() / totalDist;
+        double dy = delta.getY() / totalDist;
+        double dz = delta.getZ() / totalDist;
+
+        int x = (int) Math.floor(start.getX());
+        int y = (int) Math.floor(start.getY());
+        int z = (int) Math.floor(start.getZ());
+
+        int stepX = dx > 0 ? 1 : (dx < 0 ? -1 : 0);
+        int stepY = dy > 0 ? 1 : (dy < 0 ? -1 : 0);
+        int stepZ = dz > 0 ? 1 : (dz < 0 ? -1 : 0);
+
+        double tDeltaX = stepX != 0 ? Math.abs(1.0 / dx) : Double.POSITIVE_INFINITY;
+        double tDeltaY = stepY != 0 ? Math.abs(1.0 / dy) : Double.POSITIVE_INFINITY;
+        double tDeltaZ = stepZ != 0 ? Math.abs(1.0 / dz) : Double.POSITIVE_INFINITY;
+
+        double tMaxX = stepX > 0 ? ((x + 1.0 - start.getX()) / dx)
+                : (stepX < 0 ? ((x - start.getX()) / dx) : Double.POSITIVE_INFINITY);
+        double tMaxY = stepY > 0 ? ((y + 1.0 - start.getY()) / dy)
+                : (stepY < 0 ? ((y - start.getY()) / dy) : Double.POSITIVE_INFINITY);
+        double tMaxZ = stepZ > 0 ? ((z + 1.0 - start.getZ()) / dz)
+                : (stepZ < 0 ? ((z - start.getZ()) / dz) : Double.POSITIVE_INFINITY);
+
+        double t = 0.0;
+        Vector lastNormal = new Vector(0, 1, 0);
+        int maxIterations = Math.max(4, (int) Math.ceil(totalDist) * 3 + 4);
+        for (int i = 0; i < maxIterations && t <= totalDist + 1e-9; i++) {
+            Block block = world.getBlockAt(x, y, z);
+            if (block != null && block.getType().isSolid()
+                    && shouldCollideWithBlock(config.blockConditions(), block.getLocation(), eval)) {
+                double hitDist = Math.max(0.0, Math.min(totalDist, t));
+                Location hitLoc = start.clone().add(dx * hitDist, dy * hitDist, dz * hitDist);
+                return new BlockSweepHit(hitLoc, block, lastNormal.clone(), hitDist);
+            }
+            if (tMaxX <= tMaxY && tMaxX <= tMaxZ) {
+                t = tMaxX;
+                tMaxX += tDeltaX;
+                x += stepX;
+                lastNormal = new Vector(-stepX, 0, 0);
+            } else if (tMaxY <= tMaxZ) {
+                t = tMaxY;
+                tMaxY += tDeltaY;
+                y += stepY;
+                lastNormal = new Vector(0, -stepY, 0);
+            } else {
+                t = tMaxZ;
+                tMaxZ += tDeltaZ;
+                z += stepZ;
+                lastNormal = new Vector(0, 0, -stepZ);
+            }
+        }
+        return null;
+    }
+
+    private static double pointToSegmentDistance(Vector point, Vector segStart, Vector segEnd) {
+        Vector ab = segEnd.clone().subtract(segStart);
+        double lenSq = ab.lengthSquared();
+        if (lenSq < 1e-12) {
+            return point.distance(segStart);
+        }
+        double t = Math.max(0.0, Math.min(1.0, point.clone().subtract(segStart).dot(ab) / lenSq));
+        Vector closest = segStart.clone().add(ab.multiply(t));
+        return point.distance(closest);
+    }
+
+    private static double projectionAlongSegment(Vector point, Vector segStart, Vector segEnd) {
+        Vector ab = segEnd.clone().subtract(segStart);
+        double lenSq = ab.lengthSquared();
+        if (lenSq < 1e-12) {
+            return 0.0;
+        }
+        return Math.max(0.0, Math.min(1.0, point.clone().subtract(segStart).dot(ab) / lenSq));
+    }
+
     private boolean stepProjectile(ActiveProjectile proj) {
         proj.ticksAlive++;
         World world = proj.position.getWorld();
@@ -269,15 +414,16 @@ public final class ProjectileEngine {
             return false;
         }
 
-        // Apply homing steering
+        // Apply homing steering with optional angular turn-rate limit
         if (proj.config.homing()) {
             updateHomingTarget(proj, world);
             if (proj.homingTarget != null && proj.homingTarget.isValid() && !proj.homingTarget.isDead()) {
                 Location targetLoc = proj.homingTarget instanceof LivingEntity le
                         ? le.getEyeLocation()
                         : proj.homingTarget.getLocation();
-                proj.velocity = BouncePhysics.steerHoming(
-                        proj.velocity, proj.position.toVector(), targetLoc.toVector(), proj.config.homingStrength()
+                proj.velocity = steerWithTurnLimit(
+                        proj.velocity, proj.position.toVector(), targetLoc.toVector(),
+                        proj.config.homingStrength(), proj.config.maxTurnDegPerTick()
                 );
             }
         }
@@ -292,79 +438,120 @@ public final class ProjectileEngine {
             return false;
         }
 
-        // Sub-step along segment to avoid tunneling through thin walls or entities
-        int subSteps = Math.max(1, (int) Math.ceil(stepLen / 0.35));
-        Vector subDelta = proj.velocity.clone().multiply(1.0 / subSteps);
+        Location start = proj.position.clone();
+        Vector delta = proj.velocity.clone();
 
-        for (int s = 0; s < subSteps; s++) {
-            Location prev = proj.position.clone();
-            proj.position.add(subDelta);
-            proj.distanceTraveled += subDelta.length();
+        // Continuous 3D DDA block sweep prevents high-speed thin-wall tunneling.
+        BlockSweepHit blockHit = sweepFirstSolidBlock(world, start, delta, proj.config, conditionEvaluator);
+        double effectiveLen = blockHit != null ? blockHit.distance() : stepLen;
+        Vector segDir = delta.clone().multiply(1.0 / stepLen);
+        Location segEnd = start.clone().add(segDir.clone().multiply(effectiveLen));
 
-            // Block collision check (honors blockConditions when configured)
-            Block block = proj.position.getBlock();
-            if (proj.config.stopAtBlock() && block.getType().isSolid()
-                    && shouldCollideWithBlock(proj.config.blockConditions(), block.getLocation(), conditionEvaluator)) {
-                if (proj.config.hugSurface() && !block.getRelative(0, 1, 0).getType().isSolid()) {
-                    proj.position.setY(block.getY() + 1.05);
-                    if (proj.velocity.getY() < 0.0) {
-                        proj.velocity.setY(0.0);
-                    }
-                } else if (proj.remainingBounces > 0) {
-                    Vector center = new Vector(block.getX() + 0.5, block.getY() + 0.5, block.getZ() + 0.5);
-                    Vector normal = BouncePhysics.inferBlockNormal(prev.toVector(), center);
-                    proj.velocity = BouncePhysics.reflect(
-                            proj.velocity, normal, proj.config.restitution(), proj.config.velocityRetention()
-                    );
-                    proj.position.setX(prev.getX());
-                    proj.position.setY(prev.getY());
-                    proj.position.setZ(prev.getZ());
-                    proj.remainingBounces--;
-                    fireLocationCallback(proj, proj.config.onBounceSkill(), proj.position, null);
-                    if (proj.velocity.lengthSquared() < 1e-4) {
-                        return false;
-                    }
-                    break;
-                } else {
-                    fireLocationCallback(proj, proj.config.onHitBlockSkill(), proj.position, null);
-                    return false;
+        // Gather candidates across the clipped segment only (never past a solid wall).
+        double r = proj.config.hitRadius();
+        Location mid = start.clone().add(segDir.clone().multiply(effectiveLen * 0.5));
+        double searchR = (effectiveLen * 0.5) + r + 1.0;
+        List<Entity> candidates = new ArrayList<>();
+        for (Entity c : world.getNearbyEntities(mid, searchR, searchR, searchR)) {
+            if (!canHitEntity(c, proj.casterId, proj.initialTargetId, proj.config)) continue;
+            if (c.getWorld() == null || !world.equals(c.getWorld())) continue;
+            candidates.add(c);
+        }
+        Vector startVec = start.toVector();
+        Vector endVec = segEnd.toVector();
+        candidates.sort((a, b) -> Double.compare(
+                projectionAlongSegment(a.getLocation().toVector(), startVec, endVec),
+                projectionAlongSegment(b.getLocation().toVector(), startVec, endVec)
+        ));
+
+        Set<UUID> hitThisTick = new HashSet<>();
+        int effectiveImmuneTicks = Math.max(1, proj.config.immuneDelayTicks());
+        for (Entity candidate : candidates) {
+            UUID cid = candidate.getUniqueId();
+            if (hitThisTick.contains(cid)) continue;
+            Integer lastHit = proj.lastHitTickByEntity.get(cid);
+            if (lastHit != null && (proj.ticksAlive - lastHit) < effectiveImmuneTicks) continue;
+
+            Location candCenter = candidate instanceof LivingEntity le
+                    ? le.getLocation().clone().add(0.0, 0.9, 0.0)
+                    : candidate.getLocation();
+            if (pointToSegmentDistance(candCenter.toVector(), startVec, endVec) > r + 0.35) {
+                continue;
+            }
+            if (!passesHitConditions(proj, candidate)) continue;
+
+            hitThisTick.add(cid);
+            proj.lastHitTickByEntity.put(cid, proj.ticksAlive);
+            double tHit = projectionAlongSegment(candCenter.toVector(), startVec, endVec);
+            Location impactLoc = start.clone().add(segDir.clone().multiply(effectiveLen * tHit));
+            proj.position.setX(impactLoc.getX());
+            proj.position.setY(impactLoc.getY());
+            proj.position.setZ(impactLoc.getZ());
+            proj.distanceTraveled += effectiveLen * tHit;
+            handleEntityHit(proj, candidate);
+
+            if (proj.config.bounceEntities() && proj.remainingBounces > 0) {
+                Vector normal = startVec.clone().subtract(candidate.getLocation().toVector());
+                if (normal.lengthSquared() < 1e-6) normal = new Vector(0, 1, 0);
+                proj.velocity = BouncePhysics.reflect(
+                        proj.velocity, normal, proj.config.restitution(), proj.config.velocityRetention()
+                );
+                proj.remainingBounces--;
+                fireLocationCallback(proj, proj.config.onBounceSkill(), proj.position, candidate);
+                if (proj.config.targetSwitch()) {
+                    proj.homingTarget = null;
                 }
+                return true;
             }
 
-            // Entity collision check
-            double r = proj.config.hitRadius();
-            for (Entity candidate : world.getNearbyEntities(proj.position, r, r, r)) {
-                if (!canHitEntity(candidate, proj.casterId, proj.initialTargetId, proj.config)) continue;
-                Integer lastHit = proj.lastHitTickByEntity.get(candidate.getUniqueId());
-                if (lastHit != null && (proj.ticksAlive - lastHit) < proj.config.immuneDelayTicks()) continue;
-                if (!passesHitConditions(proj, candidate)) continue;
-
-                proj.lastHitTickByEntity.put(candidate.getUniqueId(), proj.ticksAlive);
-                handleEntityHit(proj, candidate);
-
-                if (proj.config.bounceEntities() && proj.remainingBounces > 0) {
-                    Vector normal = prev.toVector().subtract(candidate.getLocation().toVector());
-                    if (normal.lengthSquared() < 1e-6) normal = new Vector(0, 1, 0);
-                    proj.velocity = BouncePhysics.reflect(
-                            proj.velocity, normal, proj.config.restitution(), proj.config.velocityRetention()
-                    );
-                    proj.remainingBounces--;
-                    fireLocationCallback(proj, proj.config.onBounceSkill(), proj.position, candidate);
-                    if (proj.config.targetSwitch()) {
-                        proj.homingTarget = null;
-                    }
-                    return true;
+            if (proj.remainingPierces > 0) {
+                proj.remainingPierces--;
+                if (proj.config.targetSwitch()) {
+                    proj.homingTarget = null;
                 }
+            } else {
+                return false;
+            }
+        }
 
-                if (proj.remainingPierces > 0) {
-                    proj.remainingPierces--;
-                    if (proj.config.targetSwitch()) {
-                        proj.homingTarget = null;
-                    }
-                } else {
+        // Advance to block impact point or end of segment.
+        if (blockHit != null) {
+            Block block = blockHit.block();
+            proj.distanceTraveled += blockHit.distance();
+            if (proj.config.hugSurface() && !block.getRelative(0, 1, 0).getType().isSolid()) {
+                proj.position.setX(segEnd.getX());
+                proj.position.setY(block.getY() + 1.05);
+                proj.position.setZ(segEnd.getZ());
+                if (proj.velocity.getY() < 0.0) {
+                    proj.velocity.setY(0.0);
+                }
+            } else if (proj.remainingBounces > 0) {
+                double backoff = Math.min(blockHit.distance(), 0.05);
+                Location bouncePos = blockHit.hitLocation().clone().add(blockHit.normal().clone().multiply(backoff));
+                proj.position.setX(bouncePos.getX());
+                proj.position.setY(bouncePos.getY());
+                proj.position.setZ(bouncePos.getZ());
+                proj.velocity = BouncePhysics.reflect(
+                        proj.velocity, blockHit.normal(), proj.config.restitution(), proj.config.velocityRetention()
+                );
+                proj.remainingBounces--;
+                fireLocationCallback(proj, proj.config.onBounceSkill(), proj.position, null);
+                if (proj.velocity.lengthSquared() < 1e-4) {
                     return false;
                 }
+                return true;
+            } else {
+                proj.position.setX(blockHit.hitLocation().getX());
+                proj.position.setY(blockHit.hitLocation().getY());
+                proj.position.setZ(blockHit.hitLocation().getZ());
+                fireLocationCallback(proj, proj.config.onHitBlockSkill(), proj.position, null);
+                return false;
             }
+        } else {
+            proj.position.setX(segEnd.getX());
+            proj.position.setY(segEnd.getY());
+            proj.position.setZ(segEnd.getZ());
+            proj.distanceTraveled += effectiveLen;
         }
 
         if (proj.config.trailParticle() != null) {
@@ -377,18 +564,24 @@ public final class ProjectileEngine {
     }
 
     private void updateHomingTarget(ActiveProjectile proj, World world) {
-        if (proj.homingTarget != null && proj.homingTarget.isValid() && !proj.homingTarget.isDead()
-                && !proj.lastHitTickByEntity.containsKey(proj.homingTarget.getUniqueId())) {
-            return;
-        }
-        if (!proj.config.targetSwitch() && proj.homingTarget != null) {
-            return;
+        if (proj.homingTarget != null) {
+            boolean sameWorld = proj.homingTarget.getWorld() != null && world.equals(proj.homingTarget.getWorld());
+            boolean alive = proj.homingTarget.isValid() && !proj.homingTarget.isDead();
+            boolean visited = proj.lastHitTickByEntity.containsKey(proj.homingTarget.getUniqueId());
+            if (sameWorld && alive && !visited) {
+                return;
+            }
+            proj.homingTarget = null;
+            if (!proj.config.targetSwitch()) {
+                return;
+            }
         }
         double r = Math.max(1.0, proj.config.homingRadius());
         Entity best = null;
         double bestDistSq = r * r;
         for (Entity candidate : world.getNearbyEntities(proj.position, r, r, r)) {
             if (!canHitEntity(candidate, proj.casterId, proj.initialTargetId, proj.config)) continue;
+            if (candidate.getWorld() == null || !world.equals(candidate.getWorld())) continue;
             if (proj.lastHitTickByEntity.containsKey(candidate.getUniqueId())) continue;
             if (!passesHitConditions(proj, candidate)) continue;
             double dSq = candidate.getLocation().distanceSquared(proj.position);
@@ -401,13 +594,17 @@ public final class ProjectileEngine {
     }
 
     private boolean passesHitConditions(ActiveProjectile proj, Entity candidate) {
+        if (proj.config.hitConditions() == null || conditionEvaluator == null) {
+            return true;
+        }
         AbstractEntity abs = BukkitAdapter.adapt(candidate);
         VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(proj.originMeta, abs);
         var evalCtx = new TargeterConditionEvaluator.EntityEvalContext(
                 candidate,
                 proj.originLocation,
                 ctx,
-                e -> MythicBukkit.inst().getMobManager().isMythicMob(e)
+                e -> MythicBukkit.inst() != null && MythicBukkit.inst().getMobManager() != null
+                        && MythicBukkit.inst().getMobManager().isMythicMob(e)
         );
         return conditionEvaluator.testEntity(proj.config.hitConditions(), evalCtx);
     }
@@ -417,9 +614,11 @@ public final class ProjectileEngine {
             Entity attacker = proj.originMeta.getCaster() != null && proj.originMeta.getCaster().getEntity() != null
                     ? proj.originMeta.getCaster().getEntity().getBukkitEntity()
                     : null;
-            String mobType = MythicBukkit.inst().getMobManager().getActiveMob(victim.getUniqueId())
-                    .map(ActiveMob::getMobType)
-                    .orElse(null);
+            String mobType = (MythicBukkit.inst() != null && MythicBukkit.inst().getMobManager() != null)
+                    ? MythicBukkit.inst().getMobManager().getActiveMob(victim.getUniqueId())
+                            .map(ActiveMob::getMobType)
+                            .orElse(null)
+                    : null;
             DamageCalculationRequest req = new DamageCalculationRequest(
                     proj.config.damage(), proj.config.element(), 1.0, 0.0, damageEngine.getDefaultCritMultiplier(),
                     false, false, false,

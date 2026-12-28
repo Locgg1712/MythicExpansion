@@ -573,7 +573,8 @@ public final class MythicMobsComponentRegistrar implements Listener {
             case "mxheal", "mxmathheal" ->
                     event.register(new MxCommonMechanics.MxHealMechanic(plugin.getVariableResolver(), cfg));
             case "mxpotion", "mxmathpotion" ->
-                    event.register(new MxCommonMechanics.MxPotionMechanic(plugin.getVariableResolver(), cfg));
+                    event.register(new MxCommonMechanics.MxPotionMechanic(
+                            plugin, plugin.getSchedulerAdapter(), plugin.getVariableResolver(), cfg));
             case "mxparticle", "mxmathparticle" ->
                     event.register(new MxCommonMechanics.MxParticleMechanic(plugin.getVariableResolver(), cfg));
             case "mxsound", "mxmathsound" ->

@@ -30,7 +30,7 @@ final class HeadlessRegistrySupport {
                     if ("getRegistry".equals(method.getName()) && args != null && args.length == 1) {
                         Class<?> entryClass = Keyed.class;
                         String registryName = "entry";
-                        if (args[0] instanceof Class<?> cls && cls.isInterface()) {
+                        if (args[0] instanceof Class<?> cls) {
                             entryClass = cls;
                             registryName = cls.getSimpleName().toLowerCase(java.util.Locale.ROOT);
                         } else if (args[0] instanceof RegistryKey<?> rk) {
@@ -38,6 +38,7 @@ final class HeadlessRegistrySupport {
                             entryClass = switch (registryName.toLowerCase(java.util.Locale.ROOT)) {
                                 case "sound_event", "sound" -> org.bukkit.Sound.class;
                                 case "attribute" -> org.bukkit.attribute.Attribute.class;
+                                case "mob_effect", "potion_effect_type" -> org.bukkit.potion.PotionEffectType.class;
                                 default -> Keyed.class;
                             };
                         }
@@ -50,6 +51,9 @@ final class HeadlessRegistrySupport {
                                     case "getOrThrow", "get" -> {
                                         NamespacedKey key = rArgs != null && rArgs.length > 0 && rArgs[0] instanceof NamespacedKey k
                                                 ? k : NamespacedKey.minecraft("dummy");
+                                        if (resolvedType == org.bukkit.potion.PotionEffectType.class) {
+                                            yield new FakePotionEffectType(key);
+                                        }
                                         yield fakeEntry(resolvedType, resolvedLabel, key);
                                     }
                                     case "iterator" -> Collections.emptyIterator();
@@ -78,5 +82,33 @@ final class HeadlessRegistrySupport {
                     default -> null;
                 }
         );
+    }
+
+    static final class FakePotionEffectType extends org.bukkit.potion.PotionEffectType {
+        private final NamespacedKey key;
+
+        FakePotionEffectType(NamespacedKey key) {
+            this.key = key;
+        }
+
+        @Override public org.bukkit.potion.PotionEffect createEffect(int duration, int amplifier) {
+            return new org.bukkit.potion.PotionEffect(this, duration, amplifier);
+        }
+        @Override public boolean isInstant() { return false; }
+        @Override public org.bukkit.potion.PotionEffectTypeCategory getCategory() {
+            return org.bukkit.potion.PotionEffectTypeCategory.NEUTRAL;
+        }
+        @Override public org.bukkit.Color getColor() { return org.bukkit.Color.WHITE; }
+        @Override public double getDurationModifier() { return 1.0; }
+        @Override @Deprecated public int getId() { return 0; }
+        @Override public String getName() { return key.getKey().toUpperCase(java.util.Locale.ROOT); }
+        @Override public java.util.Map<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier> getEffectAttributes() {
+            return java.util.Map.of();
+        }
+        @Override public double getAttributeModifierAmount(org.bukkit.attribute.Attribute attribute, int effectAmplifier) { return 0.0; }
+        @Override public Category getEffectCategory() { return Category.NEUTRAL; }
+        @Override public NamespacedKey getKey() { return key; }
+        @Override public String getTranslationKey() { return "effect." + key.getNamespace() + "." + key.getKey(); }
+        @Override public String translationKey() { return "effect." + key.getNamespace() + "." + key.getKey(); }
     }
 }

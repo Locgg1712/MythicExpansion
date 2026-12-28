@@ -11,6 +11,7 @@ import io.lumine.mythic.api.skills.ITargetedEntitySkill;
 import io.lumine.mythic.api.skills.ITargetedLocationSkill;
 import io.lumine.mythic.api.skills.SkillMetadata;
 import io.lumine.mythic.api.skills.SkillResult;
+import io.lumine.mythic.api.skills.ThreadSafetyLevel;
 import io.lumine.mythic.bukkit.BukkitAdapter;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -22,11 +23,14 @@ import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
 
 import java.util.Locale;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
@@ -204,7 +208,10 @@ public final class MxCommonMechanics {
     }
 
     public static final class MxPotionMechanic implements ITargetedEntitySkill, INoTargetSkill {
+        private final Plugin plugin;
+        private final dev.mythicexpansion.core.scheduler.SchedulerAdapter schedulerAdapter;
         private final VariableResolver resolver;
+        private final Function<String, PotionEffectType> effectLookup;
         private final String typeRaw;
         private final String durationExpr;
         private final String levelExpr;
@@ -213,13 +220,84 @@ public final class MxCommonMechanics {
         private final boolean icon;
 
         public MxPotionMechanic(VariableResolver resolver, MythicLineConfig mlc) {
+            this(null, new dev.mythicexpansion.core.scheduler.SchedulerAdapter(), resolver, mlc,
+                    MxPotionMechanic::resolvePotionEffectType);
+        }
+
+        public MxPotionMechanic(
+                Plugin plugin,
+                dev.mythicexpansion.core.scheduler.SchedulerAdapter schedulerAdapter,
+                VariableResolver resolver,
+                MythicLineConfig mlc
+        ) {
+            this(plugin, schedulerAdapter, resolver, mlc, MxPotionMechanic::resolvePotionEffectType);
+        }
+
+        public MxPotionMechanic(
+                Plugin plugin,
+                dev.mythicexpansion.core.scheduler.SchedulerAdapter schedulerAdapter,
+                VariableResolver resolver,
+                MythicLineConfig mlc,
+                Function<String, PotionEffectType> effectLookup
+        ) {
+            this.plugin = plugin;
+            this.schedulerAdapter = schedulerAdapter != null
+                    ? schedulerAdapter
+                    : new dev.mythicexpansion.core.scheduler.SchedulerAdapter();
             this.resolver = resolver;
+            this.effectLookup = effectLookup != null ? effectLookup : MxPotionMechanic::resolvePotionEffectType;
             this.typeRaw = mlc.getString(new String[]{"type", "t", "effect"}, "SPEED");
             this.durationExpr = mlc.getString(new String[]{"duration", "d", "ticks"}, "100");
             this.levelExpr = mlc.getString(new String[]{"level", "l", "amplifier", "amp"}, "0");
             this.ambient = mlc.getBoolean(new String[]{"ambient"}, false);
             this.particles = mlc.getBoolean(new String[]{"particles", "hasParticles"}, true);
             this.icon = mlc.getBoolean(new String[]{"icon", "hasIcon"}, true);
+        }
+
+        @Override
+        public ThreadSafetyLevel getThreadSafetyLevel() {
+            return ThreadSafetyLevel.SYNC_ONLY;
+        }
+
+        public static String normalizePotionKey(String rawName) {
+            if (rawName == null || rawName.isBlank()) {
+                return "";
+            }
+            String lower = unwrapSingleQuotes(rawName.trim()).toLowerCase(Locale.ROOT);
+            if (lower.startsWith("minecraft:")) {
+                lower = lower.substring("minecraft:".length());
+            }
+            return switch (lower) {
+                case "slow" -> "slowness";
+                case "increase_damage" -> "strength";
+                case "damage_resistance" -> "resistance";
+                case "fast_digging" -> "haste";
+                case "slow_digging" -> "mining_fatigue";
+                case "jump" -> "jump_boost";
+                case "confusion" -> "nausea";
+                case "heal" -> "instant_health";
+                case "harm" -> "instant_damage";
+                default -> lower;
+            };
+        }
+
+        public static PotionEffectType resolvePotionEffectType(String rawName) {
+            if (Bukkit.getServer() == null) {
+                return null;
+            }
+            String keyName = normalizePotionKey(rawName);
+            if (keyName.isEmpty()) {
+                return null;
+            }
+            NamespacedKey key = NamespacedKey.fromString(keyName);
+            if (key == null) {
+                return null;
+            }
+            try {
+                return Registry.POTION_EFFECT_TYPE.get(key);
+            } catch (Throwable ignored) {
+                return null;
+            }
         }
 
         @Override
@@ -233,19 +311,67 @@ public final class MxCommonMechanics {
         }
 
         private SkillResult apply(SkillMetadata data, AbstractEntity target) {
-            if (target == null || !(target.getBukkitEntity() instanceof LivingEntity le) || !le.isValid() || le.isDead()) {
+            if (target == null || !(target.getBukkitEntity() instanceof LivingEntity le)) {
                 return SkillResult.INVALID_TARGET;
             }
             VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(data, target);
-            String typeName = (resolver != null ? resolver.resolveString(typeRaw, ctx) : typeRaw).trim().toLowerCase(Locale.ROOT);
-            PotionEffectType type = Registry.POTION_EFFECT_TYPE.get(NamespacedKey.minecraft(typeName));
+            String resolvedType = resolver != null ? resolver.resolveString(typeRaw, ctx) : typeRaw;
+            String normalizedKey = normalizePotionKey(resolvedType);
+            PotionEffectType type = effectLookup.apply(normalizedKey);
             if (type == null) {
                 return SkillResult.INVALID_CONFIG;
             }
             int duration = Math.max(1, resolver != null ? resolver.resolveInt(durationExpr, ctx, 100) : 100);
             int amp = Math.max(0, resolver != null ? resolver.resolveInt(levelExpr, ctx, 0) : 0);
-            le.addPotionEffect(new PotionEffect(type, duration, amp, ambient, particles, icon));
+            PotionEffect effect = new PotionEffect(type, duration, amp, ambient, particles, icon);
+
+            if (schedulerAdapter.isOnEntityThread(le)) {
+                if (!le.isValid() || le.isDead()) {
+                    return SkillResult.INVALID_TARGET;
+                }
+                le.addPotionEffect(effect);
+                return SkillResult.SUCCESS;
+            }
+
+            Plugin effectivePlugin = resolveEffectivePlugin();
+            if (effectivePlugin == null || !effectivePlugin.isEnabled()) {
+                return SkillResult.CONDITION_FAILED;
+            }
+            UUID expectedUuid = le.getUniqueId();
+            UUID expectedWorldUid = le.getWorld() != null ? le.getWorld().getUID() : null;
+            AtomicBoolean applied = new AtomicBoolean(false);
+            schedulerAdapter.runAtEntity(effectivePlugin, le, () -> {
+                if (!effectivePlugin.isEnabled()) {
+                    return;
+                }
+                if (!le.isValid() || le.isDead()) {
+                    return;
+                }
+                if (!expectedUuid.equals(le.getUniqueId())) {
+                    return;
+                }
+                if (expectedWorldUid != null && (le.getWorld() == null || !expectedWorldUid.equals(le.getWorld().getUID()))) {
+                    return;
+                }
+                if (applied.compareAndSet(false, true)) {
+                    le.addPotionEffect(effect);
+                }
+            });
             return SkillResult.SUCCESS;
+        }
+
+        private Plugin resolveEffectivePlugin() {
+            if (plugin != null) {
+                return plugin;
+            }
+            if (Bukkit.getServer() == null) {
+                return null;
+            }
+            try {
+                return Bukkit.getPluginManager().getPlugin("MythicExpansion");
+            } catch (Throwable ignored) {
+                return null;
+            }
         }
     }
 

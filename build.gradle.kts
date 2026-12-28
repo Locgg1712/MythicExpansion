@@ -94,6 +94,22 @@ tasks.register<Test>("quickCheck") {
     extensions.configure<JacocoTaskExtension> { isEnabled = false }
 }
 
+// Opt-in acceptance tests for open Paper gameplay bugs. Keep failures visible
+// without changing the standard test, quickCheck or PIT selection.
+val shadowmancerReview = sourceSets.create("shadowmancerReview") {
+    compileClasspath = sourceSets.test.get().compileClasspath
+    runtimeClasspath = output + sourceSets.test.get().runtimeClasspath
+}
+tasks.register<Test>("shadowmancerReview") {
+    group = "verification"
+    description = "Reproduce Shadowmancer recast, delayed form, gesture and trace failures."
+    testClassesDirs = shadowmancerReview.output.classesDirs
+    classpath = shadowmancerReview.runtimeClasspath
+    inputs.dir("src/test/resources/packs/shadowmancer").withPathSensitivity(PathSensitivity.RELATIVE)
+    useJUnitPlatform()
+    testLogging { events("passed", "failed", "skipped") }
+}
+
 jacoco { toolVersion = "0.8.15" }
 tasks.jacocoTestReport {
     dependsOn(tasks.test)

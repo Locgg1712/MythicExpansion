@@ -199,6 +199,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         this.weaponSkillEngine = new WeaponSkillEngine(
                 weaponRegistry, weaponCooldownManager, variableStore, itemsAdderBridge, pluginConfig.isWeaponActionBarHud()
         );
+        this.weaponSkillEngine.setLogger(getLogger());
         this.weaponTriggerListener = new WeaponTriggerListener(this, weaponRegistry, weaponCooldownManager, weaponSkillEngine);
         this.weaponTriggerListener.setSchedulerAdapter(schedulerAdapter);
         int loadedWeapons = loadWeapons();
@@ -269,6 +270,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         if (weaponTriggerListener != null) weaponTriggerListener.stopHoldTask();
         if (betterModelBridge != null) betterModelBridge.shutdown();
         if (weaponCooldownManager != null) weaponCooldownManager.clearAll();
+        if (weaponSkillEngine != null) weaponSkillEngine.clearAllDiagnostics();
         if (commandSkillEngine != null) commandSkillEngine.clearAll();
         if (customMenuEngine != null) {
             customMenuEngine.shutdown();

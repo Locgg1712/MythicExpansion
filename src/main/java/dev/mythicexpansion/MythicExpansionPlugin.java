@@ -125,6 +125,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
     private dev.mythicexpansion.modules.combat.CombatStateEngine combatStateEngine;
     private GuiManager guiManager;
     private MythicMobsComponentRegistrar registrar;
+    private dev.mythicexpansion.api.MythicExpansionApi api;
 
     @Override
     public void onEnable() {
@@ -232,6 +233,18 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
 
         this.registrar = new MythicMobsComponentRegistrar(this);
         this.registrar.populateDescriptors(componentRegistry);
+        this.api = new dev.mythicexpansion.api.DefaultMythicExpansionApi(
+                getPluginMeta().getVersion(),
+                componentRegistry,
+                packValidatorEngine,
+                weaponRegistry,
+                weaponSkillEngine,
+                pinEngine,
+                combatStateEngine,
+                skillTraceEngine,
+                engineProfiler,
+                modelHitboxSyncEngine
+        );
 
         var pm = getServer().getPluginManager();
         pm.registerEvents(registrar, this);
@@ -616,4 +629,5 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
     public WeaponCooldownManager getWeaponCooldownManager() { return weaponCooldownManager; }
     public WeaponSkillEngine getWeaponSkillEngine() { return weaponSkillEngine; }
     public GuiManager getGuiManager() { return guiManager; }
+    public dev.mythicexpansion.api.MythicExpansionApi getApi() { return api; }
 }

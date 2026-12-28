@@ -562,8 +562,10 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(Component.text("You lack permission: mythicexpansion.admin", NamedTextColor.RED));
             return;
         }
-        java.nio.file.Path targetDir = args.length >= 2
-                ? plugin.getDataFolder().toPath().resolve(args[1]).normalize()
+        boolean migrateMode = args.length >= 2 && args[1].equalsIgnoreCase("migrate");
+        int pathArgIdx = migrateMode ? 2 : 1;
+        java.nio.file.Path targetDir = args.length > pathArgIdx
+                ? plugin.getDataFolder().toPath().resolve(args[pathArgIdx]).normalize()
                 : plugin.getDataFolder().toPath();
         java.util.Set<String> externalSkills = new java.util.LinkedHashSet<>();
         try {
@@ -571,6 +573,31 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
                 externalSkills.addAll(MythicBukkit.inst().getSkillManager().getSkillNames());
             }
         } catch (Throwable ignored) {}
+        if (migrateMode) {
+            var migReport = plugin.getPackValidatorEngine().validateForMigration(targetDir, externalSkills);
+            var report = migReport.validationReport();
+            sender.sendMessage(Component.text("[MythicExpansion] " + migReport.formatSummary(),
+                    report.hasErrors() ? NamedTextColor.RED : NamedTextColor.GREEN));
+            int shown = 0;
+            for (var issue : report.issues()) {
+                if (shown++ >= 10) {
+                    sender.sendMessage(Component.text("... and " + (report.issues().size() - 10) + " more issue(s).", NamedTextColor.GRAY));
+                    break;
+                }
+                sender.sendMessage(Component.text(issue.format(),
+                        issue.severity() == dev.mythicexpansion.modules.converter.PackValidatorEngine.Severity.ERROR
+                                ? NamedTextColor.RED : NamedTextColor.YELLOW));
+            }
+            int shownHints = 0;
+            for (var hint : migReport.hints()) {
+                if (shownHints++ >= 20) {
+                    sender.sendMessage(Component.text("... and " + (migReport.hints().size() - 20) + " more migration hint(s).", NamedTextColor.GRAY));
+                    break;
+                }
+                sender.sendMessage(Component.text(hint.format(), NamedTextColor.AQUA));
+            }
+            return;
+        }
         var report = plugin.getPackValidatorEngine().validateDirectory(targetDir, externalSkills);
         sender.sendMessage(Component.text("[MythicExpansion] " + report.formatSummary(),
                 report.hasErrors() ? NamedTextColor.RED : NamedTextColor.GREEN));
@@ -818,6 +845,9 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
             return filterPrefix(List.of("menu", "dialog", "cmdskill", "camera", "pin", "mobs", "items", "spawners", "weapon", "convert", "validate", "scaling", "reload", "debug", "version"), args[0]);
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("validate")) {
+            return filterPrefix(List.of("migrate"), args[1]);
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("scaling")) {
             return filterPrefix(List.of("preview"), args[1]);

@@ -665,6 +665,56 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
             }
             return;
         }
+        if (args.length >= 2 && (args[1].equalsIgnoreCase("last") || args[1].equalsIgnoreCase("trace"))) {
+            if (!sender.hasPermission("mythicexpansion.admin")) {
+                sender.sendMessage(Component.text("You lack permission: mythicexpansion.admin", NamedTextColor.RED));
+                return;
+            }
+            var traceEngine = plugin.getSkillTraceEngine();
+            if (args[1].equalsIgnoreCase("last")) {
+                Player target = args.length >= 3 ? org.bukkit.Bukkit.getPlayerExact(args[2])
+                        : (sender instanceof Player p ? p : null);
+                if (target == null) {
+                    sender.sendMessage(Component.text("Usage: /mx debug last <player>", NamedTextColor.YELLOW));
+                    return;
+                }
+                var opt = traceEngine.getLastTrace(target.getUniqueId());
+                if (opt.isEmpty()) {
+                    sender.sendMessage(Component.text("No recent cast trace for " + target.getName() + ".", NamedTextColor.GRAY));
+                } else {
+                    sender.sendMessage(Component.text(traceEngine.formatSummary(opt.get()), NamedTextColor.AQUA));
+                }
+                return;
+            }
+            if (args.length >= 3 && (args[2].equalsIgnoreCase("on") || args[2].equalsIgnoreCase("off"))) {
+                Player target = args.length >= 4 ? org.bukkit.Bukkit.getPlayerExact(args[3])
+                        : (sender instanceof Player p ? p : null);
+                if (target == null) {
+                    sender.sendMessage(Component.text("Usage: /mx debug trace <on|off> <player>", NamedTextColor.YELLOW));
+                    return;
+                }
+                boolean enable = args[2].equalsIgnoreCase("on");
+                traceEngine.setTracingEnabled(target.getUniqueId(), enable);
+                sender.sendMessage(Component.text(
+                        "Skill tracing " + (enable ? "enabled" : "disabled") + " for " + target.getName() + ".",
+                        enable ? NamedTextColor.GREEN : NamedTextColor.YELLOW));
+                return;
+            }
+            if (args.length >= 3) {
+                var opt = traceEngine.getTraceById(args[2]);
+                if (opt.isEmpty()) {
+                    sender.sendMessage(Component.text("Trace not found or expired: " + args[2], NamedTextColor.RED));
+                    return;
+                }
+                for (String line : traceEngine.formatDetailed(opt.get())) {
+                    sender.sendMessage(Component.text(line,
+                            line.contains("[FIRST FAILURE]") ? NamedTextColor.RED : NamedTextColor.GRAY));
+                }
+                return;
+            }
+            sender.sendMessage(Component.text("Usage: /mx debug trace <<castId> | on|off [player]>", NamedTextColor.YELLOW));
+            return;
+        }
         sender.sendMessage(Component.text("=== MythicExpansion Diagnostics ===", NamedTextColor.AQUA));
         sender.sendMessage(Component.text("Platform: " + plugin.getPlatformProfile().shortSummary(), NamedTextColor.GRAY));
         sender.sendMessage(Component.text("DataComponents: " + plugin.getPlatformProfile().supportedDataComponentCount()
@@ -692,7 +742,7 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(Component.text("Active Damage Auras: " + plugin.getDamageEngine().totalActiveAuraCount(), NamedTextColor.GRAY));
         sender.sendMessage(Component.text("Active Terminable Auras: " + plugin.getAuraEngine().getActiveCount(), NamedTextColor.GRAY));
         Map<ComponentDescriptor.ComponentType, Integer> counts = plugin.getComponentRegistry().countsByType();
-        sender.sendMessage(Component.text("Registered Components: " + counts + " (use '/mx debug registry|perf|compat')", NamedTextColor.GRAY));
+        sender.sendMessage(Component.text("Registered Components: " + counts + " (use '/mx debug registry|perf|compat|last|trace')", NamedTextColor.GRAY));
     }
 
     private void handleVersion(CommandSender sender) {
@@ -761,7 +811,7 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
             return filterPrefix(List.of("list", "give"), args[1]);
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("debug")) {
-            return filterPrefix(List.of("registry", "perf", "compat"), args[1]);
+            return filterPrefix(List.of("registry", "perf", "compat", "last", "trace"), args[1]);
         }
         if (args.length == 3 && (args[0].equalsIgnoreCase("weapon") || args[0].equalsIgnoreCase("weapons")) && args[1].equalsIgnoreCase("give")) {
             List<String> weaponIds = plugin.getWeaponRegistry().listAll().stream()

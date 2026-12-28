@@ -55,6 +55,7 @@ public final class WeaponSkillEngine {
     private Logger logger;
     private LongSupplier clockMillis = System::currentTimeMillis;
     private long failureLogIntervalMillis = 5_000L;
+    private dev.mythicexpansion.core.debug.SkillTraceEngine skillTraceEngine;
 
     private final AtomicLong castSequence = new AtomicLong(0L);
     private final Map<UUID, Deque<String>> playerCastOrder = new ConcurrentHashMap<>();
@@ -107,6 +108,10 @@ public final class WeaponSkillEngine {
 
     public void setFailureLogIntervalMillis(long intervalMillis) {
         this.failureLogIntervalMillis = Math.max(0L, intervalMillis);
+    }
+
+    public void setSkillTraceEngine(dev.mythicexpansion.core.debug.SkillTraceEngine skillTraceEngine) {
+        this.skillTraceEngine = skillTraceEngine;
     }
 
     public String getForm(UUID playerId, WeaponDefinition weapon) {
@@ -272,6 +277,12 @@ public final class WeaponSkillEngine {
         if (dispatch.outcome() == WeaponCastResult.CastOutcome.ACCEPTED) {
             if (cooldown > 0.0) {
                 cooldownManager.setCooldown(playerId, weapon.id(), trigger, cooldown);
+            }
+            if (skillTraceEngine != null) {
+                skillTraceEngine.beginCast(castId, playerId, player.getName(), weaponId, skillName);
+                skillTraceEngine.recordStep(castId, "dispatch",
+                        dev.mythicexpansion.core.debug.SkillTraceEngine.StepStatus.OK,
+                        dispatch.detail() != null ? dispatch.detail() : "accepted");
             }
             if (actionBarHudEnabled && weapon.actionBarEnabled()) {
                 NamedTextColor fCol = form.equals("RANGED") ? NamedTextColor.LIGHT_PURPLE : NamedTextColor.AQUA;

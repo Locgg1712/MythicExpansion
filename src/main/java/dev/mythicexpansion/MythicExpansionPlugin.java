@@ -81,6 +81,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
     private dev.mythicexpansion.core.compat.ServerPlatformProfile platformProfile;
     private SchedulerAdapter schedulerAdapter;
     private dev.mythicexpansion.core.perf.EngineProfiler engineProfiler;
+    private dev.mythicexpansion.core.debug.SkillTraceEngine skillTraceEngine;
     private AsyncAiSnapshotExecutor asyncAiExecutor;
     private ComponentRegistry componentRegistry;
     private PlaceholderApiBridge papiBridge;
@@ -130,6 +131,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         this.platformProfile = dev.mythicexpansion.core.compat.ServerPlatformProfile.detect();
         this.schedulerAdapter = new SchedulerAdapter();
         this.engineProfiler = new dev.mythicexpansion.core.perf.EngineProfiler();
+        this.skillTraceEngine = new dev.mythicexpansion.core.debug.SkillTraceEngine();
         this.asyncAiExecutor = new AsyncAiSnapshotExecutor(pluginConfig.getAiAsyncWorkerThreads());
 
         this.componentRegistry = new ComponentRegistry(getLogger());
@@ -150,6 +152,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         this.variableStore = new VariableStore();
         this.variableResolver = new VariableResolver(expressionEngine, variableStore, papiBridge);
         this.parameterService = new MetaSkillParameterService(variableResolver);
+        this.parameterService.setSkillTraceEngine(skillTraceEngine);
         this.targeterConditionEvaluator = new TargeterConditionEvaluator(variableResolver);
         this.damageEngine = new DamageEngine(pluginConfig);
         this.scalingEngine = new ScalingEngine(expressionEngine, pluginConfig);
@@ -200,6 +203,8 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
                 weaponRegistry, weaponCooldownManager, variableStore, itemsAdderBridge, pluginConfig.isWeaponActionBarHud()
         );
         this.weaponSkillEngine.setLogger(getLogger());
+        this.weaponSkillEngine.setSkillTraceEngine(skillTraceEngine);
+        this.skillTraceEngine.setLateFailureListener(weaponSkillEngine::recordLateFailure);
         this.weaponTriggerListener = new WeaponTriggerListener(this, weaponRegistry, weaponCooldownManager, weaponSkillEngine);
         this.weaponTriggerListener.setSchedulerAdapter(schedulerAdapter);
         int loadedWeapons = loadWeapons();
@@ -271,6 +276,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         if (betterModelBridge != null) betterModelBridge.shutdown();
         if (weaponCooldownManager != null) weaponCooldownManager.clearAll();
         if (weaponSkillEngine != null) weaponSkillEngine.clearAllDiagnostics();
+        if (skillTraceEngine != null) skillTraceEngine.clearAll();
         if (commandSkillEngine != null) commandSkillEngine.clearAll();
         if (customMenuEngine != null) {
             customMenuEngine.shutdown();
@@ -507,6 +513,9 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
             if (pinEngine != null) {
                 pinEngine.clearOwner(pid);
             }
+            if (skillTraceEngine != null) {
+                skillTraceEngine.clearPlayer(pid);
+            }
             if (encounterManager != null) {
                 encounterManager.onEntityLeave(pid,
                         dev.mythicexpansion.core.encounter.EncounterManager.LeaveReason.QUIT);
@@ -528,6 +537,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
             encounterManager.onEntityLeave(id, dev.mythicexpansion.core.encounter.EncounterManager.LeaveReason.DEATH);
         }
         if (pinEngine != null) pinEngine.clearOwner(id);
+        if (skillTraceEngine != null) skillTraceEngine.clearPlayer(id);
         if (auraEngine != null) auraEngine.clearEntity(id);
         if (mobScalingListener != null) mobScalingListener.removeEntity(id);
         variableStore.clearEntity(id);
@@ -539,6 +549,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
     public dev.mythicexpansion.core.compat.ServerPlatformProfile getPlatformProfile() { return platformProfile; }
     public SchedulerAdapter getSchedulerAdapter() { return schedulerAdapter; }
     public dev.mythicexpansion.core.perf.EngineProfiler getEngineProfiler() { return engineProfiler; }
+    public dev.mythicexpansion.core.debug.SkillTraceEngine getSkillTraceEngine() { return skillTraceEngine; }
     public AsyncAiSnapshotExecutor getAsyncAiExecutor() { return asyncAiExecutor; }
     public ComponentRegistry getComponentRegistry() { return componentRegistry; }
     public PlaceholderApiBridge getPapiBridge() { return papiBridge; }

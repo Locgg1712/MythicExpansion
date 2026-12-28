@@ -87,6 +87,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
     private PlaceholderApiBridge papiBridge;
     private WorldEditBridge worldEditBridge;
     private BetterModelBridge betterModelBridge;
+    private dev.mythicexpansion.core.integration.ModelHitboxSyncEngine modelHitboxSyncEngine;
     private ItemsAdderBridge itemsAdderBridge;
 
     private ExpressionEngine expressionEngine;
@@ -141,6 +142,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         this.worldEditBridge.setSchedulerAdapter(schedulerAdapter);
         this.betterModelBridge = BetterModelBridge.detect(this, getLogger());
         this.betterModelBridge.setSchedulerAdapter(schedulerAdapter);
+        this.modelHitboxSyncEngine = new dev.mythicexpansion.core.integration.ModelHitboxSyncEngine(getLogger());
         this.itemsAdderBridge = ItemsAdderBridge.detect(this, getLogger());
 
         this.expressionEngine = new ExpressionEngine(
@@ -277,6 +279,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
     public void onDisable() {
         if (weaponTriggerListener != null) weaponTriggerListener.stopHoldTask();
         if (betterModelBridge != null) betterModelBridge.shutdown();
+        if (modelHitboxSyncEngine != null) modelHitboxSyncEngine.shutdown();
         if (weaponCooldownManager != null) weaponCooldownManager.clearAll();
         if (weaponSkillEngine != null) weaponSkillEngine.clearAllDiagnostics();
         if (skillTraceEngine != null) skillTraceEngine.clearAll();
@@ -520,6 +523,9 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
             if (skillTraceEngine != null) {
                 skillTraceEngine.clearPlayer(pid);
             }
+            if (modelHitboxSyncEngine != null) {
+                modelHitboxSyncEngine.cancelForOwner(pid);
+            }
             if (encounterManager != null) {
                 encounterManager.onEntityLeave(pid,
                         dev.mythicexpansion.core.encounter.EncounterManager.LeaveReason.QUIT);
@@ -529,9 +535,15 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
 
     @EventHandler
     public void onPlayerChangedWorld(org.bukkit.event.player.PlayerChangedWorldEvent event) {
-        if (encounterManager != null && event.getPlayer() != null) {
-            encounterManager.onEntityLeave(event.getPlayer().getUniqueId(),
-                    dev.mythicexpansion.core.encounter.EncounterManager.LeaveReason.WORLD_CHANGE);
+        if (event.getPlayer() != null) {
+            java.util.UUID pid = event.getPlayer().getUniqueId();
+            if (modelHitboxSyncEngine != null) {
+                modelHitboxSyncEngine.cancelForOwner(pid);
+            }
+            if (encounterManager != null) {
+                encounterManager.onEntityLeave(pid,
+                        dev.mythicexpansion.core.encounter.EncounterManager.LeaveReason.WORLD_CHANGE);
+            }
         }
     }
 
@@ -543,6 +555,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         if (pinEngine != null) pinEngine.clearOwner(id);
         if (skillTraceEngine != null) skillTraceEngine.clearPlayer(id);
         if (combatStateEngine != null) combatStateEngine.clearPlayer(id);
+        if (modelHitboxSyncEngine != null) modelHitboxSyncEngine.cancelForOwner(id);
         if (auraEngine != null) auraEngine.clearEntity(id);
         if (mobScalingListener != null) mobScalingListener.removeEntity(id);
         variableStore.clearEntity(id);
@@ -561,6 +574,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
     public PlaceholderApiBridge getPapiBridge() { return papiBridge; }
     public WorldEditBridge getWorldEditBridge() { return worldEditBridge; }
     public BetterModelBridge getBetterModelBridge() { return betterModelBridge; }
+    public dev.mythicexpansion.core.integration.ModelHitboxSyncEngine getModelHitboxSyncEngine() { return modelHitboxSyncEngine; }
     public ItemsAdderBridge getItemsAdderBridge() { return itemsAdderBridge; }
     public ExpressionEngine getExpressionEngine() { return expressionEngine; }
     public VectorMathEngine getVectorMathEngine() { return vectorMathEngine; }

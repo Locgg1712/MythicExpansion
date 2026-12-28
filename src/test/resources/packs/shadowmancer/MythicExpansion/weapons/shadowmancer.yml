@@ -1,0 +1,319 @@
+# MythicExpansion RPG Class Weapon Definitions — Shadowmancer
+# Copy into plugins/MythicExpansion/weapons/shadowmancer.yml
+# Zero dependency on MMOItems, MMOCore, MythicCrucible, MythicLib, MythicMobs Premium, or ModelEngine!
+
+weapons:
+  OrbOfShadowmancer:
+    displayName: "&3&lOrb of Shadowmancer &8[&bMonarch&8]"
+    fallbackMaterial: ECHO_SHARD
+    mythicItems:
+      - OrbOfShadowmancer
+    itemsAdderItems:
+      - shadowmancer:orb_of_shadowmancer
+    forms:
+      - NORMAL
+      - MARKED
+      - DRAGON
+    defaultForm: NORMAL
+    formVariable: shadowmancer_form
+    formItemModels:
+      NORMAL: shadowmancer:orb_of_shadowmancer
+      MARKED: shadowmancer:orb_of_shadowmancer
+      DRAGON: shadowmancer:orb_of_shadowmancer
+    formItemsAdderIds:
+      NORMAL: shadowmancer:orb_of_shadowmancer
+      MARKED: shadowmancer:orb_of_shadowmancer
+      DRAGON: shadowmancer:orb_of_shadowmancer
+    doubleShiftWindowMillis: 350
+    holdShiftTicks: 18
+    noCooldown: false
+    actionBar: true
+    triggers:
+      LEFT_CLICK:
+        displayName: "Shadow Burst"
+        cancelInteract: true
+        forms:
+          NORMAL:
+            skill: Shadowmancer_ShadowBurst
+            cooldown: 0.65
+          MARKED:
+            skill: Shadowmancer_ShadowBurst
+            cooldown: 0.65
+          DRAGON:
+            skill: Shadowmancer_DragonLocked
+            cooldown: 0.4
+      RIGHT_CLICK:
+        displayName: "Shadow Teleport"
+        cancelInteract: true
+        forms:
+          NORMAL:
+            skill: Shadowmancer_ShadowTeleport_Cast
+            cooldown: 5.0
+          MARKED:
+            skill: Shadowmancer_ShadowTeleport_Recall
+            cooldown: 0.4
+          DRAGON:
+            skill: Shadowmancer_DragonFireBreath
+            cooldown: 0.35
+      DOUBLE_SHIFT:
+        displayName: "Shadow Knight"
+        cancelInteract: false
+        forms:
+          NORMAL:
+            skill: Shadowmancer_ShadowKnight
+            cooldown: 8.0
+          MARKED:
+            skill: Shadowmancer_ShadowKnight
+            cooldown: 8.0
+          DRAGON:
+            skill: Shadowmancer_DragonLocked
+            cooldown: 0.4
+      SHIFT_RIGHT_CLICK:
+        displayName: "Shadow Archer"
+        cancelInteract: true
+        forms:
+          NORMAL:
+            skill: Shadowmancer_ShadowArcher
+            cooldown: 9.0
+          MARKED:
+            skill: Shadowmancer_ShadowArcher
+            cooldown: 9.0
+          DRAGON:
+            skill: Shadowmancer_DragonLocked
+            cooldown: 0.4
+      HOLD_SHIFT:
+        displayName: "Blades of Shadow"
+        cancelInteract: false
+        forms:
+          NORMAL:
+            skill: Shadowmancer_BladesOfShadow
+            cooldown: 10.0
+          MARKED:
+            skill: Shadowmancer_BladesOfShadow
+            cooldown: 10.0
+          DRAGON:
+            skill: Shadowmancer_DragonLocked
+            cooldown: 0.4
+      SHIFT_LEFT_CLICK:
+        displayName: "Shadow Dragon"
+        cancelInteract: true
+        forms:
+          NORMAL:
+            skill: Shadowmancer_ShadowDragon_Mount
+            cooldown: 24.0
+          MARKED:
+            skill: Shadowmancer_ShadowDragon_Mount
+            cooldown: 24.0
+          DRAGON:
+            skill: Shadowmancer_ShadowDragon_Dismount
+            cooldown: 1.0
+
+  ShinyOrbOfShadowmancer:
+    displayName: "&d&lShiny Orb of Shadowmancer &8[&bAwakened&8]"
+    fallbackMaterial: ECHO_SHARD
+    mythicItems:
+      - ShinyOrbOfShadowmancer
+    itemsAdderItems:
+      - shadowmancer:shiny_orb_of_shadowmancer
+    forms:
+      - NORMAL
+      - MARKED
+      - DRAGON
+    defaultForm: NORMAL
+    formVariable: shadowmancer_form
+    formItemModels:
+      NORMAL: shadowmancer:shiny_orb_of_shadowmancer
+      MARKED: shadowmancer:shiny_orb_of_shadowmancer
+      DRAGON: shadowmancer:shiny_orb_of_shadowmancer
+    formItemsAdderIds:
+      NORMAL: shadowmancer:shiny_orb_of_shadowmancer
+      MARKED: shadowmancer:shiny_orb_of_shadowmancer
+      DRAGON: shadowmancer:shiny_orb_of_shadowmancer
+    doubleShiftWindowMillis: 350
+    holdShiftTicks: 18
+    noCooldown: false
+    actionBar: true
+    triggers:
+      LEFT_CLICK:
+        displayName: "Shadow Burst"
+        cancelInteract: true
+        forms:
+          NORMAL:
+            skill: Shadowmancer_ShadowBurst
+            cooldown: 0.55
+          MARKED:
+            skill: Shadowmancer_ShadowBurst
+            cooldown: 0.55
+          DRAGON:
+            skill: Shadowmancer_DragonLocked
+            cooldown: 0.4
+      RIGHT_CLICK:
+        displayName: "Shadow Teleport"
+        cancelInteract: true
+        forms:
+          NORMAL:
+            skill: Shadowmancer_ShadowTeleport_Cast
+            cooldown: 4.5
+          MARKED:
+            skill: Shadowmancer_ShadowTeleport_Recall
+            cooldown: 0.35
+          DRAGON:
+            skill: Shadowmancer_DragonFireBreath
+            cooldown: 0.3
+      DOUBLE_SHIFT:
+        displayName: "Shadow Knight"
+        cancelInteract: false
+        forms:
+          NORMAL:
+            skill: Shadowmancer_ShadowKnight
+            cooldown: 7.0
+          MARKED:
+            skill: Shadowmancer_ShadowKnight
+            cooldown: 7.0
+          DRAGON:
+            skill: Shadowmancer_DragonLocked
+            cooldown: 0.4
+      SHIFT_RIGHT_CLICK:
+        displayName: "Shadow Archer"
+        cancelInteract: true
+        forms:
+          NORMAL:
+            skill: Shadowmancer_ShadowArcher
+            cooldown: 8.0
+          MARKED:
+            skill: Shadowmancer_ShadowArcher
+            cooldown: 8.0
+          DRAGON:
+            skill: Shadowmancer_DragonLocked
+            cooldown: 0.4
+      HOLD_SHIFT:
+        displayName: "Blades of Shadow"
+        cancelInteract: false
+        forms:
+          NORMAL:
+            skill: Shadowmancer_BladesOfShadow
+            cooldown: 9.0
+          MARKED:
+            skill: Shadowmancer_BladesOfShadow
+            cooldown: 9.0
+          DRAGON:
+            skill: Shadowmancer_DragonLocked
+            cooldown: 0.4
+      SHIFT_LEFT_CLICK:
+        displayName: "Shadow Dragon"
+        cancelInteract: true
+        forms:
+          NORMAL:
+            skill: Shadowmancer_ShadowDragon_Mount
+            cooldown: 21.0
+          MARKED:
+            skill: Shadowmancer_ShadowDragon_Mount
+            cooldown: 21.0
+          DRAGON:
+            skill: Shadowmancer_ShadowDragon_Dismount
+            cooldown: 1.0
+
+  OrbOfShadowmancer_NoCool:
+    displayName: "&3&lOrb of Shadowmancer &8(&eNo Cooldown Test&8)"
+    fallbackMaterial: ECHO_SHARD
+    mythicItems:
+      - OrbOfShadowmancer_NoCool
+    itemsAdderItems:
+      - shadowmancer:orb_of_shadowmancer_nocool
+    forms:
+      - NORMAL
+      - MARKED
+      - DRAGON
+    defaultForm: NORMAL
+    formVariable: shadowmancer_form
+    formItemModels:
+      NORMAL: shadowmancer:orb_of_shadowmancer
+      MARKED: shadowmancer:orb_of_shadowmancer
+      DRAGON: shadowmancer:orb_of_shadowmancer
+    formItemsAdderIds:
+      NORMAL: shadowmancer:orb_of_shadowmancer_nocool
+      MARKED: shadowmancer:orb_of_shadowmancer_nocool
+      DRAGON: shadowmancer:orb_of_shadowmancer_nocool
+    doubleShiftWindowMillis: 350
+    holdShiftTicks: 18
+    noCooldown: true
+    actionBar: true
+    triggers:
+      LEFT_CLICK:
+        displayName: "Shadow Burst"
+        cancelInteract: true
+        forms:
+          NORMAL:
+            skill: Shadowmancer_ShadowBurst
+            cooldown: 0.0
+          MARKED:
+            skill: Shadowmancer_ShadowBurst
+            cooldown: 0.0
+          DRAGON:
+            skill: Shadowmancer_DragonLocked
+            cooldown: 0.0
+      RIGHT_CLICK:
+        displayName: "Shadow Teleport"
+        cancelInteract: true
+        forms:
+          NORMAL:
+            skill: Shadowmancer_ShadowTeleport_Cast
+            cooldown: 0.0
+          MARKED:
+            skill: Shadowmancer_ShadowTeleport_Recall
+            cooldown: 0.0
+          DRAGON:
+            skill: Shadowmancer_DragonFireBreath
+            cooldown: 0.0
+      DOUBLE_SHIFT:
+        displayName: "Shadow Knight"
+        cancelInteract: false
+        forms:
+          NORMAL:
+            skill: Shadowmancer_ShadowKnight
+            cooldown: 0.0
+          MARKED:
+            skill: Shadowmancer_ShadowKnight
+            cooldown: 0.0
+          DRAGON:
+            skill: Shadowmancer_DragonLocked
+            cooldown: 0.0
+      SHIFT_RIGHT_CLICK:
+        displayName: "Shadow Archer"
+        cancelInteract: true
+        forms:
+          NORMAL:
+            skill: Shadowmancer_ShadowArcher
+            cooldown: 0.0
+          MARKED:
+            skill: Shadowmancer_ShadowArcher
+            cooldown: 0.0
+          DRAGON:
+            skill: Shadowmancer_DragonLocked
+            cooldown: 0.0
+      HOLD_SHIFT:
+        displayName: "Blades of Shadow"
+        cancelInteract: false
+        forms:
+          NORMAL:
+            skill: Shadowmancer_BladesOfShadow
+            cooldown: 0.0
+          MARKED:
+            skill: Shadowmancer_BladesOfShadow
+            cooldown: 0.0
+          DRAGON:
+            skill: Shadowmancer_DragonLocked
+            cooldown: 0.0
+      SHIFT_LEFT_CLICK:
+        displayName: "Shadow Dragon"
+        cancelInteract: true
+        forms:
+          NORMAL:
+            skill: Shadowmancer_ShadowDragon_Mount
+            cooldown: 0.0
+          MARKED:
+            skill: Shadowmancer_ShadowDragon_Mount
+            cooldown: 0.0
+          DRAGON:
+            skill: Shadowmancer_ShadowDragon_Dismount
+            cooldown: 0.0

@@ -32,6 +32,7 @@ public final class MetaSkillParameterService {
     private final VariableResolver variableResolver;
     private dev.mythicexpansion.modules.pin.PinEngine pinEngine;
     private dev.mythicexpansion.core.debug.SkillTraceEngine skillTraceEngine;
+    private dev.mythicexpansion.core.perf.EngineProfiler engineProfiler;
 
     public MetaSkillParameterService(VariableResolver variableResolver) {
         this.variableResolver = variableResolver;
@@ -43,6 +44,10 @@ public final class MetaSkillParameterService {
 
     public void setSkillTraceEngine(dev.mythicexpansion.core.debug.SkillTraceEngine skillTraceEngine) {
         this.skillTraceEngine = skillTraceEngine;
+    }
+
+    public void setEngineProfiler(dev.mythicexpansion.core.perf.EngineProfiler engineProfiler) {
+        this.engineProfiler = engineProfiler;
     }
 
     public ParameterScope getScope(SkillMetadata data) {
@@ -246,12 +251,19 @@ public final class MetaSkillParameterService {
             return false;
         }
         Skill skill = optSkill.get();
+        boolean profile = engineProfiler != null && engineProfiler.isEnabled();
+        long startNanos = profile ? System.nanoTime() : 0L;
         boolean anyExecuted = false;
+        long executedTargets = 0L;
         for (SkillMetadata childMeta : children) {
             if (skill.isUsable(childMeta)) {
                 skill.execute(childMeta);
                 anyExecuted = true;
+                executedTargets++;
             }
+        }
+        if (profile) {
+            engineProfiler.recordSkillExecution(skillName.trim(), System.nanoTime() - startNanos, executedTargets);
         }
         if (skillTraceEngine != null) {
             skillTraceEngine.recordStepForMetadata(parentData, "mxSkill:" + skillName.trim(),

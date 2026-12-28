@@ -156,6 +156,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         this.variableResolver = new VariableResolver(expressionEngine, variableStore, papiBridge);
         this.parameterService = new MetaSkillParameterService(variableResolver);
         this.parameterService.setSkillTraceEngine(skillTraceEngine);
+        this.parameterService.setEngineProfiler(engineProfiler);
         this.targeterConditionEvaluator = new TargeterConditionEvaluator(variableResolver);
         this.damageEngine = new DamageEngine(pluginConfig);
         this.scalingEngine = new ScalingEngine(expressionEngine, pluginConfig);
@@ -220,6 +221,14 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         int loadedPins = loadPins();
         this.guiManager = new GuiManager(this, pluginConfig);
         this.guiManager.setSchedulerAdapter(schedulerAdapter);
+        this.engineProfiler.setResourceSnapshotSupplier(() -> new dev.mythicexpansion.core.perf.EngineProfiler.ResourceSnapshot(
+                projectileEngine != null ? projectileEngine.activeCount() : 0,
+                bulletEngine != null ? bulletEngine.getActiveCount() : 0,
+                (auraEngine != null ? auraEngine.getActiveCount() : 0)
+                        + (cinematicEngine != null ? cinematicEngine.getActiveCount() : 0),
+                betterModelBridge != null ? betterModelBridge.getActiveTrackerCount() : 0,
+                modelHitboxSyncEngine != null ? modelHitboxSyncEngine.activeSessionCount() : 0
+        ));
 
         this.registrar = new MythicMobsComponentRegistrar(this);
         this.registrar.populateDescriptors(componentRegistry);

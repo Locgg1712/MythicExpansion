@@ -621,6 +621,49 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
             return;
         }
         if (args.length >= 2 && args[1].equalsIgnoreCase("perf")) {
+            var profiler = plugin.getEngineProfiler();
+            if (args.length >= 3) {
+                switch (args[2].toLowerCase(Locale.ROOT)) {
+                    case "on" -> {
+                        profiler.setEnabled(true);
+                        sender.sendMessage(Component.text("Engine profiling enabled.", NamedTextColor.GREEN));
+                        return;
+                    }
+                    case "off" -> {
+                        profiler.setEnabled(false);
+                        sender.sendMessage(Component.text("Engine profiling disabled.", NamedTextColor.YELLOW));
+                        return;
+                    }
+                    case "reset" -> {
+                        profiler.reset();
+                        sender.sendMessage(Component.text("Engine profiler metrics reset.", NamedTextColor.GREEN));
+                        return;
+                    }
+                    case "skills" -> {
+                        var skills = profiler.snapshotSkills();
+                        sender.sendMessage(Component.text(
+                                "=== MythicExpansion Skill Performance (enabled=" + profiler.isEnabled() + ") ===",
+                                NamedTextColor.AQUA));
+                        if (skills.isEmpty()) {
+                            sender.sendMessage(Component.text("No skill samples recorded yet.", NamedTextColor.GRAY));
+                        } else {
+                            for (var m : skills.values()) {
+                                sender.sendMessage(Component.text(String.format(Locale.ROOT,
+                                        "- %s: n=%d avg=%.1fus p50=%.1fus p95=%.1fus p99=%.1fus max=%.1fus targets=%s",
+                                        m.engine(), m.totalSamples(), m.avgMicros(), m.p50Micros(),
+                                        m.p95Micros(), m.p99Micros(), m.maxMicros(),
+                                        m.targetsScanned() > 0L ? String.valueOf(m.targetsScanned()) : "n/a"),
+                                        NamedTextColor.GRAY));
+                            }
+                        }
+                        return;
+                    }
+                    default -> {
+                        sender.sendMessage(Component.text("Usage: /mx debug perf [on|off|reset|skills]", NamedTextColor.YELLOW));
+                        return;
+                    }
+                }
+            }
             double tps = 20.0;
             try {
                 double[] tpsArr = org.bukkit.Bukkit.getTPS();
@@ -630,8 +673,22 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
             } catch (Throwable ignored) {}
             int mult = dev.mythicexpansion.core.perf.EngineProfiler.computeThrottleMultiplier(tps, 18.0, 15.0);
             sender.sendMessage(Component.text(String.format(Locale.ROOT,
-                    "=== MythicExpansion Performance (TPS=%.2f, Throttle=%dx) ===", tps, mult), NamedTextColor.AQUA));
-            var all = plugin.getEngineProfiler().snapshotAll();
+                    "=== MythicExpansion Performance (TPS=%.2f, Throttle=%dx, Profiling=%s) ===",
+                    tps, mult, profiler.isEnabled() ? "ON" : "OFF"), NamedTextColor.AQUA));
+            var mspt = profiler.snapshotMspt();
+            if (mspt.samples() > 0L) {
+                sender.sendMessage(Component.text(String.format(Locale.ROOT,
+                        "MSPT: n=%d avg=%.2fms p50=%.2fms p95=%.2fms p99=%.2fms max=%.2fms",
+                        mspt.samples(), mspt.avgMspt(), mspt.p50Mspt(), mspt.p95Mspt(), mspt.p99Mspt(), mspt.maxMspt()),
+                        NamedTextColor.GRAY));
+            }
+            var res = profiler.snapshotResources();
+            sender.sendMessage(Component.text(String.format(Locale.ROOT,
+                    "Resources: projectiles=%d bullets=%d tasks=%d models=%d hitboxes=%d",
+                    res.activeProjectiles(), res.activeBullets(), res.activeTasks(),
+                    res.activeModels(), res.activeHitboxSessions()),
+                    NamedTextColor.GRAY));
+            var all = profiler.snapshotAll();
             if (all.isEmpty()) {
                 sender.sendMessage(Component.text("No engine tick samples recorded yet.", NamedTextColor.GRAY));
             } else {
@@ -812,6 +869,9 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("debug")) {
             return filterPrefix(List.of("registry", "perf", "compat", "last", "trace"), args[1]);
+        }
+        if (args.length == 3 && args[0].equalsIgnoreCase("debug") && args[1].equalsIgnoreCase("perf")) {
+            return filterPrefix(List.of("on", "off", "reset", "skills"), args[2]);
         }
         if (args.length == 3 && (args[0].equalsIgnoreCase("weapon") || args[0].equalsIgnoreCase("weapons")) && args[1].equalsIgnoreCase("give")) {
             List<String> weaponIds = plugin.getWeaponRegistry().listAll().stream()

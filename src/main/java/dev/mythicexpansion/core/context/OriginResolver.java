@@ -73,6 +73,14 @@ public final class OriginResolver {
             dev.mythicexpansion.modules.pin.PinEngine pinEngine,
             World referenceWorld
     ) {
+        return fromPinEngine(pinEngine, referenceWorld, null);
+    }
+
+    public static PinOriginProvider fromPinEngine(
+            dev.mythicexpansion.modules.pin.PinEngine pinEngine,
+            World referenceWorld,
+            java.util.UUID ownerId
+    ) {
         if (pinEngine == null) {
             return null;
         }
@@ -80,7 +88,7 @@ public final class OriginResolver {
             if (pinId == null || pinId.isBlank()) {
                 return java.util.Optional.empty();
             }
-            return pinEngine.getLocation(pinId.trim()).flatMap(pin -> {
+            return pinEngine.getLocationForOwner(ownerId, pinId.trim()).flatMap(pin -> {
                 if (Bukkit.getServer() != null) {
                     World w = Bukkit.getWorld(pin.worldName());
                     if (w == null) {

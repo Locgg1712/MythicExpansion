@@ -119,7 +119,10 @@ public final class MetaSkillParameterService {
         OriginResolver.TargeterOriginProvider provider = targeterProvider != null
                 ? targeterProvider
                 : new MythicTargeterOriginProvider(parentData);
-        OriginResolver.PinOriginProvider pinProvider = OriginResolver.fromPinEngine(pinEngine, refWorld);
+        java.util.UUID casterUuid = parentData.getCaster() != null && parentData.getCaster().getEntity() != null
+                ? parentData.getCaster().getEntity().getUniqueId()
+                : (casterBukkit != null ? casterBukkit.getUniqueId() : null);
+        OriginResolver.PinOriginProvider pinProvider = OriginResolver.fromPinEngine(pinEngine, refWorld, casterUuid);
 
         List<Location> origins = OriginResolver.resolveAll(
                 originSpec, currentOrigin, casterBukkit, targetBukkit, provider, pinProvider

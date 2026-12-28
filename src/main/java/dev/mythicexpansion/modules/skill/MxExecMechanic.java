@@ -197,12 +197,18 @@ public final class MxExecMechanic implements ITargetedEntitySkill, ITargetedLoca
             double fwd = variableResolver != null ? variableResolver.resolveDouble(forwardExpr, ctx, 0.0) : 0.0;
             double side = variableResolver != null ? variableResolver.resolveDouble(sideExpr, ctx, 0.0) : 0.0;
             double up = variableResolver != null ? variableResolver.resolveDouble(upExpr, ctx, 0.0) : 0.0;
-            OriginSpec spec = OriginSpec.parse(
-                    resolvedOrigin, null, ox, oy, oz, fwd, side, up,
-                    originModeRaw, emptyOriginPolicyRaw, requireSameWorld
-            );
+            OriginSpec spec;
+            try {
+                spec = OriginSpec.parse(
+                        resolvedOrigin, null, ox, oy, oz, fwd, side, up,
+                        originModeRaw, emptyOriginPolicyRaw, requireSameWorld
+                );
+            } catch (IllegalArgumentException ex) {
+                return SkillResult.INVALID_CONFIG;
+            }
             Location curOrigin = data.getOrigin() != null ? MythicMobsContextBuilder.adaptLocation(data.getOrigin()) : casterLoc;
             Entity casterBukkit = caster != null ? caster.getBukkitEntity() : null;
+            java.util.UUID casterUuid = caster != null ? caster.getUniqueId() : (casterBukkit != null ? casterBukkit.getUniqueId() : null);
             Entity targetBukkit = targetEntity != null ? targetEntity.getBukkitEntity() : null;
             org.bukkit.World refWorld = casterBukkit != null && casterBukkit.getWorld() != null
                     ? casterBukkit.getWorld()
@@ -211,7 +217,7 @@ public final class MxExecMechanic implements ITargetedEntitySkill, ITargetedLoca
                     ? new MythicTargeterOriginProvider(data) : null;
             resolvedOrigins = OriginResolver.resolveAll(
                     spec, curOrigin, casterBukkit, targetBukkit, provider,
-                    OriginResolver.fromPinEngine(pinEngine, refWorld)
+                    OriginResolver.fromPinEngine(pinEngine, refWorld, casterUuid)
             );
             if (resolvedOrigins.isEmpty()) {
                 return SkillResult.INVALID_TARGET;

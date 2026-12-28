@@ -93,6 +93,10 @@ public final class PackValidatorEngine {
             "(?i)\\bmxmath\\{[^}]*\\b(?:expr|expression|e)\\s*=\\s*\"([^\"]+)\"");
     private static final Pattern SOUND_ATTR = Pattern.compile(
             "(?i)\\b(?:mxSound|mxMathSound)\\{[^}]*\\b(?:sound|s)\\s*=\\s*([^;}]+)");
+    private static final Pattern ORIGIN_SKILL_EXEC_ATTR = Pattern.compile(
+            "(?i)\\b(?:mxSkill|mxMetaSkill|mxExec|mxRun|mxDynamic)\\{[^}]*\\b(?:origin|origintype)\\s*=\\s*([^;}]+)");
+    private static final Pattern ORIGIN_MECH_ATTR = Pattern.compile(
+            "(?i)\\b(?:mxOrigin|mxSetOrigin)\\{[^}]*\\b(?:type|origin)\\s*=\\s*([^;}]+)");
     private static final Pattern TOP_LEVEL_KEY_PATTERN = Pattern.compile("^([A-Za-z0-9_.-]+)\\s*:");
     private static final Pattern DUPLICATE_KEY_MSG = Pattern.compile("found duplicate key\\s+(.+)", Pattern.CASE_INSENSITIVE);
     private static final Set<String> NON_SKILL_LITERALS = Set.of("true", "false", "null", "none");
@@ -479,6 +483,9 @@ public final class PackValidatorEngine {
                 }
             }
 
+            validateOriginPattern(ORIGIN_SKILL_EXEC_ATTR, raw, pf.file(), lineNum, currentSkill, issues);
+            validateOriginPattern(ORIGIN_MECH_ATTR, raw, pf.file(), lineNum, currentSkill, issues);
+
             Matcher mathMatcher = MATH_EXPR_ATTR.matcher(raw);
             while (mathMatcher.find()) {
                 String expr = mathMatcher.group(1);
@@ -490,6 +497,30 @@ public final class PackValidatorEngine {
                     issues.add(new ValidationIssue(pf.file(), lineNum, "mxMath", Severity.ERROR,
                             "Invalid math expression '" + e.getKey() + "': " + e.getValue()));
                 }
+            }
+        }
+    }
+
+    private static void validateOriginPattern(
+            Pattern pattern,
+            String rawLine,
+            Path file,
+            int lineNum,
+            String currentSkill,
+            List<ValidationIssue> issues
+    ) {
+        Matcher matcher = pattern.matcher(rawLine);
+        while (matcher.find()) {
+            String originVal = matcher.group(1).trim();
+            if (originVal.contains("<")) {
+                continue;
+            }
+            try {
+                dev.mythicexpansion.core.context.OriginSpec.parse(
+                        originVal, null, 0, 0, 0, 0, 0, 0, "FIRST", "FALLBACK_CURRENT", false);
+            } catch (IllegalArgumentException ex) {
+                issues.add(new ValidationIssue(file, lineNum, "origin", Severity.ERROR,
+                        "Skill '" + currentSkill + "' has invalid origin '" + originVal + "': " + ex.getMessage()));
             }
         }
     }

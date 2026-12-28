@@ -1,6 +1,7 @@
 package dev.mythicexpansion.modules.pin;
 
 import java.util.Locale;
+import java.util.UUID;
 
 /**
  * Immutable data records for persistent pinned locations and spherical/cubic regions.
@@ -14,11 +15,21 @@ public final class PinDefinition {
             String worldName,
             double x,
             double y,
-            double z
+            double z,
+            UUID ownerId,
+            long expiresAtMillis
     ) {
+        public PinLocation(String id, String worldName, double x, double y, double z) {
+            this(id, worldName, x, y, z, null, 0L);
+        }
+
         public PinLocation {
             id = normalize(id);
             worldName = worldName == null ? "world" : worldName.trim();
+        }
+
+        public boolean isExpired(long nowMillis) {
+            return expiresAtMillis > 0L && nowMillis >= expiresAtMillis;
         }
 
         public double distanceSquared(double tx, double ty, double tz) {

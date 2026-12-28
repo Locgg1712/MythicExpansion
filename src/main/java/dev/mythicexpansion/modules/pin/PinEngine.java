@@ -11,21 +11,33 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.LongSupplier;
 import java.util.logging.Logger;
 
 /**
- * Persistent registry for pinned locations and regions backed by {@code pins.yml}.
+ * Persistent registry for global pinned locations/regions backed by {@code pins.yml},
+ * plus transient owner-scoped, TTL-aware PINs for player combat skills.
  */
 public final class PinEngine {
 
+    private record ScopedPinKey(UUID ownerId, String pinId) {}
+
     private final Logger logger;
+    private final LongSupplier clockMillis;
     private Path storageFile;
     private final Map<String, PinDefinition.PinLocation> locations = new ConcurrentHashMap<>();
+    private final Map<ScopedPinKey, PinDefinition.PinLocation> scopedLocations = new ConcurrentHashMap<>();
     private final Map<String, PinDefinition.PinRegion> regions = new ConcurrentHashMap<>();
 
     public PinEngine(Logger logger) {
+        this(logger, System::currentTimeMillis);
+    }
+
+    public PinEngine(Logger logger, LongSupplier clockMillis) {
         this.logger = logger;
+        this.clockMillis = clockMillis != null ? clockMillis : System::currentTimeMillis;
     }
 
     public int load(Path file) {
@@ -123,11 +135,53 @@ public final class PinEngine {
         setLocation(new PinDefinition.PinLocation(id, world, x, y, z));
     }
 
+    public void setLocationForOwner(UUID ownerId, String id, String world, double x, double y, double z, long ttlMillis) {
+        if (id == null || id.isBlank()) {
+            return;
+        }
+        String normalized = PinDefinition.normalize(id);
+        long expiresAt = ttlMillis > 0L ? clockMillis.getAsLong() + ttlMillis : 0L;
+        PinDefinition.PinLocation pin = new PinDefinition.PinLocation(normalized, world, x, y, z, ownerId, expiresAt);
+        if (ownerId == null) {
+            locations.put(normalized, pin);
+        } else {
+            scopedLocations.put(new ScopedPinKey(ownerId, normalized), pin);
+        }
+    }
+
     public Optional<PinDefinition.PinLocation> getLocation(String id) {
         if (id == null || id.isBlank()) {
             return Optional.empty();
         }
-        return Optional.ofNullable(locations.get(PinDefinition.normalize(id)));
+        String key = PinDefinition.normalize(id);
+        PinDefinition.PinLocation pin = locations.get(key);
+        if (pin == null) {
+            return Optional.empty();
+        }
+        if (pin.isExpired(clockMillis.getAsLong())) {
+            locations.remove(key, pin);
+            return Optional.empty();
+        }
+        return Optional.of(pin);
+    }
+
+    public Optional<PinDefinition.PinLocation> getLocationForOwner(UUID ownerId, String id) {
+        if (id == null || id.isBlank()) {
+            return Optional.empty();
+        }
+        String normalized = PinDefinition.normalize(id);
+        if (ownerId != null) {
+            ScopedPinKey scopedKey = new ScopedPinKey(ownerId, normalized);
+            PinDefinition.PinLocation scoped = scopedLocations.get(scopedKey);
+            if (scoped != null) {
+                if (scoped.isExpired(clockMillis.getAsLong())) {
+                    scopedLocations.remove(scopedKey, scoped);
+                    return Optional.empty();
+                }
+                return Optional.of(scoped);
+            }
+        }
+        return getLocation(normalized);
     }
 
     public void setRegion(PinDefinition.PinRegion region) {
@@ -151,6 +205,55 @@ public final class PinEngine {
         boolean removedLoc = locations.remove(key) != null;
         boolean removedReg = regions.remove(key) != null;
         return removedLoc || removedReg;
+    }
+
+    public boolean removeForOwner(UUID ownerId, String id) {
+        if (id == null || id.isBlank()) {
+            return false;
+        }
+        if (ownerId == null) {
+            return remove(id);
+        }
+        return scopedLocations.remove(new ScopedPinKey(ownerId, PinDefinition.normalize(id))) != null;
+    }
+
+    public int clearOwner(UUID ownerId) {
+        if (ownerId == null) {
+            return 0;
+        }
+        int[] removed = {0};
+        scopedLocations.entrySet().removeIf(e -> {
+            if (ownerId.equals(e.getKey().ownerId())) {
+                removed[0]++;
+                return true;
+            }
+            return false;
+        });
+        return removed[0];
+    }
+
+    public int pruneExpired() {
+        long now = clockMillis.getAsLong();
+        int[] removed = {0};
+        locations.entrySet().removeIf(e -> {
+            if (e.getValue().isExpired(now)) {
+                removed[0]++;
+                return true;
+            }
+            return false;
+        });
+        scopedLocations.entrySet().removeIf(e -> {
+            if (e.getValue().isExpired(now)) {
+                removed[0]++;
+                return true;
+            }
+            return false;
+        });
+        return removed[0];
+    }
+
+    public int scopedCount() {
+        return scopedLocations.size();
     }
 
     public Set<String> listLocationIds() {

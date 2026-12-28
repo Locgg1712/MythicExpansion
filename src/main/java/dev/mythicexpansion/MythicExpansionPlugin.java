@@ -500,9 +500,15 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
 
     @EventHandler
     public void onPlayerQuit(org.bukkit.event.player.PlayerQuitEvent event) {
-        if (encounterManager != null && event.getPlayer() != null) {
-            encounterManager.onEntityLeave(event.getPlayer().getUniqueId(),
-                    dev.mythicexpansion.core.encounter.EncounterManager.LeaveReason.QUIT);
+        if (event.getPlayer() != null) {
+            java.util.UUID pid = event.getPlayer().getUniqueId();
+            if (pinEngine != null) {
+                pinEngine.clearOwner(pid);
+            }
+            if (encounterManager != null) {
+                encounterManager.onEntityLeave(pid,
+                        dev.mythicexpansion.core.encounter.EncounterManager.LeaveReason.QUIT);
+            }
         }
     }
 
@@ -519,6 +525,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         if (encounterManager != null) {
             encounterManager.onEntityLeave(id, dev.mythicexpansion.core.encounter.EncounterManager.LeaveReason.DEATH);
         }
+        if (pinEngine != null) pinEngine.clearOwner(id);
         if (auraEngine != null) auraEngine.clearEntity(id);
         if (mobScalingListener != null) mobScalingListener.removeEntity(id);
         variableStore.clearEntity(id);

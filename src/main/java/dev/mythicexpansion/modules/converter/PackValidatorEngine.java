@@ -91,6 +91,9 @@ public final class PackValidatorEngine {
                     + "entitySkill|locationSkill|headshotSkill)\\s*=\\s*([A-Za-z_][A-Za-z0-9_.-]*)");
     private static final Pattern MATH_EXPR_ATTR = Pattern.compile(
             "(?i)\\bmxmath\\{[^}]*\\b(?:expr|expression|e)\\s*=\\s*\"([^\"]+)\"");
+    private static final Pattern SOUND_ATTR = Pattern.compile(
+            "(?i)\\b(?:mxSound|mxMathSound)\\{[^}]*\\b(?:sound|s)\\s*=\\s*([^;}]+)");
+    private static final Pattern TOP_LEVEL_KEY_PATTERN = Pattern.compile("^([A-Za-z0-9_.-]+)\\s*:");
     private static final Pattern DUPLICATE_KEY_MSG = Pattern.compile("found duplicate key\\s+(.+)", Pattern.CASE_INSENSITIVE);
     private static final Set<String> NON_SKILL_LITERALS = Set.of("true", "false", "null", "none");
 
@@ -404,10 +407,15 @@ public final class PackValidatorEngine {
     }
 
     private void validateLines(ParsedFile pf, Set<String> knownSkills, boolean checkSkillRefs, List<ValidationIssue> issues) {
+        String currentSkill = "<unknown>";
         for (int i = 0; i < pf.lines().length; i++) {
             String raw = pf.lines()[i];
             if (raw.stripLeading().startsWith("#")) {
                 continue;
+            }
+            Matcher topKey = TOP_LEVEL_KEY_PATTERN.matcher(raw);
+            if (topKey.find()) {
+                currentSkill = topKey.group(1);
             }
             int lineNum = i + 1;
 
@@ -455,6 +463,19 @@ public final class PackValidatorEngine {
                         issues.add(new ValidationIssue(pf.file(), lineNum, "callbackSkill", Severity.ERROR,
                                 "Unknown skill reference '" + skillName + "'"));
                     }
+                }
+            }
+
+            Matcher soundMatcher = SOUND_ATTR.matcher(raw);
+            while (soundMatcher.find()) {
+                String soundVal = soundMatcher.group(1).trim();
+                if (soundVal.contains("<")) {
+                    continue;
+                }
+                var spec = dev.mythicexpansion.modules.skill.MxCommonMechanics.parseSoundSpec(soundVal);
+                if (!spec.valid()) {
+                    issues.add(new ValidationIssue(pf.file(), lineNum, "sound", Severity.ERROR,
+                            "Skill '" + currentSkill + "' has invalid sound '" + soundVal + "': " + spec.error()));
                 }
             }
 

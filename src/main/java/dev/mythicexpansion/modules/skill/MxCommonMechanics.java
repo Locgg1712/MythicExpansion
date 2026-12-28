@@ -12,6 +12,7 @@ import io.lumine.mythic.api.skills.ITargetedLocationSkill;
 import io.lumine.mythic.api.skills.SkillMetadata;
 import io.lumine.mythic.api.skills.SkillResult;
 import io.lumine.mythic.bukkit.BukkitAdapter;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
@@ -26,6 +27,9 @@ import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
 
 import java.util.Locale;
+import java.util.function.Function;
+import java.util.logging.Logger;
+import java.util.regex.Pattern;
 
 /**
  * Dedicated common math/origin-aware mechanics eliminating boilerplate {@code mxExec} wrappers
@@ -33,6 +37,24 @@ import java.util.Locale;
  * {@code mxHeal}, {@code mxPotion}, {@code mxParticle}, {@code mxSound}, {@code mxTeleport}, {@code mxVelocity}.
  */
 public final class MxCommonMechanics {
+
+    private static final String DEFAULT_SOUND_PATH = "entity.experience_orb.pickup";
+    private static final Pattern SOUND_NAMESPACE_PATTERN = Pattern.compile("^[a-z0-9._-]+$");
+    private static final Pattern SOUND_PATH_PATTERN = Pattern.compile("^[a-z0-9/._-]+$");
+    private static final Pattern LEGACY_SOUND_ENUM_PATTERN = Pattern.compile("^[a-z0-9_]+$");
+
+    public record SoundSpec(
+            boolean valid,
+            String namespace,
+            String path,
+            String canonicalId,
+            boolean customNamespace,
+            String error
+    ) {
+        public NamespacedKey toNamespacedKey() {
+            return valid ? new NamespacedKey(namespace, path) : null;
+        }
+    }
 
     private MxCommonMechanics() {}
 
@@ -60,9 +82,76 @@ public final class MxCommonMechanics {
         return out;
     }
 
+    private static String unwrapSingleQuotes(String trimmed) {
+        if (trimmed.length() >= 2) {
+            char first = trimmed.charAt(0);
+            char last = trimmed.charAt(trimmed.length() - 1);
+            if ((first == '"' && last == '"') || (first == '\'' && last == '\'')) {
+                return trimmed.substring(1, trimmed.length() - 1).trim();
+            }
+        }
+        return trimmed;
+    }
+
+    public static SoundSpec parseSoundSpec(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return new SoundSpec(true, "minecraft", DEFAULT_SOUND_PATH, "minecraft:" + DEFAULT_SOUND_PATH, false, null);
+        }
+        String trimmed = unwrapSingleQuotes(raw.trim());
+        if (trimmed.isEmpty()) {
+            return new SoundSpec(true, "minecraft", DEFAULT_SOUND_PATH, "minecraft:" + DEFAULT_SOUND_PATH, false, null);
+        }
+        String lower = trimmed.toLowerCase(Locale.ROOT);
+        int firstColon = lower.indexOf(':');
+        if (firstColon >= 0) {
+            if (lower.indexOf(':', firstColon + 1) >= 0) {
+                return new SoundSpec(false, null, null, null, false,
+                        "Invalid sound ID (multiple colons): " + raw.trim());
+            }
+            String ns = lower.substring(0, firstColon);
+            String path = lower.substring(firstColon + 1);
+            if (!SOUND_NAMESPACE_PATTERN.matcher(ns).matches()) {
+                return new SoundSpec(false, null, null, null, false,
+                        "Invalid sound namespace '" + ns + "' in: " + raw.trim());
+            }
+            if (!SOUND_PATH_PATTERN.matcher(path).matches()) {
+                return new SoundSpec(false, null, null, null, false,
+                        "Invalid sound path '" + path + "' in: " + raw.trim());
+            }
+            boolean custom = !"minecraft".equals(ns);
+            return new SoundSpec(true, ns, path, ns + ":" + path, custom, null);
+        }
+        String path;
+        if (lower.indexOf('.') >= 0 || lower.indexOf('/') >= 0) {
+            path = lower;
+        } else {
+            if (!LEGACY_SOUND_ENUM_PATTERN.matcher(lower).matches()) {
+                return new SoundSpec(false, null, null, null, false,
+                        "Invalid sound ID: " + raw.trim());
+            }
+            path = lower.replace('_', '.');
+        }
+        if (!SOUND_PATH_PATTERN.matcher(path).matches()) {
+            return new SoundSpec(false, null, null, null, false,
+                    "Invalid sound path '" + path + "' in: " + raw.trim());
+        }
+        return new SoundSpec(true, "minecraft", path, "minecraft:" + path, false, null);
+    }
+
     public static String parseSoundName(String raw) {
-        if (raw == null || raw.isBlank()) return "entity.experience_orb.pickup";
-        return raw.trim().toLowerCase(Locale.ROOT).replace('_', '.');
+        if (raw == null || raw.isBlank()) {
+            return DEFAULT_SOUND_PATH;
+        }
+        String trimmed = unwrapSingleQuotes(raw.trim());
+        boolean explicitNamespace = trimmed.indexOf(':') >= 0;
+        SoundSpec spec = parseSoundSpec(raw);
+        if (!spec.valid()) {
+            return raw.trim();
+        }
+        if (spec.customNamespace() || explicitNamespace) {
+            return spec.canonicalId();
+        }
+        return spec.path();
     }
 
     private static Location resolveTargetLocation(SkillMetadata data, AbstractEntity target, AbstractLocation absLoc, boolean fromOrigin) {
@@ -223,13 +312,54 @@ public final class MxCommonMechanics {
         private final String volumeExpr;
         private final String pitchExpr;
         private final boolean fromOrigin;
+        private final Logger logger;
+        private final Function<NamespacedKey, Sound> vanillaSoundLookup;
 
         public MxSoundMechanic(VariableResolver resolver, MythicLineConfig mlc) {
+            this(resolver, mlc, null, MxSoundMechanic::lookupVanillaSound);
+        }
+
+        public MxSoundMechanic(VariableResolver resolver, MythicLineConfig mlc, Logger logger) {
+            this(resolver, mlc, logger, MxSoundMechanic::lookupVanillaSound);
+        }
+
+        public MxSoundMechanic(
+                VariableResolver resolver,
+                MythicLineConfig mlc,
+                Logger logger,
+                Function<NamespacedKey, Sound> vanillaSoundLookup
+        ) {
             this.resolver = resolver;
-            this.soundExpr = mlc.getString(new String[]{"sound", "s"}, "entity.experience_orb.pickup");
+            this.soundExpr = mlc.getString(new String[]{"sound", "s"}, DEFAULT_SOUND_PATH);
             this.volumeExpr = mlc.getString(new String[]{"volume", "v"}, "1.0");
             this.pitchExpr = mlc.getString(new String[]{"pitch", "p"}, "1.0");
             this.fromOrigin = mlc.getBoolean(new String[]{"fromOrigin", "fo"}, false);
+            this.logger = logger;
+            this.vanillaSoundLookup = vanillaSoundLookup != null ? vanillaSoundLookup : MxSoundMechanic::lookupVanillaSound;
+        }
+
+        private static Sound lookupVanillaSound(NamespacedKey key) {
+            if (key == null || Bukkit.getServer() == null) {
+                return null;
+            }
+            try {
+                return Registry.SOUNDS.get(key);
+            } catch (Throwable ignored) {
+                return null;
+            }
+        }
+
+        private static String describeSkillContext(SkillMetadata data) {
+            if (data == null) {
+                return "<unknown>";
+            }
+            try {
+                if (data.getCause() != null) {
+                    return String.valueOf(data.getCause());
+                }
+            } catch (Throwable ignored) {
+            }
+            return "<unknown>";
         }
 
         @Override
@@ -251,16 +381,34 @@ public final class MxCommonMechanics {
             Location loc = resolveTargetLocation(data, target, absLoc, fromOrigin);
             if (loc == null || loc.getWorld() == null) return SkillResult.INVALID_TARGET;
             VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(data, target);
-            String sName = parseSoundName(resolver != null ? resolver.resolveString(soundExpr, ctx) : soundExpr);
+            String resolvedSound = resolver != null ? resolver.resolveString(soundExpr, ctx) : soundExpr;
+            SoundSpec spec = parseSoundSpec(resolvedSound);
+            if (!spec.valid()) {
+                if (logger != null) {
+                    logger.warning("[mxSound] Invalid sound in skill '" + describeSkillContext(data)
+                            + "' value='" + resolvedSound + "': " + spec.error());
+                }
+                return SkillResult.INVALID_CONFIG;
+            }
             float vol = (float) Math.max(0.0, Math.min(8.0, resolver != null ? resolver.resolveDouble(volumeExpr, ctx, 1.0) : 1.0));
             float pitch = (float) Math.max(0.5, Math.min(2.0, resolver != null ? resolver.resolveDouble(pitchExpr, ctx, 1.0) : 1.0));
-            Sound sound = Registry.SOUNDS.get(NamespacedKey.minecraft(sName));
-            if (sound != null) {
-                loc.getWorld().playSound(loc, sound, vol, pitch);
-            } else {
-                loc.getWorld().playSound(loc, sName, vol, pitch);
+            try {
+                if (!spec.customNamespace()) {
+                    Sound sound = vanillaSoundLookup.apply(spec.toNamespacedKey());
+                    if (sound != null) {
+                        loc.getWorld().playSound(loc, sound, vol, pitch);
+                        return SkillResult.SUCCESS;
+                    }
+                }
+                loc.getWorld().playSound(loc, spec.canonicalId(), vol, pitch);
+                return SkillResult.SUCCESS;
+            } catch (IllegalArgumentException ex) {
+                if (logger != null) {
+                    logger.warning("[mxSound] Failed playing sound in skill '" + describeSkillContext(data)
+                            + "' value='" + spec.canonicalId() + "': " + ex.getMessage());
+                }
+                return SkillResult.INVALID_CONFIG;
             }
-            return SkillResult.SUCCESS;
         }
     }
 

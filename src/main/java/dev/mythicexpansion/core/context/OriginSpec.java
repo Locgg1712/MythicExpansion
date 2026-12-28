@@ -131,20 +131,67 @@ public record OriginSpec(
         );
     }
 
+    public static String unquoteSinglePair(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String trimmed = raw.trim();
+        if (trimmed.length() >= 2) {
+            char first = trimmed.charAt(0);
+            char last = trimmed.charAt(trimmed.length() - 1);
+            if ((first == '"' && last == '"') || (first == '\'' && last == '\'')) {
+                return trimmed.substring(1, trimmed.length() - 1).trim();
+            }
+        }
+        return trimmed;
+    }
+
+    public static boolean hasMalformedQuotes(String raw) {
+        if (raw == null) {
+            return false;
+        }
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty()) {
+            return false;
+        }
+        boolean startsQuote = trimmed.charAt(0) == '"' || trimmed.charAt(0) == '\'';
+        boolean endsQuote = trimmed.charAt(trimmed.length() - 1) == '"' || trimmed.charAt(trimmed.length() - 1) == '\'';
+        if (!startsQuote && !endsQuote) {
+            return false;
+        }
+        if (startsQuote != endsQuote || trimmed.length() < 2 || trimmed.charAt(0) != trimmed.charAt(trimmed.length() - 1)) {
+            return true;
+        }
+        String inner = trimmed.substring(1, trimmed.length() - 1).trim();
+        if (!inner.isEmpty()) {
+            char innerFirst = inner.charAt(0);
+            char innerLast = inner.charAt(inner.length() - 1);
+            return innerFirst == '"' || innerFirst == '\'' || innerLast == '"' || innerLast == '\'';
+        }
+        return false;
+    }
+
     public static boolean isTargeterExpression(String raw) {
-        return raw != null && raw.trim().startsWith("@");
+        if (raw == null || hasMalformedQuotes(raw)) return false;
+        return unquoteSinglePair(raw).startsWith("@");
     }
 
     public static boolean isPinExpression(String raw) {
-        if (raw == null) return false;
-        String lower = raw.trim().toLowerCase(Locale.ROOT);
+        if (raw == null || hasMalformedQuotes(raw)) return false;
+        String lower = unquoteSinglePair(raw).toLowerCase(Locale.ROOT);
         return lower.startsWith("pin:") || lower.startsWith("anchor:");
     }
 
     public static String extractPinId(String raw) {
         if (!isPinExpression(raw)) return null;
-        int colon = raw.indexOf(':');
-        return colon >= 0 ? raw.substring(colon + 1).trim() : null;
+        String unquoted = unquoteSinglePair(raw);
+        int colon = unquoted.indexOf(':');
+        if (colon < 0) return null;
+        String id = unquoted.substring(colon + 1).trim();
+        if (hasMalformedQuotes(id)) {
+            return null;
+        }
+        return unquoteSinglePair(id);
     }
 
     /**
@@ -164,11 +211,20 @@ public record OriginSpec(
             String emptyPolicyRaw,
             boolean requireSameWorld
     ) {
-        String trimmed = rawOrigin == null ? "" : rawOrigin.trim();
-        OriginType type = parseType(trimmed);
-        String expr = isTargeterExpression(trimmed)
-                ? trimmed
-                : (isPinExpression(trimmed) ? extractPinId(trimmed) : null);
+        if (hasMalformedQuotes(rawOrigin)) {
+            throw new IllegalArgumentException("Malformed quotes in origin: " + rawOrigin);
+        }
+        String normalized = unquoteSinglePair(rawOrigin);
+        OriginType type = parseType(normalized);
+        String expr = null;
+        if (isTargeterExpression(normalized)) {
+            expr = normalized;
+        } else if (isPinExpression(normalized)) {
+            expr = extractPinId(normalized);
+            if (expr == null || expr.isBlank()) {
+                throw new IllegalArgumentException("Blank or malformed PIN ID in origin: " + rawOrigin);
+            }
+        }
         return new OriginSpec(
                 type,
                 worldName != null && !worldName.isBlank() ? worldName : null,
@@ -184,7 +240,13 @@ public record OriginSpec(
         if (raw == null || raw.isBlank()) {
             return OriginType.CASTER;
         }
-        String trimmed = raw.trim();
+        if (hasMalformedQuotes(raw)) {
+            throw new IllegalArgumentException("Malformed quotes in origin: " + raw);
+        }
+        String trimmed = unquoteSinglePair(raw);
+        if (trimmed.isEmpty()) {
+            return OriginType.CASTER;
+        }
         if (trimmed.startsWith("@")) {
             return OriginType.TARGETER;
         }

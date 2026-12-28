@@ -41,8 +41,52 @@ public record ProjectileConfig(
         boolean hugSurface,
         int immuneDelayTicks,
         ConditionExpressionParser.ConditionNode stopConditions,
-        ConditionExpressionParser.ConditionNode blockConditions
+        ConditionExpressionParser.ConditionNode blockConditions,
+        double maxTurnDegPerTick
 ) {
+    public ProjectileConfig(
+            double velocity,
+            double gravity,
+            int maxBounces,
+            double restitution,
+            double velocityRetention,
+            boolean bounceEntities,
+            int maxLifetimeTicks,
+            double maxRange,
+            int piercing,
+            boolean homing,
+            double homingStrength,
+            double homingRadius,
+            boolean targetSwitch,
+            double hitRadius,
+            double damage,
+            DamageElement element,
+            Particle trailParticle,
+            ConditionExpressionParser.ConditionNode hitConditions,
+            String onBounceSkill,
+            String onHitSkill,
+            String onHitBlockSkill,
+            String onTickSkill,
+            String onEndSkill,
+            boolean stopAtBlock,
+            boolean hitPlayers,
+            boolean hitNonPlayers,
+            boolean hitSelf,
+            boolean hitArmorStands,
+            boolean hitTargetOnly,
+            boolean hugSurface,
+            int immuneDelayTicks,
+            ConditionExpressionParser.ConditionNode stopConditions,
+            ConditionExpressionParser.ConditionNode blockConditions
+    ) {
+        this(velocity, gravity, maxBounces, restitution, velocityRetention, bounceEntities,
+                maxLifetimeTicks, maxRange, piercing, homing, homingStrength, homingRadius, targetSwitch,
+                hitRadius, damage, element, trailParticle, hitConditions,
+                onBounceSkill, onHitSkill, onHitBlockSkill, onTickSkill, onEndSkill, stopAtBlock,
+                hitPlayers, hitNonPlayers, hitSelf, hitArmorStands, hitTargetOnly, hugSurface, immuneDelayTicks,
+                stopConditions, blockConditions, 0.0);
+    }
+
     public ProjectileConfig(
             double velocity,
             double gravity,
@@ -81,7 +125,7 @@ public record ProjectileConfig(
                 hitRadius, damage, element, trailParticle, hitConditions,
                 onBounceSkill, onHitSkill, onHitBlockSkill, onTickSkill, onEndSkill, stopAtBlock,
                 hitPlayers, hitNonPlayers, hitSelf, hitArmorStands, hitTargetOnly, hugSurface, immuneDelayTicks,
-                null, null);
+                null, null, 0.0);
     }
 
     public ProjectileConfig(

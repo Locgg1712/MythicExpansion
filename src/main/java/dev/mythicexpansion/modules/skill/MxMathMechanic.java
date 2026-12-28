@@ -138,23 +138,31 @@ public final class MxMathMechanic implements ITargetedEntitySkill, INoTargetSkil
         private SkillResult applyOrigin(SkillMetadata data, AbstractEntity target) {
             VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(data, target);
             String resolvedRaw = variableResolver.resolveString(originTypeRaw, ctx).trim();
-            OriginSpec spec = OriginSpec.parse(
-                    resolvedRaw,
-                    worldName,
-                    variableResolver.resolveDouble(xExpr, ctx, 0.0),
-                    variableResolver.resolveDouble(yExpr, ctx, 0.0),
-                    variableResolver.resolveDouble(zExpr, ctx, 0.0),
-                    variableResolver.resolveDouble(forwardExpr, ctx, 0.0),
-                    variableResolver.resolveDouble(sideExpr, ctx, 0.0),
-                    variableResolver.resolveDouble(upExpr, ctx, 0.0),
-                    originModeRaw,
-                    emptyOriginPolicyRaw,
-                    requireSameWorld
-            );
+            OriginSpec spec;
+            try {
+                spec = OriginSpec.parse(
+                        resolvedRaw,
+                        worldName,
+                        variableResolver.resolveDouble(xExpr, ctx, 0.0),
+                        variableResolver.resolveDouble(yExpr, ctx, 0.0),
+                        variableResolver.resolveDouble(zExpr, ctx, 0.0),
+                        variableResolver.resolveDouble(forwardExpr, ctx, 0.0),
+                        variableResolver.resolveDouble(sideExpr, ctx, 0.0),
+                        variableResolver.resolveDouble(upExpr, ctx, 0.0),
+                        originModeRaw,
+                        emptyOriginPolicyRaw,
+                        requireSameWorld
+                );
+            } catch (IllegalArgumentException ex) {
+                return SkillResult.INVALID_CONFIG;
+            }
             Location current = data.getOrigin() != null ? MythicMobsContextBuilder.adaptLocation(data.getOrigin()) : null;
             Entity caster = data.getCaster() != null && data.getCaster().getEntity() != null
                     ? data.getCaster().getEntity().getBukkitEntity()
                     : null;
+            UUID casterUuid = data.getCaster() != null && data.getCaster().getEntity() != null
+                    ? data.getCaster().getEntity().getUniqueId()
+                    : (caster != null ? caster.getUniqueId() : null);
             Entity targetBukkit = target != null ? target.getBukkitEntity() : null;
             org.bukkit.World refWorld = caster != null && caster.getWorld() != null
                     ? caster.getWorld()
@@ -162,7 +170,7 @@ public final class MxMathMechanic implements ITargetedEntitySkill, INoTargetSkil
             Location resolved = OriginResolver.resolve(
                     spec, current, caster, targetBukkit,
                     new dev.mythicexpansion.core.integration.MythicTargeterOriginProvider(data),
-                    OriginResolver.fromPinEngine(pinEngine, refWorld)
+                    OriginResolver.fromPinEngine(pinEngine, refWorld, casterUuid)
             );
             if (resolved == null) {
                 return SkillResult.INVALID_TARGET;

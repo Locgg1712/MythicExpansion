@@ -562,8 +562,10 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(Component.text("You lack permission: mythicexpansion.admin", NamedTextColor.RED));
             return;
         }
-        java.nio.file.Path targetDir = args.length >= 2
-                ? plugin.getDataFolder().toPath().resolve(args[1]).normalize()
+        boolean migrateMode = args.length >= 2 && args[1].equalsIgnoreCase("migrate");
+        int pathArgIdx = migrateMode ? 2 : 1;
+        java.nio.file.Path targetDir = args.length > pathArgIdx
+                ? plugin.getDataFolder().toPath().resolve(args[pathArgIdx]).normalize()
                 : plugin.getDataFolder().toPath();
         java.util.Set<String> externalSkills = new java.util.LinkedHashSet<>();
         try {
@@ -571,6 +573,31 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
                 externalSkills.addAll(MythicBukkit.inst().getSkillManager().getSkillNames());
             }
         } catch (Throwable ignored) {}
+        if (migrateMode) {
+            var migReport = plugin.getPackValidatorEngine().validateForMigration(targetDir, externalSkills);
+            var report = migReport.validationReport();
+            sender.sendMessage(Component.text("[MythicExpansion] " + migReport.formatSummary(),
+                    report.hasErrors() ? NamedTextColor.RED : NamedTextColor.GREEN));
+            int shown = 0;
+            for (var issue : report.issues()) {
+                if (shown++ >= 10) {
+                    sender.sendMessage(Component.text("... and " + (report.issues().size() - 10) + " more issue(s).", NamedTextColor.GRAY));
+                    break;
+                }
+                sender.sendMessage(Component.text(issue.format(),
+                        issue.severity() == dev.mythicexpansion.modules.converter.PackValidatorEngine.Severity.ERROR
+                                ? NamedTextColor.RED : NamedTextColor.YELLOW));
+            }
+            int shownHints = 0;
+            for (var hint : migReport.hints()) {
+                if (shownHints++ >= 20) {
+                    sender.sendMessage(Component.text("... and " + (migReport.hints().size() - 20) + " more migration hint(s).", NamedTextColor.GRAY));
+                    break;
+                }
+                sender.sendMessage(Component.text(hint.format(), NamedTextColor.AQUA));
+            }
+            return;
+        }
         var report = plugin.getPackValidatorEngine().validateDirectory(targetDir, externalSkills);
         sender.sendMessage(Component.text("[MythicExpansion] " + report.formatSummary(),
                 report.hasErrors() ? NamedTextColor.RED : NamedTextColor.GREEN));
@@ -621,6 +648,49 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
             return;
         }
         if (args.length >= 2 && args[1].equalsIgnoreCase("perf")) {
+            var profiler = plugin.getEngineProfiler();
+            if (args.length >= 3) {
+                switch (args[2].toLowerCase(Locale.ROOT)) {
+                    case "on" -> {
+                        profiler.setEnabled(true);
+                        sender.sendMessage(Component.text("Engine profiling enabled.", NamedTextColor.GREEN));
+                        return;
+                    }
+                    case "off" -> {
+                        profiler.setEnabled(false);
+                        sender.sendMessage(Component.text("Engine profiling disabled.", NamedTextColor.YELLOW));
+                        return;
+                    }
+                    case "reset" -> {
+                        profiler.reset();
+                        sender.sendMessage(Component.text("Engine profiler metrics reset.", NamedTextColor.GREEN));
+                        return;
+                    }
+                    case "skills" -> {
+                        var skills = profiler.snapshotSkills();
+                        sender.sendMessage(Component.text(
+                                "=== MythicExpansion Skill Performance (enabled=" + profiler.isEnabled() + ") ===",
+                                NamedTextColor.AQUA));
+                        if (skills.isEmpty()) {
+                            sender.sendMessage(Component.text("No skill samples recorded yet.", NamedTextColor.GRAY));
+                        } else {
+                            for (var m : skills.values()) {
+                                sender.sendMessage(Component.text(String.format(Locale.ROOT,
+                                        "- %s: n=%d avg=%.1fus p50=%.1fus p95=%.1fus p99=%.1fus max=%.1fus targets=%s",
+                                        m.engine(), m.totalSamples(), m.avgMicros(), m.p50Micros(),
+                                        m.p95Micros(), m.p99Micros(), m.maxMicros(),
+                                        m.targetsScanned() > 0L ? String.valueOf(m.targetsScanned()) : "n/a"),
+                                        NamedTextColor.GRAY));
+                            }
+                        }
+                        return;
+                    }
+                    default -> {
+                        sender.sendMessage(Component.text("Usage: /mx debug perf [on|off|reset|skills]", NamedTextColor.YELLOW));
+                        return;
+                    }
+                }
+            }
             double tps = 20.0;
             try {
                 double[] tpsArr = org.bukkit.Bukkit.getTPS();
@@ -630,8 +700,22 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
             } catch (Throwable ignored) {}
             int mult = dev.mythicexpansion.core.perf.EngineProfiler.computeThrottleMultiplier(tps, 18.0, 15.0);
             sender.sendMessage(Component.text(String.format(Locale.ROOT,
-                    "=== MythicExpansion Performance (TPS=%.2f, Throttle=%dx) ===", tps, mult), NamedTextColor.AQUA));
-            var all = plugin.getEngineProfiler().snapshotAll();
+                    "=== MythicExpansion Performance (TPS=%.2f, Throttle=%dx, Profiling=%s) ===",
+                    tps, mult, profiler.isEnabled() ? "ON" : "OFF"), NamedTextColor.AQUA));
+            var mspt = profiler.snapshotMspt();
+            if (mspt.samples() > 0L) {
+                sender.sendMessage(Component.text(String.format(Locale.ROOT,
+                        "MSPT: n=%d avg=%.2fms p50=%.2fms p95=%.2fms p99=%.2fms max=%.2fms",
+                        mspt.samples(), mspt.avgMspt(), mspt.p50Mspt(), mspt.p95Mspt(), mspt.p99Mspt(), mspt.maxMspt()),
+                        NamedTextColor.GRAY));
+            }
+            var res = profiler.snapshotResources();
+            sender.sendMessage(Component.text(String.format(Locale.ROOT,
+                    "Resources: projectiles=%d bullets=%d tasks=%d models=%d hitboxes=%d",
+                    res.activeProjectiles(), res.activeBullets(), res.activeTasks(),
+                    res.activeModels(), res.activeHitboxSessions()),
+                    NamedTextColor.GRAY));
+            var all = profiler.snapshotAll();
             if (all.isEmpty()) {
                 sender.sendMessage(Component.text("No engine tick samples recorded yet.", NamedTextColor.GRAY));
             } else {
@@ -665,6 +749,56 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
             }
             return;
         }
+        if (args.length >= 2 && (args[1].equalsIgnoreCase("last") || args[1].equalsIgnoreCase("trace"))) {
+            if (!sender.hasPermission("mythicexpansion.admin")) {
+                sender.sendMessage(Component.text("You lack permission: mythicexpansion.admin", NamedTextColor.RED));
+                return;
+            }
+            var traceEngine = plugin.getSkillTraceEngine();
+            if (args[1].equalsIgnoreCase("last")) {
+                Player target = args.length >= 3 ? org.bukkit.Bukkit.getPlayerExact(args[2])
+                        : (sender instanceof Player p ? p : null);
+                if (target == null) {
+                    sender.sendMessage(Component.text("Usage: /mx debug last <player>", NamedTextColor.YELLOW));
+                    return;
+                }
+                var opt = traceEngine.getLastTrace(target.getUniqueId());
+                if (opt.isEmpty()) {
+                    sender.sendMessage(Component.text("No recent cast trace for " + target.getName() + ".", NamedTextColor.GRAY));
+                } else {
+                    sender.sendMessage(Component.text(traceEngine.formatSummary(opt.get()), NamedTextColor.AQUA));
+                }
+                return;
+            }
+            if (args.length >= 3 && (args[2].equalsIgnoreCase("on") || args[2].equalsIgnoreCase("off"))) {
+                Player target = args.length >= 4 ? org.bukkit.Bukkit.getPlayerExact(args[3])
+                        : (sender instanceof Player p ? p : null);
+                if (target == null) {
+                    sender.sendMessage(Component.text("Usage: /mx debug trace <on|off> <player>", NamedTextColor.YELLOW));
+                    return;
+                }
+                boolean enable = args[2].equalsIgnoreCase("on");
+                traceEngine.setTracingEnabled(target.getUniqueId(), enable);
+                sender.sendMessage(Component.text(
+                        "Skill tracing " + (enable ? "enabled" : "disabled") + " for " + target.getName() + ".",
+                        enable ? NamedTextColor.GREEN : NamedTextColor.YELLOW));
+                return;
+            }
+            if (args.length >= 3) {
+                var opt = traceEngine.getTraceById(args[2]);
+                if (opt.isEmpty()) {
+                    sender.sendMessage(Component.text("Trace not found or expired: " + args[2], NamedTextColor.RED));
+                    return;
+                }
+                for (String line : traceEngine.formatDetailed(opt.get())) {
+                    sender.sendMessage(Component.text(line,
+                            line.contains("[FIRST FAILURE]") ? NamedTextColor.RED : NamedTextColor.GRAY));
+                }
+                return;
+            }
+            sender.sendMessage(Component.text("Usage: /mx debug trace <<castId> | on|off [player]>", NamedTextColor.YELLOW));
+            return;
+        }
         sender.sendMessage(Component.text("=== MythicExpansion Diagnostics ===", NamedTextColor.AQUA));
         sender.sendMessage(Component.text("Platform: " + plugin.getPlatformProfile().shortSummary(), NamedTextColor.GRAY));
         sender.sendMessage(Component.text("DataComponents: " + plugin.getPlatformProfile().supportedDataComponentCount()
@@ -692,7 +826,7 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(Component.text("Active Damage Auras: " + plugin.getDamageEngine().totalActiveAuraCount(), NamedTextColor.GRAY));
         sender.sendMessage(Component.text("Active Terminable Auras: " + plugin.getAuraEngine().getActiveCount(), NamedTextColor.GRAY));
         Map<ComponentDescriptor.ComponentType, Integer> counts = plugin.getComponentRegistry().countsByType();
-        sender.sendMessage(Component.text("Registered Components: " + counts + " (use '/mx debug registry|perf|compat')", NamedTextColor.GRAY));
+        sender.sendMessage(Component.text("Registered Components: " + counts + " (use '/mx debug registry|perf|compat|last|trace')", NamedTextColor.GRAY));
     }
 
     private void handleVersion(CommandSender sender) {
@@ -711,6 +845,9 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
             return filterPrefix(List.of("menu", "dialog", "cmdskill", "camera", "pin", "mobs", "items", "spawners", "weapon", "convert", "validate", "scaling", "reload", "debug", "version"), args[0]);
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("validate")) {
+            return filterPrefix(List.of("migrate"), args[1]);
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("scaling")) {
             return filterPrefix(List.of("preview"), args[1]);
@@ -761,7 +898,10 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
             return filterPrefix(List.of("list", "give"), args[1]);
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("debug")) {
-            return filterPrefix(List.of("registry", "perf", "compat"), args[1]);
+            return filterPrefix(List.of("registry", "perf", "compat", "last", "trace"), args[1]);
+        }
+        if (args.length == 3 && args[0].equalsIgnoreCase("debug") && args[1].equalsIgnoreCase("perf")) {
+            return filterPrefix(List.of("on", "off", "reset", "skills"), args[2]);
         }
         if (args.length == 3 && (args[0].equalsIgnoreCase("weapon") || args[0].equalsIgnoreCase("weapons")) && args[1].equalsIgnoreCase("give")) {
             List<String> weaponIds = plugin.getWeaponRegistry().listAll().stream()

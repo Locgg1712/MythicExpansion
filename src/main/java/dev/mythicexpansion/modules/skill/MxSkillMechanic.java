@@ -98,19 +98,23 @@ public final class MxSkillMechanic implements ITargetedEntitySkill, ITargetedLoc
         OriginSpec originSpec = null;
         if (originTypeRaw != null && !originTypeRaw.isBlank()) {
             String resolvedOriginRaw = variableResolver.resolveString(originTypeRaw, ctx).trim();
-            originSpec = OriginSpec.parse(
-                    resolvedOriginRaw,
-                    originWorld,
-                    variableResolver.resolveDouble(oxExpr, ctx, 0.0),
-                    variableResolver.resolveDouble(oyExpr, ctx, 0.0),
-                    variableResolver.resolveDouble(ozExpr, ctx, 0.0),
-                    variableResolver.resolveDouble(forwardExpr, ctx, 0.0),
-                    variableResolver.resolveDouble(sideExpr, ctx, 0.0),
-                    variableResolver.resolveDouble(upExpr, ctx, 0.0),
-                    originModeRaw,
-                    emptyOriginPolicyRaw,
-                    requireSameWorld
-            );
+            try {
+                originSpec = OriginSpec.parse(
+                        resolvedOriginRaw,
+                        originWorld,
+                        variableResolver.resolveDouble(oxExpr, ctx, 0.0),
+                        variableResolver.resolveDouble(oyExpr, ctx, 0.0),
+                        variableResolver.resolveDouble(ozExpr, ctx, 0.0),
+                        variableResolver.resolveDouble(forwardExpr, ctx, 0.0),
+                        variableResolver.resolveDouble(sideExpr, ctx, 0.0),
+                        variableResolver.resolveDouble(upExpr, ctx, 0.0),
+                        originModeRaw,
+                        emptyOriginPolicyRaw,
+                        requireSameWorld
+                );
+            } catch (IllegalArgumentException ex) {
+                return SkillResult.INVALID_CONFIG;
+            }
         }
 
         boolean ok = parameterService.invokeSkill(

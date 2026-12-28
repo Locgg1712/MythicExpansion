@@ -80,6 +80,37 @@ public final class PackValidatorEngine {
         }
     }
 
+    public record MigrationHint(
+            Path file,
+            int line,
+            String field,
+            String currentValue,
+            String suggestedReplacement,
+            String reason
+    ) {
+        public String format() {
+            String location = file != null ? file.toString() : "<memory>";
+            if (line > 0) {
+                location += ":" + line;
+            }
+            return "[MIGRATE] " + location + " [" + field + "] '" + currentValue
+                    + "' -> '" + suggestedReplacement + "' (" + reason + ")";
+        }
+    }
+
+    public record MigrationReport(
+            ValidationReport validationReport,
+            List<MigrationHint> hints
+    ) {
+        public boolean isReadyFor40() {
+            return !validationReport.hasErrors() && hints.isEmpty();
+        }
+
+        public String formatSummary() {
+            return validationReport.formatSummary() + " " + hints.size() + " migration hint(s).";
+        }
+    }
+
     private static final Pattern CONDITION_ATTR = Pattern.compile(
             "(?i)\\b(cond|(?:hit|stop|block|terminate|self|bounce|raytrace)?conditions)\\s*=\\s*\"([^\"]*)\"");
     private static final Pattern SKILL_REF_ATTR = Pattern.compile(
@@ -91,8 +122,31 @@ public final class PackValidatorEngine {
                     + "entitySkill|locationSkill|headshotSkill)\\s*=\\s*([A-Za-z_][A-Za-z0-9_.-]*)");
     private static final Pattern MATH_EXPR_ATTR = Pattern.compile(
             "(?i)\\bmxmath\\{[^}]*\\b(?:expr|expression|e)\\s*=\\s*\"([^\"]+)\"");
+    private static final Pattern SOUND_ATTR = Pattern.compile(
+            "(?i)\\b(?:mxSound|mxMathSound)\\{[^}]*\\b(?:sound|s)\\s*=\\s*([^;}]+)");
+    private static final Pattern POTION_TYPE_ATTR = Pattern.compile(
+            "(?i)\\bmxPotion\\{[^}]*\\b(?:type|effect|t)\\s*=\\s*([^;}]+)");
+    private static final Pattern PIN_MECH_ATTR = Pattern.compile(
+            "(?i)\\bmxPin\\{([^}]*)\\}");
+    private static final Pattern LEGACY_ENUM_SOUND = Pattern.compile("^[A-Z0-9_]+$");
+    private static final Pattern ORIGIN_SKILL_EXEC_ATTR = Pattern.compile(
+            "(?i)\\b(?:mxSkill|mxMetaSkill|mxExec|mxRun|mxDynamic)\\{[^}]*\\b(?:origin|origintype)\\s*=\\s*([^;}]+)");
+    private static final Pattern ORIGIN_MECH_ATTR = Pattern.compile(
+            "(?i)\\b(?:mxOrigin|mxSetOrigin)\\{[^}]*\\b(?:type|origin)\\s*=\\s*([^;}]+)");
+    private static final Pattern TOP_LEVEL_KEY_PATTERN = Pattern.compile("^([A-Za-z0-9_.-]+)\\s*:");
     private static final Pattern DUPLICATE_KEY_MSG = Pattern.compile("found duplicate key\\s+(.+)", Pattern.CASE_INSENSITIVE);
     private static final Set<String> NON_SKILL_LITERALS = Set.of("true", "false", "null", "none");
+    private static final Map<String, String> LEGACY_POTION_ALIASES = Map.of(
+            "SLOW", "SLOWNESS",
+            "INCREASE_DAMAGE", "STRENGTH",
+            "DAMAGE_RESISTANCE", "RESISTANCE",
+            "JUMP", "JUMP_BOOST",
+            "FAST_DIGGING", "HASTE",
+            "SLOW_DIGGING", "MINING_FATIGUE",
+            "CONFUSION", "NAUSEA",
+            "HARM", "INSTANT_DAMAGE",
+            "HEAL", "INSTANT_HEALTH"
+    );
 
     private final ExpressionEngine expressionEngine;
     private final TargeterConditionEvaluator conditionEvaluator;
@@ -207,6 +261,170 @@ public final class PackValidatorEngine {
                 Set.copyOf(discoveredSkills),
                 Set.copyOf(discoveredWeapons)
         );
+    }
+
+    public MigrationReport validateForMigration(Path root) {
+        return validateForMigration(root, Set.of());
+    }
+
+    public MigrationReport validateForMigration(Path root, Set<String> externalKnownSkills) {
+        ValidationReport base = validateDirectory(root, externalKnownSkills);
+        List<MigrationHint> hints = new ArrayList<>();
+        if (root == null || !Files.exists(root)) {
+            return new MigrationReport(base, List.of());
+        }
+        List<Path> yamlFiles;
+        try (Stream<Path> stream = Files.walk(root)) {
+            yamlFiles = stream
+                    .filter(Files::isRegularFile)
+                    .filter(p -> {
+                        String n = p.getFileName().toString().toLowerCase(Locale.ROOT);
+                        return n.endsWith(".yml") || n.endsWith(".yaml");
+                    })
+                    .sorted()
+                    .toList();
+        } catch (IOException ex) {
+            return new MigrationReport(base, List.of());
+        }
+
+        for (Path file : yamlFiles) {
+            String content;
+            try {
+                content = Files.readString(file, StandardCharsets.UTF_8);
+            } catch (IOException ex) {
+                continue;
+            }
+            String[] lines = content.split("\\R", -1);
+            String normalizedPath = root.relativize(file).toString().replace('\\', '/').toLowerCase(Locale.ROOT);
+            if (isPackInfoFile(normalizedPath)) {
+                collectPackInfoMigrationHints(file, content, lines, hints);
+            } else if (isWeaponFile(normalizedPath)) {
+                collectWeaponMigrationHints(file, content, lines, hints);
+            }
+            collectLineMigrationHints(file, lines, hints);
+        }
+        return new MigrationReport(base, List.copyOf(hints));
+    }
+
+    private void collectPackInfoMigrationHints(Path file, String content, String[] lines, List<MigrationHint> hints) {
+        LoaderOptions options = new LoaderOptions();
+        options.setAllowDuplicateKeys(true);
+        Object loaded;
+        try {
+            loaded = new Yaml(new SafeConstructor(options)).load(content);
+        } catch (YAMLException ex) {
+            return;
+        }
+        if (!(loaded instanceof Map<?, ?> rootMap)) {
+            return;
+        }
+        for (Map.Entry<?, ?> entry : rootMap.entrySet()) {
+            String key = String.valueOf(entry.getKey());
+            if (("dependencies".equalsIgnoreCase(key) || "softdependencies".equalsIgnoreCase(key)
+                    || "depend".equalsIgnoreCase(key) || "softdepend".equalsIgnoreCase(key))
+                    && entry.getValue() instanceof List<?> deps) {
+                for (Object dep : deps) {
+                    if (dep != null && dep.toString().toLowerCase(Locale.ROOT).contains("mythicmobspremium")) {
+                        String val = dep.toString();
+                        int line = findLineContaining(lines, val, 1);
+                        hints.add(new MigrationHint(
+                                file, line, "packinfo." + key, val, "MythicExpansion",
+                                "Replace MythicMobsPremium dependency with MythicExpansion for 4.0 Free/Paper compatibility"
+                        ));
+                    }
+                }
+            }
+        }
+    }
+
+    private void collectWeaponMigrationHints(Path file, String content, String[] lines, List<MigrationHint> hints) {
+        LoaderOptions options = new LoaderOptions();
+        options.setAllowDuplicateKeys(true);
+        Object loaded;
+        try {
+            loaded = new Yaml(new SafeConstructor(options)).load(content);
+        } catch (YAMLException ex) {
+            return;
+        }
+        if (!(loaded instanceof Map<?, ?> rootMap) || !(rootMap.get("weapons") instanceof Map<?, ?> weaponsMap)) {
+            return;
+        }
+        for (Map.Entry<?, ?> entry : weaponsMap.entrySet()) {
+            String weaponId = String.valueOf(entry.getKey());
+            int weaponLine = findKeyLine(lines, weaponId, 1);
+            if (!(entry.getValue() instanceof Map<?, ?> def)) {
+                continue;
+            }
+            Object triggersObj = def.get("triggers");
+            if (triggersObj instanceof Map<?, ?> triggersMap) {
+                for (Map.Entry<?, ?> trigEntry : triggersMap.entrySet()) {
+                    String trigKey = String.valueOf(trigEntry.getKey());
+                    var parsedTrig = dev.mythicexpansion.modules.weapon.WeaponTriggerType.parse(trigKey);
+                    if (parsedTrig.isEmpty() && trigEntry.getValue() instanceof Map<?, ?>) {
+                        int line = findKeyLine(lines, trigKey, weaponLine);
+                        hints.add(new MigrationHint(
+                                file, line, "weapons." + weaponId + ".triggers." + trigKey,
+                                "triggers." + trigKey + ".<TRIGGER>",
+                                "triggers.<TRIGGER>.forms." + trigKey,
+                                "Prefer trigger-first schema in 4.0"
+                        ));
+                    }
+                }
+            }
+        }
+    }
+
+    private void collectLineMigrationHints(Path file, String[] lines, List<MigrationHint> hints) {
+        for (int i = 0; i < lines.length; i++) {
+            String raw = lines[i];
+            if (raw.stripLeading().startsWith("#")) {
+                continue;
+            }
+            int lineNum = i + 1;
+
+            Matcher potionMatcher = POTION_TYPE_ATTR.matcher(raw);
+            while (potionMatcher.find()) {
+                String potionVal = potionMatcher.group(1).trim();
+                String upper = potionVal.toUpperCase(Locale.ROOT);
+                String modern = LEGACY_POTION_ALIASES.get(upper);
+                if (modern != null) {
+                    hints.add(new MigrationHint(
+                            file, lineNum, "mxPotion.type", potionVal, modern,
+                            "Use modern Minecraft/Paper PotionEffectType name"
+                    ));
+                }
+            }
+
+            Matcher soundMatcher = SOUND_ATTR.matcher(raw);
+            while (soundMatcher.find()) {
+                String soundVal = soundMatcher.group(1).trim();
+                if (!soundVal.contains("<") && !soundVal.contains(":")
+                        && LEGACY_ENUM_SOUND.matcher(soundVal).matches() && soundVal.contains("_")) {
+                    String modern = "minecraft:" + soundVal.toLowerCase(Locale.ROOT).replace('_', '.');
+                    hints.add(new MigrationHint(
+                            file, lineNum, "mxSound.sound", soundVal, modern,
+                            "Use explicit namespaced sound key in 4.0"
+                    ));
+                }
+            }
+
+            Matcher pinMatcher = PIN_MECH_ATTR.matcher(raw);
+            while (pinMatcher.find()) {
+                String body = pinMatcher.group(1);
+                String lower = body.toLowerCase(Locale.ROOT);
+                if (lower.contains("action=set") || lower.contains("action=\"set\"")) {
+                    boolean hasScope = lower.contains("scope=");
+                    boolean hasTtl = lower.contains("duration=") || lower.contains("ttl=") || lower.contains("expireticks=");
+                    if (!hasScope || !hasTtl) {
+                        hints.add(new MigrationHint(
+                                file, lineNum, "mxPin", body.trim(),
+                                body.trim() + (hasScope ? "" : ";scope=caster") + (hasTtl ? "" : ";duration=100"),
+                                "Explicit scope and TTL prevent cross-player collisions and stale pins"
+                        ));
+                    }
+                }
+            }
+        }
     }
 
     @SuppressWarnings("unchecked")
@@ -404,10 +622,15 @@ public final class PackValidatorEngine {
     }
 
     private void validateLines(ParsedFile pf, Set<String> knownSkills, boolean checkSkillRefs, List<ValidationIssue> issues) {
+        String currentSkill = "<unknown>";
         for (int i = 0; i < pf.lines().length; i++) {
             String raw = pf.lines()[i];
             if (raw.stripLeading().startsWith("#")) {
                 continue;
+            }
+            Matcher topKey = TOP_LEVEL_KEY_PATTERN.matcher(raw);
+            if (topKey.find()) {
+                currentSkill = topKey.group(1);
             }
             int lineNum = i + 1;
 
@@ -458,6 +681,33 @@ public final class PackValidatorEngine {
                 }
             }
 
+            Matcher soundMatcher = SOUND_ATTR.matcher(raw);
+            while (soundMatcher.find()) {
+                String soundVal = soundMatcher.group(1).trim();
+                if (soundVal.contains("<")) {
+                    continue;
+                }
+                var spec = dev.mythicexpansion.modules.skill.MxCommonMechanics.parseSoundSpec(soundVal);
+                if (!spec.valid()) {
+                    issues.add(new ValidationIssue(pf.file(), lineNum, "sound", Severity.ERROR,
+                            "Skill '" + currentSkill + "' has invalid sound '" + soundVal + "': " + spec.error()));
+                }
+            }
+
+            Matcher potionMatcher = POTION_TYPE_ATTR.matcher(raw);
+            while (potionMatcher.find()) {
+                String potionVal = potionMatcher.group(1).trim();
+                String modern = LEGACY_POTION_ALIASES.get(potionVal.toUpperCase(Locale.ROOT));
+                if (modern != null) {
+                    issues.add(new ValidationIssue(pf.file(), lineNum, "mxPotion.type", Severity.WARNING,
+                            "Skill '" + currentSkill + "' uses legacy mxPotion alias '" + potionVal
+                                    + "'; prefer '" + modern + "' in 4.0"));
+                }
+            }
+
+            validateOriginPattern(ORIGIN_SKILL_EXEC_ATTR, raw, pf.file(), lineNum, currentSkill, issues);
+            validateOriginPattern(ORIGIN_MECH_ATTR, raw, pf.file(), lineNum, currentSkill, issues);
+
             Matcher mathMatcher = MATH_EXPR_ATTR.matcher(raw);
             while (mathMatcher.find()) {
                 String expr = mathMatcher.group(1);
@@ -469,6 +719,30 @@ public final class PackValidatorEngine {
                     issues.add(new ValidationIssue(pf.file(), lineNum, "mxMath", Severity.ERROR,
                             "Invalid math expression '" + e.getKey() + "': " + e.getValue()));
                 }
+            }
+        }
+    }
+
+    private static void validateOriginPattern(
+            Pattern pattern,
+            String rawLine,
+            Path file,
+            int lineNum,
+            String currentSkill,
+            List<ValidationIssue> issues
+    ) {
+        Matcher matcher = pattern.matcher(rawLine);
+        while (matcher.find()) {
+            String originVal = matcher.group(1).trim();
+            if (originVal.contains("<")) {
+                continue;
+            }
+            try {
+                dev.mythicexpansion.core.context.OriginSpec.parse(
+                        originVal, null, 0, 0, 0, 0, 0, 0, "FIRST", "FALLBACK_CURRENT", false);
+            } catch (IllegalArgumentException ex) {
+                issues.add(new ValidationIssue(file, lineNum, "origin", Severity.ERROR,
+                        "Skill '" + currentSkill + "' has invalid origin '" + originVal + "': " + ex.getMessage()));
             }
         }
     }

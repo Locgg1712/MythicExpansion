@@ -81,11 +81,13 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
     private dev.mythicexpansion.core.compat.ServerPlatformProfile platformProfile;
     private SchedulerAdapter schedulerAdapter;
     private dev.mythicexpansion.core.perf.EngineProfiler engineProfiler;
+    private dev.mythicexpansion.core.debug.SkillTraceEngine skillTraceEngine;
     private AsyncAiSnapshotExecutor asyncAiExecutor;
     private ComponentRegistry componentRegistry;
     private PlaceholderApiBridge papiBridge;
     private WorldEditBridge worldEditBridge;
     private BetterModelBridge betterModelBridge;
+    private dev.mythicexpansion.core.integration.ModelHitboxSyncEngine modelHitboxSyncEngine;
     private ItemsAdderBridge itemsAdderBridge;
 
     private ExpressionEngine expressionEngine;
@@ -120,8 +122,10 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
     private WeaponCooldownManager weaponCooldownManager;
     private WeaponSkillEngine weaponSkillEngine;
     private WeaponTriggerListener weaponTriggerListener;
+    private dev.mythicexpansion.modules.combat.CombatStateEngine combatStateEngine;
     private GuiManager guiManager;
     private MythicMobsComponentRegistrar registrar;
+    private dev.mythicexpansion.api.MythicExpansionApi api;
 
     @Override
     public void onEnable() {
@@ -130,6 +134,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         this.platformProfile = dev.mythicexpansion.core.compat.ServerPlatformProfile.detect();
         this.schedulerAdapter = new SchedulerAdapter();
         this.engineProfiler = new dev.mythicexpansion.core.perf.EngineProfiler();
+        this.skillTraceEngine = new dev.mythicexpansion.core.debug.SkillTraceEngine();
         this.asyncAiExecutor = new AsyncAiSnapshotExecutor(pluginConfig.getAiAsyncWorkerThreads());
 
         this.componentRegistry = new ComponentRegistry(getLogger());
@@ -138,6 +143,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         this.worldEditBridge.setSchedulerAdapter(schedulerAdapter);
         this.betterModelBridge = BetterModelBridge.detect(this, getLogger());
         this.betterModelBridge.setSchedulerAdapter(schedulerAdapter);
+        this.modelHitboxSyncEngine = new dev.mythicexpansion.core.integration.ModelHitboxSyncEngine(getLogger());
         this.itemsAdderBridge = ItemsAdderBridge.detect(this, getLogger());
 
         this.expressionEngine = new ExpressionEngine(
@@ -150,6 +156,8 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         this.variableStore = new VariableStore();
         this.variableResolver = new VariableResolver(expressionEngine, variableStore, papiBridge);
         this.parameterService = new MetaSkillParameterService(variableResolver);
+        this.parameterService.setSkillTraceEngine(skillTraceEngine);
+        this.parameterService.setEngineProfiler(engineProfiler);
         this.targeterConditionEvaluator = new TargeterConditionEvaluator(variableResolver);
         this.damageEngine = new DamageEngine(pluginConfig);
         this.scalingEngine = new ScalingEngine(expressionEngine, pluginConfig);
@@ -199,8 +207,13 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         this.weaponSkillEngine = new WeaponSkillEngine(
                 weaponRegistry, weaponCooldownManager, variableStore, itemsAdderBridge, pluginConfig.isWeaponActionBarHud()
         );
+        this.weaponSkillEngine.setLogger(getLogger());
+        this.weaponSkillEngine.setSkillTraceEngine(skillTraceEngine);
+        this.skillTraceEngine.setLateFailureListener(weaponSkillEngine::recordLateFailure);
+        this.combatStateEngine = new dev.mythicexpansion.modules.combat.CombatStateEngine();
         this.weaponTriggerListener = new WeaponTriggerListener(this, weaponRegistry, weaponCooldownManager, weaponSkillEngine);
         this.weaponTriggerListener.setSchedulerAdapter(schedulerAdapter);
+        this.weaponTriggerListener.setCombatStateEngine(combatStateEngine);
         int loadedWeapons = loadWeapons();
         int loadedMenus = loadMenus(true);
         int loadedDialogs = loadDialogs(true);
@@ -209,9 +222,29 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         int loadedPins = loadPins();
         this.guiManager = new GuiManager(this, pluginConfig);
         this.guiManager.setSchedulerAdapter(schedulerAdapter);
+        this.engineProfiler.setResourceSnapshotSupplier(() -> new dev.mythicexpansion.core.perf.EngineProfiler.ResourceSnapshot(
+                projectileEngine != null ? projectileEngine.activeCount() : 0,
+                bulletEngine != null ? bulletEngine.getActiveCount() : 0,
+                (auraEngine != null ? auraEngine.getActiveCount() : 0)
+                        + (cinematicEngine != null ? cinematicEngine.getActiveCount() : 0),
+                betterModelBridge != null ? betterModelBridge.getActiveTrackerCount() : 0,
+                modelHitboxSyncEngine != null ? modelHitboxSyncEngine.activeSessionCount() : 0
+        ));
 
         this.registrar = new MythicMobsComponentRegistrar(this);
         this.registrar.populateDescriptors(componentRegistry);
+        this.api = new dev.mythicexpansion.api.DefaultMythicExpansionApi(
+                getPluginMeta().getVersion(),
+                componentRegistry,
+                packValidatorEngine,
+                weaponRegistry,
+                weaponSkillEngine,
+                pinEngine,
+                combatStateEngine,
+                skillTraceEngine,
+                engineProfiler,
+                modelHitboxSyncEngine
+        );
 
         var pm = getServer().getPluginManager();
         pm.registerEvents(registrar, this);
@@ -268,7 +301,11 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
     public void onDisable() {
         if (weaponTriggerListener != null) weaponTriggerListener.stopHoldTask();
         if (betterModelBridge != null) betterModelBridge.shutdown();
+        if (modelHitboxSyncEngine != null) modelHitboxSyncEngine.shutdown();
         if (weaponCooldownManager != null) weaponCooldownManager.clearAll();
+        if (weaponSkillEngine != null) weaponSkillEngine.clearAllDiagnostics();
+        if (skillTraceEngine != null) skillTraceEngine.clearAll();
+        if (combatStateEngine != null) combatStateEngine.clearAll();
         if (commandSkillEngine != null) commandSkillEngine.clearAll();
         if (customMenuEngine != null) {
             customMenuEngine.shutdown();
@@ -500,17 +537,35 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
 
     @EventHandler
     public void onPlayerQuit(org.bukkit.event.player.PlayerQuitEvent event) {
-        if (encounterManager != null && event.getPlayer() != null) {
-            encounterManager.onEntityLeave(event.getPlayer().getUniqueId(),
-                    dev.mythicexpansion.core.encounter.EncounterManager.LeaveReason.QUIT);
+        if (event.getPlayer() != null) {
+            java.util.UUID pid = event.getPlayer().getUniqueId();
+            if (pinEngine != null) {
+                pinEngine.clearOwner(pid);
+            }
+            if (skillTraceEngine != null) {
+                skillTraceEngine.clearPlayer(pid);
+            }
+            if (modelHitboxSyncEngine != null) {
+                modelHitboxSyncEngine.cancelForOwner(pid);
+            }
+            if (encounterManager != null) {
+                encounterManager.onEntityLeave(pid,
+                        dev.mythicexpansion.core.encounter.EncounterManager.LeaveReason.QUIT);
+            }
         }
     }
 
     @EventHandler
     public void onPlayerChangedWorld(org.bukkit.event.player.PlayerChangedWorldEvent event) {
-        if (encounterManager != null && event.getPlayer() != null) {
-            encounterManager.onEntityLeave(event.getPlayer().getUniqueId(),
-                    dev.mythicexpansion.core.encounter.EncounterManager.LeaveReason.WORLD_CHANGE);
+        if (event.getPlayer() != null) {
+            java.util.UUID pid = event.getPlayer().getUniqueId();
+            if (modelHitboxSyncEngine != null) {
+                modelHitboxSyncEngine.cancelForOwner(pid);
+            }
+            if (encounterManager != null) {
+                encounterManager.onEntityLeave(pid,
+                        dev.mythicexpansion.core.encounter.EncounterManager.LeaveReason.WORLD_CHANGE);
+            }
         }
     }
 
@@ -519,6 +574,10 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         if (encounterManager != null) {
             encounterManager.onEntityLeave(id, dev.mythicexpansion.core.encounter.EncounterManager.LeaveReason.DEATH);
         }
+        if (pinEngine != null) pinEngine.clearOwner(id);
+        if (skillTraceEngine != null) skillTraceEngine.clearPlayer(id);
+        if (combatStateEngine != null) combatStateEngine.clearPlayer(id);
+        if (modelHitboxSyncEngine != null) modelHitboxSyncEngine.cancelForOwner(id);
         if (auraEngine != null) auraEngine.clearEntity(id);
         if (mobScalingListener != null) mobScalingListener.removeEntity(id);
         variableStore.clearEntity(id);
@@ -530,11 +589,14 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
     public dev.mythicexpansion.core.compat.ServerPlatformProfile getPlatformProfile() { return platformProfile; }
     public SchedulerAdapter getSchedulerAdapter() { return schedulerAdapter; }
     public dev.mythicexpansion.core.perf.EngineProfiler getEngineProfiler() { return engineProfiler; }
+    public dev.mythicexpansion.core.debug.SkillTraceEngine getSkillTraceEngine() { return skillTraceEngine; }
+    public dev.mythicexpansion.modules.combat.CombatStateEngine getCombatStateEngine() { return combatStateEngine; }
     public AsyncAiSnapshotExecutor getAsyncAiExecutor() { return asyncAiExecutor; }
     public ComponentRegistry getComponentRegistry() { return componentRegistry; }
     public PlaceholderApiBridge getPapiBridge() { return papiBridge; }
     public WorldEditBridge getWorldEditBridge() { return worldEditBridge; }
     public BetterModelBridge getBetterModelBridge() { return betterModelBridge; }
+    public dev.mythicexpansion.core.integration.ModelHitboxSyncEngine getModelHitboxSyncEngine() { return modelHitboxSyncEngine; }
     public ItemsAdderBridge getItemsAdderBridge() { return itemsAdderBridge; }
     public ExpressionEngine getExpressionEngine() { return expressionEngine; }
     public VectorMathEngine getVectorMathEngine() { return vectorMathEngine; }
@@ -567,4 +629,5 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
     public WeaponCooldownManager getWeaponCooldownManager() { return weaponCooldownManager; }
     public WeaponSkillEngine getWeaponSkillEngine() { return weaponSkillEngine; }
     public GuiManager getGuiManager() { return guiManager; }
+    public dev.mythicexpansion.api.MythicExpansionApi getApi() { return api; }
 }

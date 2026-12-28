@@ -55,10 +55,31 @@ class DropAmountEngineTest {
         VariableContext ctx = VariableContext.builder().dropVar("level", 5).build();
 
         // chance = 0.25 + 5 * 0.05 = 0.50
-        assertTrue(engine.rollChance("0.25 + <drop.level> * 0.05", ctx, () -> 0.49));
-        assertFalse(engine.rollChance("0.25 + <drop.level> * 0.05", ctx, () -> 0.51));
+        java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+        assertTrue(engine.rollChance("0.25 + <drop.level> * 0.05", ctx, () -> {
+            calls.incrementAndGet();
+            return 0.49;
+        }));
+        assertEquals(1, calls.get());
+        assertFalse(engine.rollChance("0.25 + <drop.level> * 0.05", ctx, () -> {
+            calls.incrementAndGet();
+            return 0.51;
+        }));
+        assertEquals(2, calls.get());
+        assertTrue(engine.rollChance("0.0001", ctx, () -> {
+            calls.incrementAndGet();
+            return 0.0;
+        }));
+        assertEquals(3, calls.get());
+        assertFalse(engine.rollChance("0.9999", ctx, () -> {
+            calls.incrementAndGet();
+            return 0.99999;
+        }));
+        assertEquals(4, calls.get());
         assertFalse(engine.rollChance("-1", ctx, () -> 0.0));
         assertTrue(engine.rollChance("2.0", ctx, () -> 0.99));
+        assertTrue(engine.rollChance("", ctx, null));
+        assertDoesNotThrow(() -> engine.rollChance("0.5", ctx, null));
     }
 
     @Test

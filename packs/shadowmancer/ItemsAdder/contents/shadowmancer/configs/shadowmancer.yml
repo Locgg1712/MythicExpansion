@@ -2,14 +2,14 @@ info:
   namespace: shadowmancer
 items:
   orb_of_shadowmancer:
-    display_name: "&5&lOrb of Shadowmancer &7[&dMonarch&7]"
+    display_name: "&3&lOrb of Shadowmancer &8[&bMonarch&8]"
     permission: shadowmancer.use
     lore:
-      - "&7Quả cầu hắc ám triệu hồi quân đoàn bóng tối."
-      - "&5Passive: &fDark Monarch &8(Spirit orbit & curse)"
+      - "&7Carved dark-silver lattice relic with a spectral seafoam-cyan core."
+      - "&3Passive: &fDark Monarch &8(Spirit orbit & curse)"
       - "&bLMB: &fShadow Burst &8| &bRMB: &fShadow Teleport / Recall"
       - "&b2x Shift: &fShadow Knight &8| &bShift+RMB: &fShadow Archer"
-      - "&bHold Shift: &fBlades of Shadow &8| &5Shift+LMB: &fShadow Dragon"
+      - "&bHold Shift: &fBlades of Shadow &8| &3Shift+LMB: &fShadow Dragon"
     resource:
       material: ECHO_SHARD
       generate: false
@@ -22,11 +22,11 @@ items:
         attackSpeed: 1.6
 
   shiny_orb_of_shadowmancer:
-    display_name: "&d&lShiny Orb of Shadowmancer &e[&bAwakened&e]"
+    display_name: "&d&lShiny Orb of Shadowmancer &8[&bAwakened&8]"
     permission: shadowmancer.use
     lore:
-      - "&7Phiên bản thức tỉnh ánh kim & lõi quang phổ xanh."
-      - "&5Passive: &fDark Monarch &8| &d+15% Void & Fire Scaling"
+      - "&7Awakened carved amethyst lattice relic with a radiant spectral core."
+      - "&3Passive: &fDark Monarch &8| &bReduced Cooldowns"
     resource:
       material: ECHO_SHARD
       generate: false
@@ -39,10 +39,10 @@ items:
         attackSpeed: 1.75
 
   orb_of_shadowmancer_nocool:
-    display_name: "&5&lOrb of Shadowmancer &8(&eNo Cooldown Test&8)"
+    display_name: "&3&lOrb of Shadowmancer &8(&eNo Cooldown Test&8)"
     permission: shadowmancer.admin
     lore:
-      - "&ePhiên bản test không hồi chiêu cho đủ 7 kỹ năng."
+      - "&eNo-cooldown showcase relic for testing all 7 Shadowmancer skills."
     resource:
       material: ECHO_SHARD
       generate: false
@@ -55,43 +55,43 @@ items:
         attackSpeed: 2.0
 
   icon_dark_monarch:
-    display_name: "&5Dark Monarch"
+    display_name: "&3Dark Monarch"
     resource:
       material: PAPER
       generate: true
       textures: [item/icons/icon_dark_monarch]
   icon_shadow_burst:
-    display_name: "&dShadow Burst"
+    display_name: "&bShadow Burst"
     resource:
       material: PAPER
       generate: true
       textures: [item/icons/icon_shadow_burst]
   icon_shadow_teleport:
-    display_name: "&dShadow Teleport"
+    display_name: "&bShadow Teleport"
     resource:
       material: PAPER
       generate: true
       textures: [item/icons/icon_shadow_teleport]
   icon_shadow_knight:
-    display_name: "&5Shadow Knight"
+    display_name: "&3Shadow Knight"
     resource:
       material: PAPER
       generate: true
       textures: [item/icons/icon_shadow_knight]
   icon_shadow_archer:
-    display_name: "&5Shadow Archer"
+    display_name: "&3Shadow Archer"
     resource:
       material: PAPER
       generate: true
       textures: [item/icons/icon_shadow_archer]
   icon_blades_of_shadow:
-    display_name: "&5Blades of Shadow"
+    display_name: "&3Blades of Shadow"
     resource:
       material: PAPER
       generate: true
       textures: [item/icons/icon_blades_of_shadow]
   icon_shadow_dragon:
-    display_name: "&dShadow Dragon"
+    display_name: "&bShadow Dragon"
     resource:
       material: PAPER
       generate: true

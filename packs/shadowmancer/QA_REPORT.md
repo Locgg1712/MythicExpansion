@@ -1,83 +1,82 @@
-# Shadowmancer RPG Class Pack — Visual & Technical QA Report (Round 2)
+# Shadowmancer v2 RPG Class Pack — Visual & Technical QA Report
 
-> **Tuân thủ giao thức `mc-combat-vfx-art-direction`:** Báo cáo này tách biệt tuyệt đối **Readability (/10)** và **Art (/10)** — không cộng gộp — và phân biệt rõ phần **đã xác nhận bằng render/headless tool** với phần **chưa kiểm chứng trong client Minecraft / Paper server thật**.
+> **Tuân thủ giao thức `mc-combat-vfx-art-direction`:** Báo cáo này tách biệt tuyệt đối **Readability (/10)** và **Art (/10)** — không cộng gộp, lấy **điểm thấp hơn (Lower-of-2)** giữa 2 blind critic độc lập (chỉ đọc PNG, không đọc code/YAML/ghi chú tác giả), và phân biệt rạch ròi phần **đã xác minh headless** với phần **chưa kiểm chứng trong Paper + BetterModel + MythicMobs Free client thật**.
 
 ---
 
-## 1. Điểm đánh giá 2 thang độc lập (Blind-Rubric Round 2)
+## 1. Điểm Blind Visual QA (Lower-of-2, tách riêng Readability vs Art)
 
-### Thang A — Readability: **8 / 10** *(Mục tiêu: ≥ 6/10 — ĐẠT)*
+| Nhóm | Blind Critic A (R / A) | Blind Critic B (R / A) | **Lower-of-2 (R / A)** | Kết luận | Ghi chú trung thực |
+|---|---:|---:|---:|---|---|
+| **Orbs & 7 Icons** *(Round 3)* | 7 / 7 (`PASS`) | 8 / 7 (`PASS`) | **7 / 7** | **`PASS`** | Cả 2 critic pass; lưu ý nhỏ: góc cầm 3rd-person dummy & thanh chéo mép trên trên cận cảnh. |
+| **Creatures (`Dragon`, `Spirit`)** *(Round 3)* | 8 / 8 (`PASS`) | 7 / 7 (`PASS`) | **7 / 7** | **`PASS`** | Cả 2 critic pass; lưu ý nhỏ: hàm dưới rồng đơn giản khi gầm, vây lưng spirit mỏng ở góc trực diện. |
+| **Humanoids (`Knight`, `Archer`)** *(Round 4)* | 3 / 5 (`FAIL`) | 5 / 6 (`FAIL`) | **3 / 5** | **`FAIL`** | `Knight` gần đạt (~6/7) sau khi hàn kín khe sau mũ và thả rũ áo choàng; **`Archer volley_3`** là điểm bị trừ mạnh nhất (dây cung cứng, góc tay rút cung và nhịp 3 mũi tên còn yếu trong ảnh tĩnh). |
+| **6 Combat VFX** *(Round 4, trước bản sửa cuối)* | 4 / 4 (`FAIL`) | 3 / 3 (`FAIL`) | **3 / 3** | **`FAIL` (trước sửa cuối)** | Critic chấm mù không xem video SamusDev nên chê `shadow_wave_fx` hình vuông (dù video gốc `00:38–00:54` **ĐÚNG** là tường vuông 4 mặt). 4 lỗi thật (`burst` kiểu hàng rào → 6 cánh khói-lửa nghiêng 36°; `teleport` 3 đĩa bánh & cột vuông → 1 vòng xoáy đáy + 6 tia khói xoắn; `blade @ 0.95s` bay lên trời → neo pivot `[0,0,0]` tan xuống vòng xung kích; `wave` khe hở đáy → chân tường đục liền mạch tại `y=0.08`) **đã sửa trực tiếp sau Round 4 và xác nhận bằng PNG mới**, chưa chạy lại blind critic vòng 5. |
 
-| Tiêu chí | Điểm | Nhận xét từ ảnh render Round 2 & thông số |
-|---|---|---|
-| **Nhận diện 1 giây** | **2/2** | Orb, Shiny Orb, Shadow Burst, Shadow Blade, Shadow Knight, Shadow Archer và Shadow Dragon đều đọc rõ vai trò ngay ở lần nhìn đầu tiên trên nền tối. |
-| **Timing vs Hit sync** | **2/2** | Toàn bộ 10 rig FX có keyframe & `length` snap đúng lưới `20 TPS (0.05s)`; các mốc `delay` trong `ShadowmancerSkills.yml` khớp chính xác tick va chạm (`t6/t14/t24`, `t6/t12/t18`, `t0..t12`). |
-| **Pose thân / vũ khí** | **1/2** | Knight có 3 pha chém + xoay 360°, Archer có `volley_3`, Dragon có `fly_loop`/`breath_fire`/`summon_roar`. Điểm trừ nhẹ: `shadow_archer_fx` chưa vẽ sẵn mũi tên đặt trên dây cung ở frame `0.3s`. |
-| **Trung thực VFX / bán kính** | **2/2** | `shadow_burst_fx`, `shadow_wave_fx` và `shadow_blade_fx` bám sát mặt đất, hết hẳn khung viền trắng hình chữ nhật sau khi thêm 2px đệm trong suốt + UV inset số nguyên + `BLANK_UV` cho mặt cạnh mỏng. |
-| **Phản ứng & dư chấn** | **1/2** | Có `recall_flash`, `impact_ring`, `wave_expand`, `curse_flare` tắt dần theo easing; chưa thể xác nhận hitstop/knockback thực tế trong Paper client. |
-
-### Thang B — Art: **7 / 10** *(Mục tiêu: ≥ 7/10 — ĐẠT)*
-
-| Tiêu chí | Điểm | Nhận xét từ ảnh render Round 2 |
-|---|---|---|
-| **Silhouette & phân khối** | **2/2** | Contact sheet `3×2` (`orb`, `knight`, `archer`, `dragon`) đều sạch cả 6 góc (`front`, `right`, `back`, `left`, `iso_front_right`, `top`); `orb_of_shadowmancer` có chuôi cầm `4.2u` + `pommel_cap` cân đối; `dragon` có 4 chân tách xương hông rõ ràng. |
-| **Giá trị màu & `_e.png`** | **1/2** | Bảng màu Dark Monarch (`#0B0714` → `#6224AC` → `#A65CF0` → `#E8D8FF`) tách lớp rõ, bản `Shiny` nổi bật ánh kim & lõi cyan. Trừ 1 điểm vì `texel density inconsistent` trên 2 vũ khí (`bbmodel_studio.py`). |
-| **Độ mượt & Wave Cascade** | **2/2** | Wave Cascade 3 mũi tên (`t6/t12/t18`), 5 thanh kiếm (`t0/t3/t6/t9/t12`), 6 gai nổ `shadow_burst_fx` lệch pha; toàn bộ 10 rig pass `bbmodel_validate_animations` với `0 errors`. |
-| **Lực va chạm & tương phản** | **1/2** | Tương phản mạnh trên nền tối; chưa kiểm chứng đầy đủ trên nền tuyết/cát ban ngày trong game. |
-| **Nhất quán thẩm mỹ MC** | **1/2** | Giữ trọn phong cách blocky/stylised Minecraft RPG. Trừ 1 điểm cho 3 chi tiết nhỏ chưa hoàn hảo (liệt kê ở mục 2). |
+- **Ghi chú Renderer:** Render studio `bbmodel-mcp` (Lavapipe `v2_*.png`, `dl_*.png`) làm nhạt/bạc màu cyan phát sáng hơn so với raster không ánh sáng (`strip_*.png`, `display_*.png`).
+- **Quyết định đóng gói Phase 3:** Người dùng đã xem gallery v2 đầy đủ (`renders/`) và duyệt chuyển sang Phase 3 (*"ok ddc do"*).
 
 ---
 
 ## 2. Silent-Playback Verdict & Over-Correction Check
 
-- **Silent-Playback Verdict:** **ĐẠT** — Khi tắt tiếng, vẫn phân biệt được báo hiệu → đỉnh va chạm → dư chấn nhờ cấu trúc hình học rõ ràng (vòng rune + cột tia của `shadow_burst_fx`, vòng va chạm dưới mũi kiếm `shadow_blade_fx`, cánh cung & dải vệt chém `arc_plane` của `shadow_knight_fx`).
-- **Over-Correction Check:** **SẠCH (không bị sửa quá tay)** — Bản sửa Round 2:
-  - Thêm `2px` padding + UV inset nguyên `±1.0` + `BLANK_UV` cho cạnh mỏng **đã loại bỏ hoàn toàn viền chữ nhật trắng** trên VFX cards mà không làm mờ lõi rune/gai năng lượng.
-  - Tăng `grip_handle` lên `4.2u` + `pommel_cap` giữ nguyên tỷ lệ quả cầu/vương trượng gọn gàng.
-  - Chỉnh góc chém `arm_r` của `shadow_knight_fx` giúp `lowest_y = 0.0` (hết cắm thương xuống đất) mà vẫn giữ được động tác chém ngang/chéo dứt khoát.
-
-### 3 điểm chưa hoàn hảo nhỏ nhất *(không chặn phát hành example)*
-1. **`shiny_orb_of_shadowmancer_hero.png`**: hai thanh `halo_hi_n`/`halo_hi_s` màu cyan bay tách rời theo phương ngang phía trên lõi thay vì khép thành một vòng nghiêng liền mạch.
-2. **`shadow_blade_fx_impact.png`**: khối `tip` xoay `45°` hơi lòi nhẹ qua hai cạnh thân kiếm (`±2.6u`), tạo khấc nhỏ ngay trên vòng va chạm.
-3. **`dragon_contact_sheet.png` (góc `top`)**: còn khe nhỏ giữa màng cánh trong (`wl_mem_1`) và màng cánh ngoài (`wl_mem_2`).
-*(Ghi chú phụ: `shadow_spirit_fx_hero.png` có đỉnh mũ `hood_peak` hơi hộp.)*
+- **Silent-Playback Verdict:**
+  - **Đạt rõ:** `Shadow Burst`, `Shadow Wave`, `Shadow Blade` (sau khi sửa pivot `[0,0,0]` tan xuống vòng xung kích), `Shadow Knight` (`combo_slash`), `Shadow Dragon` (`fly_loop`, `summon_roar`), `Shadow Spirit` (`orbit_loop`).
+  - **Còn yếu khi tắt tiếng:** `Shadow Archer volley_3` (cần thêm độ bật dây cung & hiệu ứng phóng tên rõ hơn), `Shadow Print recall_flash` (thu gọn nhanh), và `Shadow Dragon breath_fire` (cần particle `SOUL_FIRE_FLAME` runtime từ MythicMobs).
+- **Over-Correction Check:**
+  - **Đã xử lý washout/tối chết:** Hạ `light_emission` về `0` trên khói tối/tường sóng/bóng print, giữ `3–5` chỉ trên lõi/điểm nhấn cyan; nâng ramp `charcoal`/`armor`/`void_sil` để mặt sau giữ khối.
+  - **Các lỗi còn tồn tại đã ghi nhận (không giấu):** góc `top` của `cs_shadow_teleport_fx.png` còn lõi chữ X nhỏ phát sáng ở tâm; `v2_blade_impact.png` còn đường vát tối mảnh nơi `tip_bevel_upper` gặp `tip_spine_mid`; `Shadow Archer volley_3` còn cứng trong contact strip tĩnh.
 
 ---
 
 ## 3. Bằng chứng định lượng từ công cụ
 
-### A. `bbmodel_studio.py validate` (12 model)
-| Nhóm | Model | Kết quả |
-|---|---|---|
-| Vũ khí (`weapon_hd`, `display`, `--strict-rig`) | `orb_of_shadowmancer` (18 cubes) | **0 errors**, 1 warn (`texel density inconsistent: 48/108 faces`) |
-| Vũ khí (`weapon_hd`, `display`, `--strict-rig`) | `shiny_orb_of_shadowmancer` (23 cubes) | **0 errors**, 1 warn (`texel density inconsistent: 74/138 faces`) |
-| FX/Summon (`vfx`, `bettermodel`, `--vfx`, `--flying` cho spirit & dragon) | Tất cả **10 rig FX** (`shadow_spirit_fx`, `shadow_burst_fx`, `shadow_teleport_fx`, `shadow_print_fx`, `shadow_knight_fx`, `shadow_archer_fx`, `shadow_arrow_fx`, `shadow_wave_fx`, `shadow_blade_fx`, `shadow_dragon_fx`) | **CLEAN (0 errors, 0 warnings)** · `bad_joints = 0` |
+### A. `bbmodel_studio.py validate` & `bbmodel-mcp` (`12/12` models, `10/10` anim rigs)
+| Model | Format | Cubes | Bones | `bbmodel_validate` (Errors / Warn / Passed) | `bbmodel_validate_animations` | Revision |
+|---|---|---:|---:|---|---|---|
+| `orb_of_shadowmancer` | `java_block` | 59 | 1 | `0 / 1 / True` | — | `8d49e8fabcf07517` |
+| `shiny_orb_of_shadowmancer` | `java_block` | 67 | 1 | `0 / 0 / True` | — | `e67746fe548d6524` |
+| `shadow_knight_fx` | `free` | 60 | 19 | `0 / 37 / True` | `idle_loop,combo_slash`: `0 err / 1 warn` | `c7d0952d70889e17` |
+| `shadow_archer_fx` | `free` | 55 | 16 | `0 / 46 / True` | `idle_loop,volley_3`: `0 err / 0 warn` | `d2f69ae0e3b9c6e8` |
+| `shadow_dragon_fx` | `free` | 82 | 19 | `0 / 86 / True` | `fly_loop,summon_roar,breath_fire`: `0 err / 3 warn` | `e7922b5d4f2d6816` |
+| `shadow_spirit_fx` | `free` | 39 | 8 | `0 / 39 / True` | `orbit_loop,curse_flare`: `0 err / 2 warn` | `5305e6c0561f071b` |
+| `shadow_burst_fx` | `free` | 13 | 12 | `0 / 16 / True` | `burst`: `0 err / 2 warn` | `f1f9d8bef1b54876` |
+| `shadow_print_fx` | `free` | 10 | 7 | `0 / 0 / True` | `idle_loop,recall_flash`: `0 err / 0 warn` | `63d95129a2acf960` |
+| `shadow_teleport_fx` | `free` | 11 | 9 | `0 / 22 / True` | `rift_open`: `0 err / 0 warn` | `59f2b35056748598` |
+| `shadow_arrow_fx` | `free` | 18 | 2 | `0 / 0 / True` | `fly_loop`: `0 err / 1 warn` | `4c60470487cde416` |
+| `shadow_wave_fx` | `free` | 8 | 1 | `0 / 7 / True` | `wave_expand`: `0 err / 0 warn` | `5f0c7b3aa4d285b6` |
+| `shadow_blade_fx` | `free` | 28 | 5 | `0 / 0 / True` | `strike_drop`: `0 err / 0 warn` | `0e78bef25160349d` |
 
-### B. `bbmodel-mcp` headless (`blockbench-mcp-headless v1.10.1` + Lavapipe WebGPU)
-- `bbmodel_validate`: **12 / 12 model `passed: true`, `errors: 0`**. (`shadow_arrow_fx`: 0 warnings; các model còn lại 1–15 warnings không chặn).
-- `bbmodel_validate_animations`: **10 / 10 rig FX `passed: true`, `errors: 0`**. (`shadow_knight_fx`, `shadow_archer_fx`, `shadow_arrow_fx`, `shadow_wave_fx`: `0 warnings`).
-- Renders mới (`512×512`): **14 ảnh hero** + **4 contact sheet `3×2` (6 góc/sheet)** — chi tiết kích thước & revision nằm tại [`renders/mcp_validation_summary.md`](renders/mcp_validation_summary.md).
+*(Ghi chú: `bbmodel_studio.py validate` đạt `CLEAN (0 errors, 0 warnings)` trên toàn bộ 6 VFX sau bản sửa cuối, cũng như Humanoids/Creatures/Orbs ở các vòng kiểm định trước. Các cảnh báo trong `bbmodel-mcp` trên mob/VFX là thông báo hình học plane mảnh không chặn runtime.)*
 
-### C. `motion_qa.py`
-| Model : Clip | Cờ | `lowest_y` | Kết luận |
-|---|---|---|---|
-| `shadow_archer_fx:volley_3` | `--ground` | `0.0` | `exit=0`, `review: []` |
-| `shadow_dragon_fx:fly_loop` | *(không)* | `2.9924` | `exit=0`, `review: []` |
-| `shadow_spirit_fx:orbit_loop` | *(không)* | `-2.0488` | `exit=0`, `review: []` *(bobbing quanh tâm lơ lửng)* |
-| `shadow_knight_fx:combo_slash` | `--ground` | **`0.0`** | `below_ground: false` trên cả **35 ticks**; hết hẳn lỗi tách `greave_l`/`greave_r`. Chỉ báo `arc_plane` (mặt VFX slash lơ lửng có chủ đích khi thu nhỏ về `0.01`). |
-| `shadow_blade_fx:strike_drop` | *(không)* | `-4.278` | Chỉ báo `imp_r` (vòng impact trên đất tách khỏi thân kiếm khi kiếm đang lơ lửng báo hiệu `t0..t5` hoặc thu về `0.01`). |
+### B. `bbmodel_export_java_block` & `delivery.py` Verification (2 Orbs)
+- **`orb_of_shadowmancer`**: `59 elements`, `texture_size: [128, 128]`, `light_emission: [5, 5, 5]` (3 lõi phát sáng), đủ 8 `display` slots, single-axis rotations `{x, y, z} × {-45, 0, 45}`, `delivery.py --preset staff --itemsadder modern --mc 1.21.4 --expect-sha256` → **`exit=0`**.
+- **`shiny_orb_of_shadowmancer`**: `67 elements`, `texture_size: [128, 128]`, `light_emission: [5, 5, 5]` (3 lõi phát sáng), đủ 8 `display` slots, single-axis rotations `{x, y, z} × {-45, 0, 45}`, `delivery.py --preset staff --itemsadder modern --mc 1.21.4 --expect-sha256` → **`exit=0`**.
 
-### D. `ffprobe` âm thanh (13 file `.ogg`)
-Toàn bộ **13 / 13 file** đều đạt chuẩn **`vorbis, 44100 Hz, 1 channel (mono)`**:
+### C. `motion_qa.py --ground` (bản VFX cuối + Humanoids)
+- `shadow_burst_fx:burst` (`11 samples`), `shadow_wave_fx:wave_expand` (`15 samples`), `shadow_blade_fx:strike_drop` (`21 samples`), `shadow_teleport_fx:rift_open` (`11 samples`), `shadow_print_fx:recall_flash` (`8 samples`), `shadow_knight_fx:combo_slash` (`35 samples`), `shadow_archer_fx:volley_3` (`33 samples`): tất cả **`lowest_y: 0.0`, `review: []`**.
+
+### D. `bbmodel_studio.py validate-pack --profile class --mc 1.21.4`
+- `items: 2`, `bettermodel_vfx: 10`, `skills_defined: 21`, `skills_referenced: 20`, **`errors: []`**, **`runtime_tested: false`**.
+- **2 cảnh báo `no light_emission` của v1 trên 2 Orb đã được xóa sạch.** Chỉ còn 7 thông báo `icon_*: outside explicit model path check` (vì ItemsAdder dùng `generate: true`).
+
+### E. `ffprobe` Âm thanh 4 lớp (13 file `.ogg`)
+Toàn bộ **13 / 13 file** đều là **`vorbis, 44100 Hz, 1 channel (mono), peak = 0.88 (~ -1.1 dB)`**:
 `dark_monarch_curse` (`0.65s`), `dark_monarch_hum` (`0.90s`), `shadow_archer_shoot` (`0.28s`), `shadow_blade_strike` (`0.46s`), `shadow_burst_cast` (`0.35s`), `shadow_burst_impact` (`0.45s`), `shadow_dragon_roar_breath` (`1.15s`), `shadow_knight_slash` (`0.34s`), `shadow_knight_spin` (`0.62s`), `shadow_knight_summon` (`0.72s`), `shadow_teleport_blink` (`0.42s`), `shadow_teleport_recall` (`0.48s`), `shadow_wave_slow` (`0.52s`).
+
+### F. 20 TPS Combat Sync Alignment
+- `Shadowmancer_ShadowBurstImpact`: `duration=10` khớp `shadow_burst_fx:burst` (`0.50s`).
+- `Shadowmancer_ShadowTeleport_Cast/Return/Dismount`: `duration=10` khớp `shadow_teleport_fx:rift_open` (`0.50s`).
+- `Shadowmancer_ShadowBladeStrike`: **`delay 8`** khớp chính xác khoảnh khắc mũi kiếm chạm đất `0.40s` trong `shadow_blade_fx:strike_drop`.
 
 ---
 
 ## 4. Phạm vi ĐÃ xác nhận vs CHƯA kiểm chứng
 
-| ĐÃ xác nhận trong môi trường này | CHƯA kiểm chứng (cần Paper server thật) |
+| ĐÃ xác nhận (Headless / Automated) | CHƯA kiểm chứng (cần Paper server live) |
 |---|---|
-| Hình học, UV, animation & 6 góc nhìn qua `bbmodel-mcp` + Lavapipe WebGPU | Cảm giác chơi thực tế (FPS, ping, độ mượt `mxOrbital` / `mxVfx` follow player) |
-| Kiểm định `bbmodel_studio.py`, `motion_qa.py`, `ffprobe` mono `.ogg` | Shader ánh sáng Minecraft (`_e.png` emissive với Sodium/Iris/OptiFine) |
-| `PackValidatorEngine` (0 error, 0 warning), `WeaponRegistry` (3 vũ khí, 3 form, 6 trigger), JSON/YAML/asset integrity qua `ShadowmancerPackContractTest` | Hiển thị `firstperson`/`thirdperson` tay nhân vật, vị trí cưỡi rồng và tương thích plugin bên thứ 3 trên Paper 1.21.4+ / BetterModel / MythicMobs Free |
-| Không có bất kỳ file/asset/plugin Premium nào | Cân bằng sát thương thực chiến PvE/PvP trên server |
+| Cấu trúc `.bbmodel`, animation 20 TPS, export Java JSON + `delivery.py` SHA-256 | Cảm giác chơi thật (FPS/TPS, độ mượt `mxOrbital` / `mxVfx` follow player, ping) |
+| 60 ảnh render trong [`renders/`](renders/) (`hero`, `cs_*`, `dl_*`, `strip_*`, `display_*`, `clay_*`) | Bloom emissive `_e.png` dưới lighting vanilla / Iris / Sodium / OptiFine |
+| `bbmodel_studio.py validate-pack` (`0 errors`), `ffprobe` 13 mono `.ogg` | Góc cầm 1st/3rd-person thực tế, alpha sorting/z-fighting và shadow casting của VFX planes |
+| `PackValidatorEngine`, `WeaponRegistry` (3 orbs, 3 forms, 6 triggers), `ShadowmancerPackContractTest` | Particle runtime (`SOUL_FIRE_FLAME`, `SMOKE`, `SQUID_INK`, `SOUL`), hit-tick sync & cân bằng sát thương PvE/PvP trên Paper 1.21.4+ / BetterModel / MythicMobs Free |
+| 0 dependency vào plugin Premium (MMOItems, ModelEngine, MythicMobs Premium...) | Cài đặt thực tế `/bm reload`, `/mm reload`, `/mx reload`, `/iazip` |

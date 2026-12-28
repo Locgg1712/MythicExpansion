@@ -2,9 +2,13 @@ package dev.mythicexpansion.contract;
 
 import io.papermc.paper.registry.RegistryAccess;
 import io.papermc.paper.registry.RegistryKey;
+import io.papermc.paper.registry.TypedKey;
+import io.papermc.paper.registry.tag.TagKey;
+import net.kyori.adventure.key.Key;
 import org.bukkit.Keyed;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
+import org.bukkit.potion.PotionEffectType;
 import org.mockito.MockedStatic;
 
 import java.lang.reflect.Proxy;
@@ -90,6 +94,12 @@ final class HeadlessRegistrySupport {
         FakePotionEffectType(NamespacedKey key) {
             this.key = key;
         }
+
+        // RegistryElement is part of PotionEffectType only from Paper 26.4.
+        // Omit @Override to keep this fixture compilable against earlier Paper APIs.
+        public boolean is(TypedKey<PotionEffectType> other) { return is(other.key()); }
+        public boolean is(Key other) { return key.asString().equals(other.asString()); }
+        public boolean is(TagKey<PotionEffectType> tag) { return false; } // No tags in this registry.
 
         @Override public org.bukkit.potion.PotionEffect createEffect(int duration, int amplifier) {
             return new org.bukkit.potion.PotionEffect(this, duration, amplifier);

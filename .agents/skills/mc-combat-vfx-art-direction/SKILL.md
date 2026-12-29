@@ -18,6 +18,8 @@ Dùng kèm:
 - [`minecraft-rpg-3d-modeling`](../minecraft-rpg-3d-modeling/SKILL.md) khi cần dựng/sửa hình học, UV, rig `.bbmodel`.
 - [`mc-classpack-recreation`](../mc-classpack-recreation/SKILL.md) khi cần xuất ItemsAdder/resource pack và gắn mechanic MythicMobs/MythicExpansion.
 
+Khi so chiêu với video, dùng [bảng thời điểm và phép thử gameplay](../mc-classpack-recreation/references/video_gameplay.md). So hình ở cùng pha ra đòn. Ghi riêng vị trí xuất hiện hiệu ứng và vị trí mục tiêu thực sự mất máu hoặc bị đẩy.
+
 ## Quy trình 4 bước
 
 ### 1. Khóa dáng & bản sắc trước khi đánh bóng

@@ -60,7 +60,7 @@ public final class VariableResolver {
         if (input == null || input.isBlank()) {
             return defaultValue;
         }
-        String resolved = resolveString(input, context).trim();
+        String resolved = resolveString(dev.mythicexpansion.core.context.OriginSpec.unquoteSinglePair(input), context).trim();
         if (resolved.isEmpty()) {
             return defaultValue;
         }

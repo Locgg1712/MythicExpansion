@@ -1,17 +1,11 @@
-# ==============================================================================
-# Shadowmancer v2 RPG Class Pack — Clean-Room Recreation for:
-#   MythicMobs Free + MythicExpansion + BetterModel (MIT) + Vanilla/ItemsAdder
-# Inspired by SamusDev RPG Class Series | Shadowmancer [v1.5]
-# Aesthetic: Charcoal Slate + Spectral Seafoam-Cyan (#52B3B0 / #308287 / #86E2DC)
-# Zero dependency on MythicMobs Premium, ModelEngine, MMOItems, MMOCore, or MythicCrucible!
-#
+# Shadowmancer | Paper · MythicExpansion + MythicMobs + BetterModel
 # 20 TPS Combat Clock Summary:
 #   Passive    Dark Monarch     : Orbiting spirit + reactive curse (levitate + push)
 #   LMB        Shadow Burst     : Raytrace surface eruption (burst 10t = 0.50s)
 #   RMB        Shadow Teleport  : Leave shadow print + rift (10t) + blink; recast recalls (5s window)
 #   2x Shift   Shadow Knight    : Slash1 @ t6, Slash2 @ t14, Spin Airborne @ t24 (end t34)
 #   Shift+RMB  Shadow Archer    : 3 staggered arrows @ t6, t12, t18 -> slowing square waves (14t)
-#   Hold Shift Blades of Shadow : 5 Wave Cascade blade drops @ t0, t3, t6, t9, t12 (plunge +8t -> slow wave)
+#   Hold Shift Blades of Shadow : 5 blade drops in a ring @ t0 (plunge +8t -> slow wave)
 #   Shift+LMB  Shadow Dragon    : Mount dragon (locks other skills); RMB breathes shadow fire
 # ==============================================================================
 
@@ -20,17 +14,23 @@
 # ------------------------------------------------------------------------------
 Shadowmancer_DarkMonarchPassive:
   Skills:
-    - mxOrbital{radius=2.1;speed=0.18;height=1.5;duration=240;count=1;model=shadow_spirit_fx;anim=orbit_loop;particle=SOUL_FIRE_FLAME;hitRadius=0.0;hitConditions="isLiving AND !isCaster"} @self
+    - mxOrbital{slot=dark_monarch;glow=false;scale=0.84;radius=1.65;speed=108;height=0.55;duration=240;count=1;model=shadow_spirit_fx;anim=orbit_loop;particle=SOUL_FIRE_FLAME;hitRadius=0.68;hitInterval=45;hitAsTrigger=true;hitConditions=isMonster;onHitSkill=Shadowmancer_SpiritFear} @self
     - mxOnDamaged{auraName=dark_monarch;duration=240;cancelDamage=false;onHitSkill=Shadowmancer_DarkMonarchCurse} @self
-    - mxSound{sound=shadowmancer:dark_monarch_hum;volume=0.65;pitch=1.0} @self
+
+# Inherit the individual contact target from mxOrbital.
+Shadowmancer_SpiritFear:
+  Skills:
+    - mxVfx{model=shadow_spirit_fx;anim=orbit_loop;duration=32;scale=0.85;up=0.38;follow=true;glow=false;fallbackParticle=SOUL_FIRE_FLAME} @trigger
+    - mxVelocity{excludeCaster=true;mode=AWAY;x=0.52;y=0.35;maxSpeed=1.0} @trigger
+    - mxPotion{excludeCaster=true;type=SLOWNESS;duration=32;level=2} @trigger
 
 Shadowmancer_DarkMonarchCurse:
   Skills:
-    - mxVfx{model=shadow_spirit_fx;anim=curse_flare;duration=12;scale=1.15;follow=true;glow=true;glowColor=#52B3B0;fallbackParticle=SOUL_FIRE_FLAME} @self
+    - mxVfx{model=shadow_spirit_fx;anim=curse_flare;duration=12;scale=0.85;follow=true;glow=false;fallbackParticle=SOUL_FIRE_FLAME} @mxEntitiesInRadius{r=5.5;limit=6;cond=isLiving}
     - mxSound{sound=shadowmancer:dark_monarch_curse;volume=1.0;pitch=1.0} @self
-    - mxDamage{amount="7 + <caster.level|1> * 0.6";element=VOID;ignoreArmor=true} @mxEntitiesInRadius{r=5.5;cond="isLiving AND !isCaster"}
-    - mxPotion{type=LEVITATION;duration=35;level=1} @mxEntitiesInRadius{r=5.5;cond="isLiving AND !isCaster"}
-    - mxVelocity{x=0;y=0.52;z=0;mode=SET;maxSpeed=2.0} @mxEntitiesInRadius{r=5.5;cond="isLiving AND !isCaster"}
+    - mxDamage{amount=7+<caster.level|1>*0.6;element=VOID;ignoreArmor=true} @mxEntitiesInRadius{r=5.5;cond=isLiving}
+    - mxPotion{excludeCaster=true;type=LEVITATION;duration=35;level=1} @mxEntitiesInRadius{r=5.5;cond=isLiving}
+    - mxVelocity{excludeCaster=true;x=0;y=0.52;z=0;mode=SET;maxSpeed=2.0} @mxEntitiesInRadius{r=5.5;cond=isLiving}
     - mxParticle{particle=SOUL;amount=18;hSpread=2.2;vSpread=0.8;speed=0.12} @self
 
 # ------------------------------------------------------------------------------
@@ -38,15 +38,14 @@ Shadowmancer_DarkMonarchCurse:
 # ------------------------------------------------------------------------------
 Shadowmancer_ShadowBurst:
   Skills:
-    - mxSkill{skill=Shadowmancer_DarkMonarchPassive} @self
     - mxSound{sound=shadowmancer:shadow_burst_cast;volume=0.95;pitch=1.0} @self
-    - mxRaytrace{range=24;rayWidth=0.65;step=0.45;stopOnBlock=true;penetrate=false;particle=SMOKE;hitConditions="isLiving AND !isCaster";onHitSkill=Shadowmancer_ShadowBurstImpact;onBlockHitSkill=Shadowmancer_ShadowBurstImpact} @self
+    - mxRaytrace{range=24;rayWidth=0.65;step=0.45;stopOnBlock=true;penetrate=false;particle=SMOKE;hitConditions=isLiving;onHitSkill=Shadowmancer_ShadowBurstImpact;onBlockHitSkill=Shadowmancer_ShadowBurstImpact} @self
 
 Shadowmancer_ShadowBurstImpact:
   Skills:
-    - mxVfx{model=shadow_burst_fx;anim=burst;duration=10;scale=1.0;glow=true;glowColor=#52B3B0;fallbackParticle=SOUL_FIRE_FLAME} @targetLocation
+    - mxVfx{model=shadow_burst_fx;anim=burst;duration=10;scale=1.0;glow=false;fallbackParticle=SOUL_FIRE_FLAME} @targetLocation
     - mxSound{sound=shadowmancer:shadow_burst_impact;volume=1.05;pitch=1.0} @targetLocation
-    - mxDamage{amount="11 + <caster.level|1> * 0.85";element=VOID;critChance=0.2;critMultiplier=1.65} @mxEntitiesInRadius{r=3.2;cond="isLiving AND !isCaster"}
+    - mxDamage{amount=11+<caster.level|1>*0.85;element=VOID;critChance=0.2;critMultiplier=1.65} @mxEntitiesInRadius{r=3.2;center=impact;cond=isLiving}
     - mxParticle{particle=SQUID_INK;amount=16;hSpread=1.1;vSpread=0.45;speed=0.06} @targetLocation
 
 # ------------------------------------------------------------------------------
@@ -54,63 +53,68 @@ Shadowmancer_ShadowBurstImpact:
 # ------------------------------------------------------------------------------
 Shadowmancer_ShadowTeleport_Cast:
   Skills:
-    - mxPin{id=shadow_print} @self
-    - mxVfx{model=shadow_print_fx;anim=idle_loop;duration=100;scale=1.0;glow=true;glowColor=#308287;fallbackParticle=SMOKE} @self
-    - mxVfx{model=shadow_teleport_fx;anim=rift_open;duration=10;scale=1.05;glow=true;glowColor=#52B3B0;fallbackParticle=SOUL_FIRE_FLAME} @self
+    - mxPin{id=shadow_print;ttl=600} @self
+    - mxVfx{model=shadow_print_fx;slot=print;anim=idle_loop;duration=100;scale=1.0;glow=false;fallbackParticle=SMOKE} @self
+    - mxVfx{model=shadow_teleport_fx;anim=rift_open;duration=10;scale=1.05;glow=false;fallbackParticle=SOUL_FIRE_FLAME} @self
     - mxSound{sound=shadowmancer:shadow_teleport_blink;volume=1.0;pitch=1.0} @self
-    - mxForm{mode=SET;form=MARKED;forms="NORMAL,MARKED,DRAGON";var=shadowmancer_form;updateItemModel=true;notify=true} @self
+    - mxForm{mode=SET;trackCast=true;form=MARKED;forms="NORMAL,MARKED,DRAGON";var=shadowmancer_form;updateItemModel=true;notify=true} @self
     - mxDash{forward=2.35;up=0.22;maxSpeed=3.4;resetFall=true;mode=SET;facing=HORIZONTAL} @self
     - delay 2
-    - mxVfx{model=shadow_teleport_fx;anim=rift_open;duration=10;scale=0.9;glow=true;glowColor=#52B3B0;fallbackParticle=SOUL_FIRE_FLAME} @self
+    - mxVfx{model=shadow_teleport_fx;anim=rift_open;duration=10;scale=0.9;glow=false;fallbackParticle=SOUL_FIRE_FLAME} @self
     - delay 98
-    - mxSkill{skill=Shadowmancer_ShadowTeleport_Expire} @self
+    - mxSkill{skill=Shadowmancer_ShadowTeleport_Expire;ifFormCast=shadowmancer_form} @self
 
 Shadowmancer_ShadowTeleport_Recall:
   Skills:
-    - mxSkill{skill=Shadowmancer_ShadowTeleport_Return;origin="pin:shadow_print";onEmptyOrigin=CANCEL} @self
+    - mxSkill{skill=Shadowmancer_ShadowTeleport_Return;origin="pin:shadow_print";sameWorld=true;onEmptyOrigin=CANCEL} @self
 
 Shadowmancer_ShadowTeleport_Return:
   Skills:
-    - mxVfx{model=shadow_teleport_fx;anim=rift_open;duration=10;scale=1.0;glow=true;glowColor=#52B3B0;fallbackParticle=SOUL_FIRE_FLAME} @self
+    - mxVfx{model=shadow_teleport_fx;anim=rift_open;duration=10;scale=1.0;glow=false;fallbackParticle=SOUL_FIRE_FLAME} @self
+    - mxVfx{slot=print;action=close} @self
     - mxTeleport{x=0;y=0;z=0;relative=true;fromOrigin=true} @self
-    - mxVfx{model=shadow_print_fx;anim=recall_flash;duration=7;scale=1.1;glow=true;glowColor=#86E2DC;fallbackParticle=END_ROD} @self
+    - mxVfx{model=shadow_print_fx;anim=recall_flash;duration=7;scale=1.1;glow=false;fallbackParticle=END_ROD} @self
     - mxSound{sound=shadowmancer:shadow_teleport_recall;volume=1.0;pitch=1.0} @self
     - mxPin{id=shadow_print;remove=true} @self
-    - mxForm{mode=SET;form=NORMAL;forms="NORMAL,MARKED,DRAGON";var=shadowmancer_form;updateItemModel=true;notify=true} @self
+    - mxForm{mode=SET;from=MARKED;form=NORMAL;forms="NORMAL,MARKED,DRAGON";var=shadowmancer_form;updateItemModel=true;notify=true} @self
 
 Shadowmancer_ShadowTeleport_Expire:
   Skills:
     - mxPin{id=shadow_print;remove=true} @self
-    - mxForm{mode=SET;form=NORMAL;forms="NORMAL,MARKED,DRAGON";var=shadowmancer_form;updateItemModel=true;notify=false} @self
+    - mxForm{mode=SET;from=MARKED;form=NORMAL;forms="NORMAL,MARKED,DRAGON";var=shadowmancer_form;updateItemModel=true;notify=false} @self
 
 # ------------------------------------------------------------------------------
 # 3. SKILL 2 (Double Shift) — Shadow Knight (2 Slashes + Spinning Airborne Blow)
 # ------------------------------------------------------------------------------
 Shadowmancer_ShadowKnight:
   Skills:
-    - mxVfx{model=shadow_knight_fx;anim=combo_slash;duration=34;scale=1.1;forward=1.8;glow=true;glowColor=#52B3B0;fallbackParticle=SMOKE} @self
-    - mxSound{sound=shadowmancer:shadow_knight_summon;volume=1.05;pitch=1.0} @self
+    - mxSkill{skill=Shadowmancer_KnightCombo;origin=caster;horizontal=true;forward=3.6} @self
+
+Shadowmancer_KnightCombo:
+  Skills:
+    - mxVfx{model=shadow_knight_fx;anim=combo_slash;duration=34;scale=0.94;glow=false;fallbackParticle=SMOKE} @origin
+    - mxSound{sound=shadowmancer:shadow_knight_summon;volume=1.05;pitch=1.0} @origin
     # Hit 1 @ tick 6 (forward spear slash)
     - delay 6
-    - mxSound{sound=shadowmancer:shadow_knight_slash;volume=1.0;pitch=1.05} @self
-    - mxDamage{amount="13 + <caster.level|1> * 0.9";element=VOID;critChance=0.22;critMultiplier=1.7} @mxBound{shape=cylinder;r=4.2;h=3.2;cond="isLiving AND !isCaster"}
+    - mxSound{sound=shadowmancer:shadow_knight_slash;volume=1.0;pitch=1.05} @origin
+    - mxDamage{amount=13+<caster.level|1>*0.9;element=VOID;critChance=0.22;critMultiplier=1.7} @mxBound{shape=cylinder;r=3.0;h=3.2;cond=isLiving}
     # Hit 2 @ tick 14 (reverse spear slash)
     - delay 8
-    - mxSound{sound=shadowmancer:shadow_knight_slash;volume=1.05;pitch=0.92} @self
-    - mxDamage{amount="15 + <caster.level|1> * 1.0";element=VOID;critChance=0.25;critMultiplier=1.75} @mxBound{shape=cylinder;r=4.5;h=3.4;cond="isLiving AND !isCaster"}
+    - mxSound{sound=shadowmancer:shadow_knight_slash;volume=1.05;pitch=0.92} @origin
+    - mxDamage{amount=15+<caster.level|1>*1.0;element=VOID;critChance=0.25;critMultiplier=1.75} @mxBound{shape=cylinder;r=3.2;h=3.4;cond=isLiving}
     # Hit 3 @ tick 24 (360 spinning slash -> airborne launch!)
     - delay 10
-    - mxSound{sound=shadowmancer:shadow_knight_spin;volume=1.15;pitch=1.0} @self
-    - mxDamage{amount="22 + <caster.level|1> * 1.4";element=VOID;ignoreArmor=true;critChance=0.32;critMultiplier=1.85} @mxBound{shape=cylinder;r=5.0;h=3.8;cond="isLiving AND !isCaster"}
-    - mxVelocity{x=0;y=0.82;z=0;mode=SET;maxSpeed=2.2} @mxBound{shape=cylinder;r=5.0;h=3.8;cond="isLiving AND !isCaster"}
-    - mxParticle{particle=END_ROD;amount=18;hSpread=2.5;vSpread=0.6;speed=0.14} @self
+    - mxSound{sound=shadowmancer:shadow_knight_spin;volume=1.15;pitch=1.0} @origin
+    - mxDamage{amount=22+<caster.level|1>*1.4;element=VOID;ignoreArmor=true;critChance=0.32;critMultiplier=1.85} @mxBound{shape=cylinder;r=3.6;h=3.8;cond=isLiving}
+    - mxVelocity{excludeCaster=true;x=0;y=0.82;z=0;mode=SET;maxSpeed=2.2} @mxBound{shape=cylinder;r=3.6;h=3.8;cond=isLiving}
+    - mxParticle{particle=END_ROD;amount=18;hSpread=2.5;vSpread=0.6;speed=0.14} @origin
 
 # ------------------------------------------------------------------------------
 # 4. SKILL 3 (Shift + RMB) — Shadow Archer (3 Shadow Arrows + Slowing Waves)
 # ------------------------------------------------------------------------------
 Shadowmancer_ShadowArcher:
   Skills:
-    - mxVfx{model=shadow_archer_fx;anim=volley_3;duration=32;scale=1.05;forward=-1.0;glow=true;glowColor=#52B3B0;fallbackParticle=SMOKE} @self
+    - mxVfx{model=shadow_archer_fx;anim=volley_3;duration=32;scale=0.94;side=1.25;glow=false;fallbackParticle=SMOKE} @self
     - mxSound{sound=shadowmancer:shadow_knight_summon;volume=0.85;pitch=1.35} @self
     # Wave Cascade volley: ticks 6, 12, 18
     - delay 6
@@ -123,79 +127,68 @@ Shadowmancer_ShadowArcher:
 Shadowmancer_ShadowArcherShot:
   Skills:
     - mxSound{sound=shadowmancer:shadow_archer_shoot;volume=1.0;pitch=1.0} @self
-    - mxVfx{model=shadow_arrow_fx;anim=fly_loop;duration=16;scale=0.85;forward=0.8;up=1.3;usePitch=true;glow=true;glowColor=#52B3B0;fallbackParticle=SOUL_FIRE_FLAME} @self
-    - mxProjectile{velocity=2.6;range=28;gravity=0.025;hitRadius=0.9;pierce=0;bounces=0;particle=SMOKE;hitConditions="isLiving AND !isCaster";onHitSkill=Shadowmancer_ShadowArrowHit;onHitBlockSkill=Shadowmancer_ShadowWaveImpact} @targetLocation
-
-Shadowmancer_ShadowArrowHit:
-  Skills:
-    - mxDamage{amount="12 + <caster.level|1> * 0.85";element=VOID;critChance=0.22;critMultiplier=1.7} @target
-    - mxSkill{skill=Shadowmancer_ShadowWaveImpact} @target
+    - mxProjectile{model=shadow_arrow_fx;anim=fly_loop;velocity=2.6;useEyeDirection=true;startSOffset=0.65;range=28;gravity=0.025;hitRadius=0.9;pierce=0;bounces=0;particle=SMOKE;hitConditions=isLiving;damage=12+<caster.level|1>*0.85;element=VOID;onHitSkill=Shadowmancer_ShadowWaveImpact;onHitBlockSkill=Shadowmancer_ShadowWaveImpact}
 
 Shadowmancer_ShadowWaveImpact:
   Skills:
-    - mxVfx{model=shadow_wave_fx;anim=wave_expand;duration=14;scale=1.05;glow=true;glowColor=#308287;fallbackParticle=SOUL_FIRE_FLAME} @targetLocation
+    - mxVfx{model=shadow_wave_fx;anim=wave_expand;duration=14;scale=1.05;glow=false;fallbackParticle=SOUL_FIRE_FLAME} @targetLocation
     - mxSound{sound=shadowmancer:shadow_wave_slow;volume=0.95;pitch=1.0} @targetLocation
-    - mxDamage{amount="6 + <caster.level|1> * 0.45";element=VOID} @mxEntitiesInRadius{r=3.6;cond="isLiving AND !isCaster"}
-    - mxPotion{type=SLOWNESS;duration=70;level=2} @mxEntitiesInRadius{r=3.6;cond="isLiving AND !isCaster"}
+    - mxDamage{amount=6+<caster.level|1>*0.45;element=VOID} @mxEntitiesInRadius{r=3.6;center=impact;cond=isLiving}
+    - mxPotion{excludeCaster=true;type=SLOWNESS;duration=70;level=2} @mxEntitiesInRadius{r=3.6;center=impact;cond=isLiving}
 
 # ------------------------------------------------------------------------------
-# 5. SKILL 4 (Hold Shift) — Blades of Shadow (5 Cascading Blades + Slowing Waves)
+# 5. SKILL 4 (Hold Shift) — Blades of Shadow (5 Radial Blades + Slowing Waves)
 # ------------------------------------------------------------------------------
 Shadowmancer_BladesOfShadow:
   Skills:
-    - mxSound{sound=shadowmancer:shadow_knight_summon;volume=0.9;pitch=1.2} @self
-    # Wave Cascade: 5 blades offset by 3 ticks each
-    - mxSkill{skill=Shadowmancer_ShadowBladeStrike;params="fwd=2.5,side=-2.2"} @self
-    - delay 3
-    - mxSkill{skill=Shadowmancer_ShadowBladeStrike;params="fwd=4.0,side=-1.1"} @self
-    - delay 3
-    - mxSkill{skill=Shadowmancer_ShadowBladeStrike;params="fwd=5.2,side=0.0"} @self
-    - delay 3
-    - mxSkill{skill=Shadowmancer_ShadowBladeStrike;params="fwd=4.0,side=1.1"} @self
-    - delay 3
-    - mxSkill{skill=Shadowmancer_ShadowBladeStrike;params="fwd=2.5,side=2.2"} @self
+    - mxSkill{skill=Shadowmancer_ShadowBladeStrike;origin=caster;horizontal=true;forward=-2.59;side=-1.88} @self
+    - mxSkill{skill=Shadowmancer_ShadowBladeStrike;origin=caster;horizontal=true;forward=0.99;side=-3.04} @self
+    - mxSkill{skill=Shadowmancer_ShadowBladeStrike;origin=caster;horizontal=true;forward=3.2;side=0} @self
+    - mxSkill{skill=Shadowmancer_ShadowBladeStrike;origin=caster;horizontal=true;forward=0.99;side=3.04} @self
+    - mxSkill{skill=Shadowmancer_ShadowBladeStrike;origin=caster;horizontal=true;forward=-2.59;side=1.88} @self
 
 Shadowmancer_ShadowBladeStrike:
   Skills:
-    - mxVfx{model=shadow_blade_fx;anim=strike_drop;duration=20;scale=0.95;forward="<mx.param.fwd|3.5>";side="<mx.param.side|0>";glow=true;glowColor=#52B3B0;fallbackParticle=SOUL_FIRE_FLAME} @self
+    - mxVfx{model=shadow_blade_fx;anim=strike_drop;duration=20;scale=0.95;glow=false;fallbackParticle=SOUL_FIRE_FLAME} @origin
     # Synced strictly with shadow_blade_fx:strike_drop ground slam at 0.40s (tick 8)
     - delay 8
-    - mxSound{sound=shadowmancer:shadow_blade_strike;volume=0.95;pitch=1.0} @self
-    - mxVfx{model=shadow_wave_fx;anim=wave_expand;duration=14;scale=0.85;forward="<mx.param.fwd|3.5>";side="<mx.param.side|0>";glow=true;glowColor=#308287;fallbackParticle=SOUL_FIRE_FLAME} @self
-    - mxDamage{amount="14 + <caster.level|1> * 0.9";element=VOID;ignoreArmor=true;critChance=0.22;critMultiplier=1.7} @mxEntitiesInRadius{r=4.2;cond="isLiving AND !isCaster"}
-    - mxPotion{type=SLOWNESS;duration=65;level=1} @mxEntitiesInRadius{r=4.2;cond="isLiving AND !isCaster"}
+    - mxSound{sound=shadowmancer:shadow_blade_strike;volume=0.95;pitch=1.0} @origin
+    - mxVfx{model=shadow_wave_fx;anim=wave_expand;duration=14;scale=0.85;glow=false;fallbackParticle=SOUL_FIRE_FLAME} @origin
+    - mxDamage{amount=14+<caster.level|1>*0.9;element=VOID;ignoreArmor=true;critChance=0.22;critMultiplier=1.7} @mxEntitiesInRadius{r=2.35;cond=isLiving}
+    - mxPotion{excludeCaster=true;type=SLOWNESS;duration=65;level=1} @mxEntitiesInRadius{r=2.35;cond=isLiving}
 
 # ------------------------------------------------------------------------------
 # 6. ULTIMATE (Shift + LMB) — Shadow Dragon (Mount + Form Lock + Fire Breath)
 # ------------------------------------------------------------------------------
 Shadowmancer_ShadowDragon_Mount:
   Skills:
-    - mxForm{mode=SET;form=DRAGON;forms="NORMAL,MARKED,DRAGON";var=shadowmancer_form;updateItemModel=true;notify=true} @self
-    - mxSound{sound=shadowmancer:shadow_dragon_roar_breath;volume=1.2;pitch=0.95} @self
-    - mxVfx{model=shadow_dragon_fx;anim=summon_roar;duration=18;scale=1.2;follow=true;up=-0.4;glow=true;glowColor=#52B3B0;fallbackParticle=SOUL_FIRE_FLAME} @self
+    - mxPin{id=shadow_print;remove=true} @self
+    - mxVfx{slot=print;action=close} @self
     - mxAura{name=shadow_dragon_rider;duration=240;interval=20;components=RESISTANCE,SPEED} @self
+    - mxForm{mode=SET;trackCast=true;flightTicks=240;mountModel=shadow_dragon_fx;form=DRAGON;forms="NORMAL,MARKED,DRAGON";var=shadowmancer_form;updateItemModel=true;notify=true} @self
+    - mxSound{sound=shadowmancer:shadow_dragon_roar_breath;volume=1.2;pitch=0.95} @self
     - mxParticle{particle=SMOKE;amount=32;hSpread=2.5;vSpread=1.2;speed=0.06} @self
     - delay 18
-    - mxVfx{model=shadow_dragon_fx;anim=fly_loop;duration=222;scale=1.2;follow=true;up=-0.4;glow=true;glowColor=#308287;fallbackParticle=SOUL_FIRE_FLAME} @self
+    - mxSkill{skill=Shadowmancer_DragonFlight;ifFormCast=shadowmancer_form} @self
     - delay 222
-    - mxSkill{skill=Shadowmancer_ShadowDragon_Dismount} @self
+    - mxSkill{skill=Shadowmancer_ShadowDragon_Dismount;ifFormCast=shadowmancer_form} @self
+
+Shadowmancer_DragonFlight:
+  Skills:
+    - mxVfx{slot=dragon;action=animate;anim=fly_loop} @self
 
 Shadowmancer_DragonFireBreath:
   Skills:
-    - mxVfx{model=shadow_dragon_fx;anim=breath_fire;duration=14;scale=1.2;follow=true;up=-0.4;glow=true;glowColor=#52B3B0;fallbackParticle=SOUL_FIRE_FLAME} @self
+    - mxVfx{slot=dragon;action=animate;anim=breath_fire} @self
     - mxSound{sound=shadowmancer:shadow_dragon_roar_breath;volume=0.85;pitch=1.25} @self
-    - mxRaytrace{range=18;rayWidth=1.1;step=0.6;penetrate=true;maxTargets=8;stopOnBlock=true;particle=SOUL_FIRE_FLAME;hitConditions="isLiving AND !isCaster";onHitSkill=Shadowmancer_DragonFireHit;onBlockHitSkill=Shadowmancer_ShadowBurstImpact} @self
-
-Shadowmancer_DragonFireHit:
-  Skills:
-    - mxDamage{amount="10 + <caster.level|1> * 0.75";element=FIRE;critChance=0.2;critMultiplier=1.65} @target
-    - mxParticle{particle=SMOKE;amount=12;hSpread=0.6;vSpread=0.5;speed=0.06} @target
+    - mxDragonBreath{range=16;angle=54;maxTargets=12;amount=10+<caster.level|1>*0.75;element=FIRE;critChance=0.2;critMultiplier=1.65} @self
 
 Shadowmancer_ShadowDragon_Dismount:
   Skills:
+    - mxVfx{slot=dragon;action=close} @self
     - mxRemoveAura{name=shadow_dragon_rider} @self
-    - mxForm{mode=SET;form=NORMAL;forms="NORMAL,MARKED,DRAGON";var=shadowmancer_form;updateItemModel=true;notify=true} @self
-    - mxVfx{model=shadow_teleport_fx;anim=rift_open;duration=10;scale=1.35;glow=true;glowColor=#52B3B0;fallbackParticle=SOUL_FIRE_FLAME} @self
+    - mxForm{mode=SET;from=DRAGON;form=NORMAL;forms="NORMAL,MARKED,DRAGON";var=shadowmancer_form;updateItemModel=true;notify=true} @self
+    - mxVfx{model=shadow_teleport_fx;anim=rift_open;duration=10;scale=1.35;glow=false;fallbackParticle=SOUL_FIRE_FLAME} @self
     - mxSound{sound=shadowmancer:shadow_teleport_blink;volume=1.0;pitch=0.8} @self
 
 Shadowmancer_DragonLocked:
@@ -209,4 +202,4 @@ Shadowmancer_DragonLocked:
 Shadowmancer_ReducedFx_Burst:
   Skills:
     - mxSound{sound=shadowmancer:shadow_burst_impact;volume=0.85;pitch=1.0} @self
-    - mxRaytrace{range=24;rayWidth=0.65;step=1.2;stopOnBlock=true;penetrate=false;particle=SMOKE;hitConditions="isLiving AND !isCaster";onHitSkill=Shadowmancer_ShadowBurstImpact} @self
+    - mxRaytrace{range=24;rayWidth=0.65;step=1.2;stopOnBlock=true;penetrate=false;particle=SMOKE;hitConditions=isLiving;onHitSkill=Shadowmancer_ShadowBurstImpact} @self

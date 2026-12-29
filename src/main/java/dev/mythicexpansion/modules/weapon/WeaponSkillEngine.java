@@ -1,6 +1,7 @@
 package dev.mythicexpansion.modules.weapon;
 
 import dev.mythicexpansion.core.integration.ItemsAdderBridge;
+import dev.mythicexpansion.core.scheduler.SchedulerAdapter;
 import dev.mythicexpansion.modules.variable.VariableStore;
 import io.lumine.mythic.bukkit.MythicBukkit;
 import net.kyori.adventure.text.Component;
@@ -14,16 +15,35 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.LongSupplier;
+import java.util.logging.Logger;
 
 /**
  * Coordinates player class weapon form switching, item_model / ItemsAdder visual swapping,
- * cooldown checks, ActionBar HUD feedback, and MythicMobs Free skill invocation.
+ * cooldown checks, ActionBar HUD feedback, structured cast diagnostics, and MythicMobs Free skill invocation.
  */
 public final class WeaponSkillEngine {
+
+    public static final int MAX_RECENT_CASTS_PER_PLAYER = 32;
+    public static final int MAX_INDEXED_CASTS = 256;
+
+    public record DispatchResult(WeaponCastResult.CastOutcome outcome, String detail) {}
+
+    @FunctionalInterface
+    public interface SkillInvoker {
+        DispatchResult invoke(Player player, String skillName, String castId);
+    }
 
     private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacyAmpersand();
 
@@ -32,6 +52,121 @@ public final class WeaponSkillEngine {
     private final VariableStore variableStore;
     private final ItemsAdderBridge itemsAdderBridge;
     private boolean actionBarHudEnabled;
+    private SkillInvoker skillInvoker = WeaponSkillEngine::defaultInvokeMythicSkill;
+    private Logger logger;
+    private LongSupplier clockMillis = System::currentTimeMillis;
+    private long failureLogIntervalMillis = 5_000L;
+    private dev.mythicexpansion.core.debug.SkillTraceEngine skillTraceEngine;
+
+    // A delayed child can only finish the particular cast which opened a temporary form.
+    private record FormKey(UUID owner, String variable) {}
+    private record ActiveForm(String castId, String form) {}
+    private final Map<UUID, DragonRide> rides = new java.util.HashMap<>();
+
+    void mountDragon(Player player, String variable, String cast, int ticks, String model) {
+        if (!(flightPlugin instanceof dev.mythicexpansion.MythicExpansionPlugin mx)) return;
+        UUID id = player.getUniqueId();
+        if (!ownsForm(id, variable, cast)) return;
+        if (!player.isInsideVehicle() && !player.isDead() && player.getGameMode() != org.bukkit.GameMode.SPECTATOR) {
+            DragonRide ride = new DragonRide(mx, player, variable, cast, ticks);
+            if (ride.start(model)) {
+                rides.put(id, ride);
+                return;
+            }
+        }
+        setFormRaw(id, variable, "NORMAL");
+        mx.getAuraEngine().removeAura(id, "shadow_dragon_rider", false);
+        player.sendActionBar(Component.text("Not enough space to mount", NamedTextColor.RED));
+    }
+
+    DragonRide ride(UUID id) { return rides.get(id); }
+
+    void stopRide(UUID id) {
+        DragonRide ride = rides.remove(id);
+        if (ride != null) ride.close();
+    }
+
+    private record Flight(Player player, String variable, boolean allowed, boolean flying, SchedulerAdapter.CancellableTask timeout) {
+        void restore() {
+            timeout.cancel();
+            if (!flying) player.setFlying(false);
+            if (!allowed) {
+                player.setAllowFlight(false);
+                if (!player.isDead() && !player.isOnGround()) {
+                    player.setFallDistance(0);
+                    player.addPotionEffect(new org.bukkit.potion.PotionEffect(
+                            org.bukkit.potion.PotionEffectType.SLOW_FALLING, 80, 0, true, false));
+                }
+            }
+        }
+    }
+    private final Map<UUID, Flight> flights = new java.util.HashMap<>();
+    private org.bukkit.plugin.Plugin flightPlugin;
+
+    private SchedulerAdapter flightScheduler;
+
+    public void configureFlight(org.bukkit.plugin.Plugin plugin, SchedulerAdapter scheduler) {
+        this.flightPlugin = plugin;
+        this.flightScheduler = scheduler;
+    }
+
+    // A second deadline releases flight even if a delayed Mythic skill is cancelled on reload.
+    void startFlight(Player player, String variable, String castId, int ticks) {
+        UUID owner = player.getUniqueId();
+        if (flightPlugin == null || ticks <= 0 || !ownsForm(owner, variable, castId)
+                || player.isDead() || player.getGameMode() == org.bukkit.GameMode.SPECTATOR) return;
+        endFlight(owner);
+        var timeout = flightScheduler.runAtEntityDelayed(flightPlugin, player,
+                () -> {
+                    if (ownsForm(owner, variable, castId)) {
+                        activeForms.remove(new FormKey(owner, variable.toLowerCase(Locale.ROOT)));
+                        variableStore.setEntity(owner, variable, null);
+                    }
+                    endFlight(owner);
+                }, Math.min(ticks, 600) + 4L);
+        flights.put(owner, new Flight(player, variable, player.getAllowFlight(), player.isFlying(), timeout));
+        player.setAllowFlight(true);
+        player.setFlying(true);
+    }
+
+    private void endFlight(UUID id) {
+        Flight old = flights.remove(id);
+        if (old != null) old.restore();
+    }
+    private final Map<FormKey, ActiveForm> activeForms = new ConcurrentHashMap<>();
+
+    void trackForm(UUID owner, String variable, String form, String castId) {
+        activeForms.put(new FormKey(owner, variable.toLowerCase(Locale.ROOT)), new ActiveForm(castId, form));
+    }
+
+    public boolean ownsForm(UUID owner, String variable, String castId) {
+        ActiveForm active = activeForms.get(new FormKey(owner, variable.toLowerCase(Locale.ROOT)));
+        return active != null && active.castId().equals(castId)
+                && active.form().equals(getForm(owner, variable, ""));
+    }
+
+    public void clearTemporaryForms(UUID owner) {
+        if (owner != null) stopRide(owner);
+        else java.util.Set.copyOf(rides.keySet()).forEach(this::stopRide);
+        if (owner != null) endFlight(owner);
+        else java.util.Set.copyOf(flights.keySet()).forEach(this::endFlight);
+        activeForms.forEach((key, active) -> {
+            if ((owner == null || owner.equals(key.owner())) && activeForms.remove(key, active)
+                    && active.form().equals(getForm(key.owner(), key.variable(), ""))) {
+                variableStore.setEntity(key.owner(), key.variable(), null);
+            }
+        });
+    }
+
+    private final AtomicLong castSequence = new AtomicLong(0L);
+    private final Map<UUID, Deque<String>> playerCastOrder = new ConcurrentHashMap<>();
+    private final Map<String, WeaponCastResult.CastAttemptResult> castsById = new LinkedHashMap<>(64, 0.75f, false) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, WeaponCastResult.CastAttemptResult> eldest) {
+            return size() > MAX_INDEXED_CASTS;
+        }
+    };
+    private final Map<String, Long> lastFailureLogMillis = new ConcurrentHashMap<>();
 
     public WeaponSkillEngine(
             WeaponRegistry registry,
@@ -56,8 +191,34 @@ public final class WeaponSkillEngine {
         this.actionBarHudEnabled = actionBarHudEnabled;
     }
 
+    boolean hudEnabled() { return actionBarHudEnabled; }
+    private boolean usesShadowHud(WeaponDefinition weapon) {
+        var passive = registry == null || weapon == null ? null : registry.passive(weapon);
+        return passive != null && passive.shadowHud();
+    }
+
     public void setActionBarHudEnabled(boolean enabled) {
         this.actionBarHudEnabled = enabled;
+    }
+
+    public void setSkillInvoker(SkillInvoker skillInvoker) {
+        this.skillInvoker = skillInvoker != null ? skillInvoker : WeaponSkillEngine::defaultInvokeMythicSkill;
+    }
+
+    public void setLogger(Logger logger) {
+        this.logger = logger;
+    }
+
+    public void setClockMillis(LongSupplier clockMillis) {
+        this.clockMillis = clockMillis != null ? clockMillis : System::currentTimeMillis;
+    }
+
+    public void setFailureLogIntervalMillis(long intervalMillis) {
+        this.failureLogIntervalMillis = Math.max(0L, intervalMillis);
+    }
+
+    public void setSkillTraceEngine(dev.mythicexpansion.core.debug.SkillTraceEngine skillTraceEngine) {
+        this.skillTraceEngine = skillTraceEngine;
     }
 
     public String getForm(UUID playerId, WeaponDefinition weapon) {
@@ -103,7 +264,7 @@ public final class WeaponSkillEngine {
                 ? (weapon != null ? weapon.defaultForm() : "DEFAULT")
                 : targetForm.trim().toUpperCase(Locale.ROOT);
         String varName = weapon != null ? weapon.formVariable() : "weapon_form";
-        variableStore.setEntity(player.getUniqueId(), varName, normalized);
+        setFormRaw(player.getUniqueId(), varName, normalized);
 
         if (updateItemModel && weapon != null) {
             ItemStack held = player.getInventory().getItemInMainHand();
@@ -119,7 +280,7 @@ public final class WeaponSkillEngine {
                 applyItemModel(held, modelKeyStr);
             }
         }
-        if (notify && actionBarHudEnabled && (weapon == null || weapon.actionBarEnabled())) {
+        if (notify && !usesShadowHud(weapon) && actionBarHudEnabled && (weapon == null || weapon.actionBarEnabled())) {
             NamedTextColor col = normalized.equals("RANGED") ? NamedTextColor.LIGHT_PURPLE : NamedTextColor.AQUA;
             player.sendActionBar(Component.text()
                     .append(Component.text("✦ Form: ", NamedTextColor.GRAY))
@@ -132,6 +293,12 @@ public final class WeaponSkillEngine {
     public void setFormRaw(UUID playerId, String varName, String form) {
         if (playerId == null || varName == null || varName.isBlank() || form == null || form.isBlank()) {
             return;
+        }
+        if (activeForms.remove(new FormKey(playerId, varName.toLowerCase(Locale.ROOT))) != null) {
+            DragonRide ride = rides.get(playerId);
+            if (ride != null && ride.variable.equalsIgnoreCase(varName)) stopRide(playerId);
+            Flight flight = flights.get(playerId);
+            if (flight != null && flight.variable().equalsIgnoreCase(varName)) endFlight(playerId);
         }
         variableStore.setEntity(playerId, varName, form.trim().toUpperCase(Locale.ROOT));
     }
@@ -148,60 +315,251 @@ public final class WeaponSkillEngine {
         return next;
     }
 
+    boolean activatePassive(Player player, String skill) {
+        var result = skillInvoker.invoke(player, skill, "passive-" + castSequence.incrementAndGet());
+        return result != null && result.outcome() == WeaponCastResult.CastOutcome.ACCEPTED;
+    }
+
     public boolean trigger(Player player, WeaponDefinition weapon, WeaponTriggerType trigger) {
+        return triggerDetailed(player, weapon, trigger).accepted();
+    }
+
+    public WeaponCastResult.CastAttemptResult triggerDetailed(
+            Player player,
+            WeaponDefinition weapon,
+            WeaponTriggerType trigger
+    ) {
+        long now = clockMillis.getAsLong();
+        String castId = "cast-" + castSequence.incrementAndGet();
+        UUID playerId = player != null ? player.getUniqueId() : null;
+        String weaponId = weapon != null ? weapon.id() : "<none>";
         if (player == null || weapon == null || trigger == null) {
-            return false;
+            return new WeaponCastResult.CastAttemptResult(
+                    castId, playerId, weaponId, trigger, "DEFAULT", "",
+                    WeaponCastResult.CastOutcome.MISSING_BINDING,
+                    WeaponCastResult.CompletionState.NOT_STARTED,
+                    "Missing player, weapon, or trigger", now
+            );
         }
+        String form = getForm(playerId, weapon);
         WeaponSkillBinding binding = weapon.getBinding(trigger);
         if (binding == null) {
-            return false;
+            return recordAttempt(new WeaponCastResult.CastAttemptResult(
+                    castId, playerId, weaponId, trigger, form, "",
+                    WeaponCastResult.CastOutcome.MISSING_BINDING,
+                    WeaponCastResult.CompletionState.NOT_STARTED,
+                    "No binding for trigger " + trigger.name(), now
+            ));
         }
-        String form = getForm(player.getUniqueId(), weapon);
         String skillName = binding.resolveSkill(form);
         if (skillName == null || skillName.isBlank()) {
-            return false;
+            return recordAttempt(new WeaponCastResult.CastAttemptResult(
+                    castId, playerId, weaponId, trigger, form, "",
+                    WeaponCastResult.CastOutcome.MISSING_BINDING,
+                    WeaponCastResult.CompletionState.NOT_STARTED,
+                    "No skill bound for form " + form, now
+            ));
         }
 
         double cooldown = weapon.noCooldown() ? 0.0 : binding.resolveCooldown(form);
-        if (cooldown > 0.0 && cooldownManager.isOnCooldown(player.getUniqueId(), weapon.id(), trigger)) {
-            if (actionBarHudEnabled && weapon.actionBarEnabled()) {
-                double rem = cooldownManager.getRemainingSeconds(player.getUniqueId(), weapon.id(), trigger);
+        String group = binding.cooldownGroup(form);
+        double rem = cooldown > 0 ? cooldownManager.getRemainingSeconds(playerId, weaponId, trigger, group) : 0;
+        if (rem > 0) {
+            if (actionBarHudEnabled && weapon.actionBarEnabled() && !usesShadowHud(weapon)) {
                 player.sendActionBar(Component.text()
                         .append(Component.text("[" + form + "] ", NamedTextColor.DARK_PURPLE))
-                        .append(Component.text(binding.displayName() + " ", NamedTextColor.GRAY))
+                        .append(Component.text(binding.displayName(form) + " ", NamedTextColor.GRAY))
                         .append(Component.text(String.format(Locale.ROOT, "%.1fs", rem), NamedTextColor.RED))
                         .build());
             }
-            return false;
+            return recordAttempt(new WeaponCastResult.CastAttemptResult(
+                    castId, playerId, weaponId, trigger, form, skillName,
+                    WeaponCastResult.CastOutcome.ON_COOLDOWN,
+                    WeaponCastResult.CompletionState.NOT_STARTED,
+                    String.format(Locale.ROOT, "On cooldown (%.2fs remaining)", rem), now
+            ));
         }
 
-        boolean ok = castMythicSkill(player, skillName);
-        if (ok) {
-            if (cooldown > 0.0) {
-                cooldownManager.setCooldown(player.getUniqueId(), weapon.id(), trigger, cooldown);
+        if (skillTraceEngine != null) {
+            skillTraceEngine.beginCast(castId, playerId, player.getName(), weaponId, skillName);
+        }
+        DispatchResult dispatch;
+        try {
+            dispatch = skillInvoker.invoke(player, skillName, castId);
+            if (dispatch == null || dispatch.outcome() == null) {
+                dispatch = new DispatchResult(WeaponCastResult.CastOutcome.API_UNAVAILABLE, "Skill invoker returned null");
             }
-            if (actionBarHudEnabled && weapon.actionBarEnabled()) {
-                NamedTextColor fCol = form.equals("RANGED") ? NamedTextColor.LIGHT_PURPLE : NamedTextColor.AQUA;
+        } catch (Exception ex) {
+            dispatch = new DispatchResult(
+                    WeaponCastResult.CastOutcome.EXCEPTION_BEFORE_ACCEPT,
+                    ex.getClass().getSimpleName() + (ex.getMessage() != null ? ": " + ex.getMessage() : "")
+            );
+        }
+
+        if (dispatch.outcome() == WeaponCastResult.CastOutcome.ACCEPTED) {
+            if (cooldown > 0.0) {
+                cooldownManager.setCooldown(playerId, weaponId, trigger, group, cooldown);
+            }
+            if (skillTraceEngine != null) {
+                skillTraceEngine.recordStep(castId, "dispatch",
+                        dev.mythicexpansion.core.debug.SkillTraceEngine.StepStatus.OK,
+                        dispatch.detail() != null ? dispatch.detail() : "accepted");
+            }
+            if (actionBarHudEnabled && weapon.actionBarEnabled() && !usesShadowHud(weapon)) {
+                String after = getForm(playerId, weapon);
+                NamedTextColor fCol = after.equals("RANGED") ? NamedTextColor.LIGHT_PURPLE : NamedTextColor.AQUA;
                 player.sendActionBar(Component.text()
-                        .append(Component.text("[" + form + "] ", fCol))
-                        .append(Component.text(binding.displayName(), NamedTextColor.WHITE))
+                        .append(Component.text("[" + after + "] ", fCol))
+                        .append(Component.text(binding.displayName(form), NamedTextColor.WHITE))
                         .build());
             }
+            return recordAttempt(new WeaponCastResult.CastAttemptResult(
+                    castId, playerId, weaponId, trigger, form, skillName,
+                    WeaponCastResult.CastOutcome.ACCEPTED,
+                    WeaponCastResult.CompletionState.UNKNOWN,
+                    dispatch.detail() != null ? dispatch.detail() : "accepted", now
+            ));
         }
-        return ok;
+
+        if (skillTraceEngine != null) {
+            skillTraceEngine.recordStep(castId, "dispatch", dev.mythicexpansion.core.debug.SkillTraceEngine.StepStatus.FAILED,
+                    dispatch.outcome().name());
+        }
+        logFailureRateLimited(weaponId, trigger, skillName, dispatch.outcome(), dispatch.detail(), now);
+        return recordAttempt(new WeaponCastResult.CastAttemptResult(
+                castId, playerId, weaponId, trigger, form, skillName,
+                dispatch.outcome(),
+                WeaponCastResult.CompletionState.NOT_STARTED,
+                dispatch.detail() != null ? dispatch.detail() : dispatch.outcome().name(), now
+        ));
+    }
+
+    public synchronized Optional<WeaponCastResult.CastAttemptResult> getLastCast(UUID playerId) {
+        if (playerId == null) {
+            return Optional.empty();
+        }
+        Deque<String> deque = playerCastOrder.get(playerId);
+        if (deque == null || deque.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(castsById.get(deque.peekLast()));
+    }
+
+    public synchronized List<WeaponCastResult.CastAttemptResult> getRecentCasts(UUID playerId) {
+        if (playerId == null) {
+            return List.of();
+        }
+        Deque<String> deque = playerCastOrder.get(playerId);
+        if (deque == null || deque.isEmpty()) {
+            return List.of();
+        }
+        List<WeaponCastResult.CastAttemptResult> out = new ArrayList<>(deque.size());
+        for (String id : deque) {
+            WeaponCastResult.CastAttemptResult entry = castsById.get(id);
+            if (entry != null) {
+                out.add(entry);
+            }
+        }
+        return List.copyOf(out);
+    }
+
+    public synchronized Optional<WeaponCastResult.CastAttemptResult> getCastById(String castId) {
+        if (castId == null || castId.isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(castsById.get(castId));
+    }
+
+    public synchronized boolean recordCompletion(String castId) {
+        if (castId == null || castId.isBlank()) {
+            return false;
+        }
+        WeaponCastResult.CastAttemptResult existing = castsById.get(castId);
+        if (existing == null || !existing.accepted()) {
+            return false;
+        }
+        castsById.put(castId, existing.withCompletion(WeaponCastResult.CompletionState.COMPLETED, "completed"));
+        return true;
+    }
+
+    public synchronized boolean recordLateFailure(String castId, String mechanic, String reason) {
+        if (castId == null || castId.isBlank()) {
+            return false;
+        }
+        WeaponCastResult.CastAttemptResult existing = castsById.get(castId);
+        if (existing == null || !existing.accepted()) {
+            return false;
+        }
+        String detail = "Late failure in " + (mechanic != null ? mechanic : "<unknown>")
+                + ": " + (reason != null ? reason : "error");
+        castsById.put(castId, existing.withCompletion(WeaponCastResult.CompletionState.FAILED_LATE, detail));
+        logFailureRateLimited(existing.weaponId(), existing.trigger(), existing.skillName(),
+                WeaponCastResult.CastOutcome.ACCEPTED, detail, clockMillis.getAsLong());
+        return true;
+    }
+
+    public synchronized void clearPlayerDiagnostics(UUID playerId) {
+        if (playerId == null) {
+            return;
+        }
+        playerCastOrder.remove(playerId);
+        // The global index can still contain older casts outside the player's last 32.
+        castsById.values().removeIf(attempt -> playerId.equals(attempt.playerId()));
+    }
+
+    public synchronized void clearAllDiagnostics() {
+        playerCastOrder.clear();
+        castsById.clear();
+        lastFailureLogMillis.clear();
+    }
+
+    private synchronized WeaponCastResult.CastAttemptResult recordAttempt(WeaponCastResult.CastAttemptResult attempt) {
+        castsById.put(attempt.castId(), attempt);
+        if (attempt.playerId() != null) {
+            Deque<String> deque = playerCastOrder.computeIfAbsent(attempt.playerId(), k -> new ArrayDeque<>());
+            deque.addLast(attempt.castId());
+            while (deque.size() > MAX_RECENT_CASTS_PER_PLAYER) {
+                deque.removeFirst();
+            }
+        }
+        return attempt;
+    }
+
+    private void logFailureRateLimited(
+            String weaponId,
+            WeaponTriggerType trigger,
+            String skillName,
+            WeaponCastResult.CastOutcome outcome,
+            String detail,
+            long nowMillis
+    ) {
+        if (logger == null) {
+            return;
+        }
+        String key = weaponId + "|" + (trigger != null ? trigger.name() : "NONE") + "|" + skillName;
+        Long last = lastFailureLogMillis.get(key);
+        if (last != null && nowMillis - last < failureLogIntervalMillis) {
+            return;
+        }
+        lastFailureLogMillis.put(key, nowMillis);
+        logger.warning("[WeaponSkillEngine] Cast issue weapon='" + weaponId + "' trigger=" + trigger
+                + " skill='" + skillName + "' outcome=" + outcome + " detail=" + detail);
     }
 
     public void showHoldProgress(Player player, WeaponDefinition weapon, double progress) {
-        if (!actionBarHudEnabled || !weapon.actionBarEnabled()) {
+        if (!actionBarHudEnabled || !weapon.actionBarEnabled() || usesShadowHud(weapon)) {
             return;
         }
         int filled = (int) Math.round(Math.max(0.0, Math.min(1.0, progress)) * 10.0);
         String bar = "█".repeat(filled) + "░".repeat(10 - filled);
-        String nextForm = weapon.nextForm(getForm(player.getUniqueId(), weapon));
+        String current = getForm(player.getUniqueId(), weapon);
+        var binding = weapon.getBinding(WeaponTriggerType.HOLD_SHIFT);
+        String label = binding == null ? "" : binding.displayName(current);
+        if (label == null || label.isBlank()) label = weapon.nextForm(current);
         player.sendActionBar(Component.text()
                 .append(Component.text("Shift ", NamedTextColor.LIGHT_PURPLE))
                 .append(Component.text("[" + bar + "] ", NamedTextColor.DARK_PURPLE))
-                .append(Component.text("→ " + nextForm, NamedTextColor.WHITE))
+                .append(Component.text("→ " + label, NamedTextColor.WHITE))
                 .build());
     }
 
@@ -308,13 +666,22 @@ public final class WeaponSkillEngine {
         }
     }
 
-    private boolean castMythicSkill(Player player, String skillName) {
+    private static DispatchResult defaultInvokeMythicSkill(Player player, String skillName, String castId) {
         try {
-            if (MythicBukkit.inst() != null && MythicBukkit.inst().getAPIHelper() != null) {
-                return MythicBukkit.inst().getAPIHelper().castSkill(player, skillName);
+            MythicBukkit mythic = MythicBukkit.inst();
+            if (mythic == null || mythic.getAPIHelper() == null) {
+                return new DispatchResult(WeaponCastResult.CastOutcome.API_UNAVAILABLE, "MythicMobs APIHelper unavailable");
             }
-        } catch (Throwable ignored) {
+            boolean ok = mythic.getAPIHelper().castSkill(player, skillName, metadata ->
+                    metadata.setMetadata(dev.mythicexpansion.core.debug.SkillTraceEngine.CAST_ID_METADATA_KEY, castId));
+            return ok
+                    ? new DispatchResult(WeaponCastResult.CastOutcome.ACCEPTED, "castId=" + castId + " accepted")
+                    : new DispatchResult(WeaponCastResult.CastOutcome.REJECTED_BY_API, "APIHelper.castSkill returned false");
+        } catch (Exception ex) {
+            return new DispatchResult(
+                    WeaponCastResult.CastOutcome.EXCEPTION_BEFORE_ACCEPT,
+                    ex.getClass().getSimpleName() + (ex.getMessage() != null ? ": " + ex.getMessage() : "")
+            );
         }
-        return false;
     }
 }

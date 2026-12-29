@@ -76,7 +76,7 @@ tasks.jar {
 }
 
 // The JVM tests read these files directly. Gradle must invalidate cached results on YAML edits.
-val gameplayFiles = files("examples", "packs/amethyst-spear/MythicMobs",
+val gameplayFiles = files("examples", "packs/shadowmancer", "packs/amethyst-spear/MythicMobs",
     "packs/amethyst-spear/MythicExpansion", "src/main/resources")
 tasks.withType<Test>().configureEach {
     inputs.files(gameplayFiles).withPathSensitivity(PathSensitivity.RELATIVE)
@@ -92,6 +92,17 @@ tasks.register<Test>("quickCheck") {
     useJUnitPlatform { includeTags("contract") }
     failFast = true
     extensions.configure<JacocoTaskExtension> { isEnabled = false }
+}
+
+// Keep the focused command while running the same contracts in test and quickCheck.
+tasks.register<Test>("shadowmancerReview") {
+    group = "verification"
+    description = "Reproduce Shadowmancer recast, delayed form, gesture and trace failures."
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    filter { includeTestsMatching("*ShadowmancerReviewTest") }
+    useJUnitPlatform()
+    testLogging { events("passed", "failed", "skipped") }
 }
 
 jacoco { toolVersion = "0.8.15" }

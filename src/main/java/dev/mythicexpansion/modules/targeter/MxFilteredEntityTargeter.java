@@ -38,6 +38,7 @@ public final class MxFilteredEntityTargeter implements IEntityTargeter {
     private final int limit;
     private final String sort;
     private final boolean includeCaster;
+    private final boolean atImpact;
 
     public MxFilteredEntityTargeter(
             TargeterConditionEvaluator evaluator,
@@ -63,6 +64,7 @@ public final class MxFilteredEntityTargeter implements IEntityTargeter {
         this.conditionTree = ConditionExpressionParser.parse(condRaw);
         this.limit = Math.max(1, Math.min(256, config.getInteger(new String[]{"limit", "max"}, 64)));
         this.sort = config.getString(new String[]{"sort", "s"}, "nearest").toLowerCase(Locale.ROOT);
+        this.atImpact = "impact".equalsIgnoreCase(config.getString(new String[]{"center"}, "origin"));
         this.includeCaster = config.getBoolean(new String[]{"includeCaster", "self"}, false);
     }
 
@@ -71,7 +73,8 @@ public final class MxFilteredEntityTargeter implements IEntityTargeter {
         if (data == null || data.getOrigin() == null) {
             return List.of();
         }
-        Location origin = BukkitAdapter.adapt(data.getOrigin());
+        if (atImpact && (data.getLocationTargets() == null || data.getLocationTargets().isEmpty())) return List.of();
+        Location origin = BukkitAdapter.adapt(atImpact ? data.getLocationTargets().iterator().next() : data.getOrigin());
         World world = origin.getWorld();
         if (world == null) {
             return List.of();

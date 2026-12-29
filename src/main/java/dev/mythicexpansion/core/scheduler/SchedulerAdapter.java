@@ -200,6 +200,27 @@ public final class SchedulerAdapter {
     }
 
     /**
+     * Returns {@code true} when currently executing on the thread permitted to read/mutate {@code entity}
+     * (always {@code true} in headless unit tests where {@link Bukkit#getServer()} is {@code null}).
+     */
+    public boolean isOnEntityThread(Entity entity) {
+        if (Bukkit.getServer() == null) {
+            return true;
+        }
+        try {
+            if (folia) {
+                if (entity != null) {
+                    return Bukkit.isOwnedByCurrentRegion(entity);
+                }
+                return Bukkit.isGlobalTickThread();
+            }
+            return Bukkit.isPrimaryThread();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /**
      * Executes {@code task} synchronously on the owning thread for {@code location}. When already on
      * that thread, invokes {@code task} inline with zero scheduling overhead. When invoked from an
      * async thread (e.g. MythicMobs delayed skill scheduler), dispatches to the region/main thread

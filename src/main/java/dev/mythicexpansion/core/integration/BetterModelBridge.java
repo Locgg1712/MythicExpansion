@@ -12,9 +12,13 @@ import dev.mythicexpansion.core.compat.SafeParticleSpawner;
 import dev.mythicexpansion.core.scheduler.SchedulerAdapter;
 
 import java.lang.reflect.Method;
+import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.logging.Logger;
 
 /**
@@ -41,6 +45,9 @@ public final class BetterModelBridge {
 
     public interface VfxHandle {
         boolean isUsingBetterModel();
+        default void onClose(Runnable listener) {}
+        default void move(Location location) {}
+        default void animate(String clip) {}
         void close();
     }
 
@@ -70,6 +77,33 @@ public final class BetterModelBridge {
     private final Method trackerUpdateActionMethod;
     private final Method actionGlowMethod;
     private final Method actionGlowColorMethod;
+
+    private record Slot(UUID owner, String name) {}
+    private final ConcurrentHashMap<Slot, VfxHandle> slots = new ConcurrentHashMap<>();
+
+    public void playInSlot(UUID owner, String name, VfxRequest request) {
+        Slot slot = new Slot(owner, name);
+        VfxHandle next = spawnVfx(request);
+        VfxHandle previous = next.isUsingBetterModel() ? slots.put(slot, next) : slots.remove(slot);
+        if (previous != null) previous.close();
+        next.onClose(() -> slots.remove(slot, next));
+    }
+
+    public void animateSlot(UUID owner, String name, String animation) {
+        VfxHandle handle = slots.get(new Slot(owner, name));
+        if (handle != null) handle.animate(animation);
+    }
+
+    public void closeSlot(UUID owner, String name) {
+        VfxHandle handle = slots.remove(new Slot(owner, name));
+        if (handle != null) handle.close();
+    }
+
+    public void closeSlots(UUID owner) {
+        slots.forEach((slot, handle) -> {
+            if (slot.owner().equals(owner) && slots.remove(slot, handle)) handle.close();
+        });
+    }
 
     private final Set<ActiveTracker> activeTrackers = ConcurrentHashMap.newKeySet();
 
@@ -253,12 +287,7 @@ public final class BetterModelBridge {
                             return;
                         }
                         Location next = resolveBaseLocation(request);
-                        if (next != null) {
-                            try {
-                                trackerLocationMethod.invoke(tracker, adaptLocationMethod.invoke(null, next));
-                            } catch (Throwable ignored) {
-                            }
-                        }
+                        handle.move(next);
                     }, 1L, 1L);
                     handle.followTask = followTask;
                 }
@@ -340,8 +369,42 @@ public final class BetterModelBridge {
         }
     }
 
+    public Optional<Location> resolveBoneLocation(VfxHandle handle, String boneName) {
+        if (!(handle instanceof ActiveTracker active) || active.closed || boneName == null || boneName.isBlank()) {
+            return Optional.empty();
+        }
+        try {
+            Method boneMethod = findOptionalMethod(active.tracker.getClass(), "bone", String.class);
+            if (boneMethod == null) {
+                return Optional.empty();
+            }
+            Object bone = boneMethod.invoke(active.tracker, boneName.trim());
+            if (bone == null) {
+                return Optional.empty();
+            }
+            Method hitBoxPos = findOptionalMethod(bone.getClass(), "hitBoxPosition");
+            if (hitBoxPos != null) {
+                Object pos = hitBoxPos.invoke(bone);
+                if (pos instanceof Location loc) {
+                    return Optional.of(loc.clone());
+                }
+            }
+            Method worldPos = findOptionalMethod(bone.getClass(), "worldPosition");
+            if (worldPos != null) {
+                Object pos = worldPos.invoke(bone);
+                if (pos instanceof Location loc) {
+                    return Optional.of(loc.clone());
+                }
+            }
+        } catch (Throwable ignored) {
+            return Optional.empty();
+        }
+        return Optional.empty();
+    }
+
     private final class ActiveTracker implements VfxHandle {
         private final Object tracker;
+        private final List<Runnable> closeListeners = new CopyOnWriteArrayList<>();
         private volatile boolean closed;
         private SchedulerAdapter.CancellableTask followTask;
         private SchedulerAdapter.CancellableTask expireTask;
@@ -353,6 +416,45 @@ public final class BetterModelBridge {
         @Override
         public boolean isUsingBetterModel() {
             return true;
+        }
+
+        @Override
+        public void move(Location location) {
+            if (closed || location == null) return;
+            try {
+                trackerLocationMethod.invoke(tracker, adaptLocationMethod.invoke(null, location));
+            } catch (ReflectiveOperationException ex) {
+                close();
+            }
+        }
+
+        @Override
+        public void animate(String clip) {
+            if (closed || clip == null || clip.isBlank()) return;
+            try {
+                trackerAnimateMethod.invoke(tracker, clip);
+            } catch (ReflectiveOperationException ex) {
+                if (logger != null) logger.fine("Animation failed: " + clip + " " + ex.getMessage());
+            }
+        }
+
+        @Override
+        public void onClose(Runnable listener) {
+            if (listener == null) {
+                return;
+            }
+            if (closed) {
+                try {
+                    listener.run();
+                } catch (Throwable ignored) {}
+                return;
+            }
+            closeListeners.add(listener);
+            if (closed && closeListeners.remove(listener)) {
+                try {
+                    listener.run();
+                } catch (Throwable ignored) {}
+            }
         }
 
         @Override
@@ -370,6 +472,12 @@ public final class BetterModelBridge {
                 expireTask.cancel();
                 expireTask = null;
             }
+            for (Runnable listener : List.copyOf(closeListeners)) {
+                try {
+                    listener.run();
+                } catch (Throwable ignored) {}
+            }
+            closeListeners.clear();
             try {
                 trackerCloseMethod.invoke(tracker);
             } catch (Throwable ignored) {

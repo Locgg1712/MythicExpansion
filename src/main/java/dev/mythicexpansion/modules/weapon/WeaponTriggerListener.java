@@ -7,11 +7,15 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerToggleSneakEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.plugin.Plugin;
 import dev.mythicexpansion.core.scheduler.SchedulerAdapter;
+import dev.mythicexpansion.modules.combat.CombatStateEngine;
 
 import java.util.Optional;
 import java.util.Set;
@@ -29,9 +33,13 @@ public final class WeaponTriggerListener implements Listener {
     private final WeaponRegistry registry;
     private final WeaponCooldownManager cooldownManager;
     private final WeaponSkillEngine engine;
+    private record Equipped(WeaponRegistry.Passive passive, long untilTick) {}
+    private final java.util.Map<UUID, Equipped> equipped = new java.util.HashMap<>();
+    private long tick;
     private final Set<UUID> activeHolders = ConcurrentHashMap.newKeySet();
     private SchedulerAdapter.CancellableTask holdTask;
     private SchedulerAdapter schedulerAdapter = new SchedulerAdapter();
+    private CombatStateEngine combatStateEngine;
 
     public WeaponTriggerListener(
             Plugin plugin,
@@ -49,6 +57,10 @@ public final class WeaponTriggerListener implements Listener {
         if (schedulerAdapter != null) this.schedulerAdapter = schedulerAdapter;
     }
 
+    public void setCombatStateEngine(CombatStateEngine combatStateEngine) {
+        this.combatStateEngine = combatStateEngine;
+    }
+
     public void startHoldTask() {
         stopHoldTask();
         this.holdTask = schedulerAdapter.runGlobalRepeating(plugin, this::tickHolders, HOLD_TICK_INTERVAL, HOLD_TICK_INTERVAL);
@@ -60,7 +72,9 @@ public final class WeaponTriggerListener implements Listener {
             holdTask = null;
         }
         activeHolders.clear();
+        Set.copyOf(equipped.keySet()).forEach(this::endPassive);
         cooldownManager.clearGestures();
+        if (engine != null) engine.clearTemporaryForms(null);
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -95,7 +109,26 @@ public final class WeaponTriggerListener implements Listener {
         if (binding.cancelVanillaInteract()) {
             event.setCancelled(true);
         }
+        if (sneaking && player.getUniqueId() != null) {
+            cooldownManager.cancelGestures(player.getUniqueId());
+            activeHolders.remove(player.getUniqueId());
+        }
+        // A block click can repeat before the player releases the summoning Shift.
+        if (trigger == WeaponTriggerType.SHIFT_LEFT_CLICK && player.isInsideVehicle()) {
+            DragonRide ride = engine.ride(player.getUniqueId());
+            if (ride != null && ride.summoning) return;
+        }
         engine.trigger(player, weapon, trigger);
+    }
+
+    // Shift is still held when Shift + left click mounts the dragon.
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onDismount(org.bukkit.event.entity.EntityDismountEvent event) {
+        if (!event.isCancellable() || !(event.getEntity() instanceof Player player)) return;
+        DragonRide ride = engine.ride(player.getUniqueId());
+        if (ride != null && ride.summoning && event.getDismounted() == ride.body) {
+            event.setCancelled(true);
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -110,13 +143,14 @@ public final class WeaponTriggerListener implements Listener {
 
         Optional<WeaponDefinition> weaponOpt = registry.resolveItem(player.getInventory().getItemInMainHand());
         if (weaponOpt.isEmpty()) {
+            cooldownManager.cancelGestures(pid);
             return;
         }
         WeaponDefinition weapon = weaponOpt.get();
 
         // Check Double Shift first
         if (weapon.getBinding(WeaponTriggerType.DOUBLE_SHIFT) != null
-                && cooldownManager.recordSneakPress(pid, weapon.doubleShiftWindowMillis())) {
+                && cooldownManager.recordSneakPress(pid, weapon.id(), weapon.doubleShiftWindowMillis())) {
             cooldownManager.cancelHoldShift(pid);
             activeHolders.remove(pid);
             engine.trigger(player, weapon, WeaponTriggerType.DOUBLE_SHIFT);
@@ -130,14 +164,90 @@ public final class WeaponTriggerListener implements Listener {
         }
     }
 
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onItemHeld(PlayerItemHeldEvent event) {
+        if (event.getNewSlot() == event.getPreviousSlot()) {
+            return;
+        }
+        Player player = event.getPlayer();
+        UUID pid = player.getUniqueId();
+        cooldownManager.cancelGestures(pid);
+        activeHolders.remove(pid);
+        endPassive(pid);
+        if (combatStateEngine != null) {
+            String newWeaponId = registry.resolveItem(player.getInventory().getItem(event.getNewSlot()))
+                    .map(WeaponDefinition::id)
+                    .orElse("");
+            combatStateEngine.onWeaponSwap(pid, newWeaponId);
+        }
+    }
+
+    private void clearTransientState(UUID pid) {
+        activeHolders.remove(pid);
+        cooldownManager.cancelGestures(pid);
+        engine.clearTemporaryForms(pid);
+        endPassive(pid);
+        if (plugin instanceof dev.mythicexpansion.MythicExpansionPlugin mx) {
+            mx.getBetterModelBridge().closeSlots(pid);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onGameModeChange(org.bukkit.event.player.PlayerGameModeChangeEvent event) {
+        clearTransientState(event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
+    public void onWorldChange(PlayerChangedWorldEvent event) {
+        clearTransientState(event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onDeath(PlayerDeathEvent event) {
+        clearTransientState(event.getEntity().getUniqueId());
+    }
+
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         UUID pid = event.getPlayer().getUniqueId();
         cooldownManager.clearPlayer(pid);
-        activeHolders.remove(pid);
+        engine.clearPlayerDiagnostics(pid);
+        clearTransientState(pid);
+        if (combatStateEngine != null) {
+            combatStateEngine.clearPlayer(pid);
+        }
+    }
+
+    private void endPassive(UUID id) {
+        Equipped old = equipped.remove(id);
+        if (old != null && plugin instanceof dev.mythicexpansion.MythicExpansionPlugin mx) {
+            String key = old.passive().id();
+            mx.getOrbitalEngine().endSlot(id, key);
+            mx.getDamageEngine().removeAura(id, key);
+        }
+    }
+
+    // Poll at 5 Hz to cover equipment changes inside the selected slot, including commands.
+    void checkEquipped(Player player, long now) {
+        UUID id = player.getUniqueId();
+        var weapon = player.isDead() ? null : registry.resolveItem(player.getInventory().getItemInMainHand()).orElse(null);
+        var passive = weapon == null ? null : registry.passive(weapon);
+        if (passive != null && passive.shadowHud() && weapon.actionBarEnabled() && engine.hudEnabled()) {
+            player.sendActionBar(ShadowHud.render(id, weapon, engine, cooldownManager));
+        }
+        var old = equipped.get(id);
+        if (old != null && old.passive().equals(passive) && now < old.untilTick()) return;
+        endPassive(id);
+        if (passive != null && engine.activatePassive(player, passive.skill())) {
+            equipped.put(id, new Equipped(passive, now + passive.durationTicks()));
+        }
     }
 
     private void tickHolders() {
+        tick += HOLD_TICK_INTERVAL;
+        if (tick % 4 == 0 && registry.hasPassives()) {
+            for (Player player : Bukkit.getOnlinePlayers()) checkEquipped(player, tick);
+        }
         if (activeHolders.isEmpty()) {
             return;
         }

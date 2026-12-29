@@ -10,13 +10,14 @@ import java.util.function.LongSupplier;
  */
 public final class WeaponCooldownManager {
 
-    private record CooldownKey(UUID playerId, String weaponId, WeaponTriggerType trigger) {}
+    private record CooldownKey(UUID playerId, String weaponId, WeaponTriggerType trigger, String group) {}
+    private record SneakPress(String weaponId, long timestamp) {}
 
     public record HoldShiftState(String weaponId, int ticksHeld, boolean fired) {}
 
     private final LongSupplier clockMillis;
     private final Map<CooldownKey, Long> cooldownEnds = new ConcurrentHashMap<>();
-    private final Map<UUID, Long> lastSneakPress = new ConcurrentHashMap<>();
+    private final Map<UUID, SneakPress> lastSneakPress = new ConcurrentHashMap<>();
     private final Map<UUID, HoldShiftState> holdStates = new ConcurrentHashMap<>();
 
     public WeaponCooldownManager() {
@@ -32,10 +33,14 @@ public final class WeaponCooldownManager {
     }
 
     public double getRemainingSeconds(UUID playerId, String weaponId, WeaponTriggerType trigger) {
+        return getRemainingSeconds(playerId, weaponId, trigger, "");
+    }
+
+    public double getRemainingSeconds(UUID playerId, String weaponId, WeaponTriggerType trigger, String group) {
         if (playerId == null || weaponId == null || trigger == null) {
             return 0.0;
         }
-        CooldownKey key = new CooldownKey(playerId, weaponId, trigger);
+        CooldownKey key = new CooldownKey(playerId, weaponId, trigger, group);
         Long endsAt = cooldownEnds.get(key);
         if (endsAt == null) {
             return 0.0;
@@ -49,23 +54,37 @@ public final class WeaponCooldownManager {
     }
 
     public void setCooldown(UUID playerId, String weaponId, WeaponTriggerType trigger, double seconds) {
+        setCooldown(playerId, weaponId, trigger, "", seconds);
+    }
+
+    public void setCooldown(UUID playerId, String weaponId, WeaponTriggerType trigger, String group, double seconds) {
         if (playerId == null || weaponId == null || trigger == null || seconds <= 0.0) {
             return;
         }
         long expiresAt = clockMillis.getAsLong() + Math.round(seconds * 1000.0);
-        cooldownEnds.put(new CooldownKey(playerId, weaponId, trigger), expiresAt);
+        cooldownEnds.put(new CooldownKey(playerId, weaponId, trigger, group), expiresAt);
     }
 
     /**
      * Records a sneak press timestamp. Returns true if it completes a double-shift within {@code windowMillis}.
      */
     public boolean recordSneakPress(UUID playerId, long windowMillis) {
+        return recordSneakPress(playerId, "", windowMillis);
+    }
+
+    public void cancelGestures(UUID playerId) {
+        lastSneakPress.remove(playerId);
+        cancelHoldShift(playerId);
+    }
+
+    public boolean recordSneakPress(UUID playerId, String weaponId, long windowMillis) {
         if (playerId == null) {
             return false;
         }
         long now = clockMillis.getAsLong();
-        Long prev = lastSneakPress.put(playerId, now);
-        if (prev != null && (now - prev) >= 0L && (now - prev) <= windowMillis) {
+        SneakPress prev = lastSneakPress.put(playerId, new SneakPress(weaponId, now));
+        if (prev != null && prev.weaponId().equals(weaponId)
+                && now >= prev.timestamp() && now - prev.timestamp() <= windowMillis) {
             lastSneakPress.remove(playerId);
             return true;
         }

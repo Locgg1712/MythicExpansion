@@ -1,0 +1,43 @@
+# BetterModel + MythicMobs Free Showcase Mobs — Shadowmancer v2 Class Pack
+# Copy into plugins/MythicMobs/Mobs/ShadowmancerVfxMobs.yml
+
+ShadowDragonMount:
+  Type: PHANTOM
+  Display: '&3&lShadow Dragon &8[&bMount&8]'
+  Health: 200
+  Damage: 0
+  Options:
+    MovementSpeed: 0.34
+    KnockbackResistance: 1.0
+    PreventOtherDrops: true
+    PreventSunburn: true
+    Silent: true
+    Collidable: false
+    Invincible: true
+  Skills:
+    - mxVfx{model=shadow_dragon_fx;anim=summon_roar;duration=18;scale=1.15;follow=true;glow=true;glowColor=#52B3B0;fallbackParticle=SOUL_FIRE_FLAME} @self ~onSpawn
+    - delay 18
+    - mxVfx{model=shadow_dragon_fx;anim=fly_loop;duration=260;scale=1.15;follow=true;glow=true;glowColor=#308287;fallbackParticle=SMOKE} @self ~onSpawn
+    - delay 280
+    - remove @self ~onSpawn
+
+ShadowMonarchBoss:
+  Type: WITHER_SKELETON
+  Display: '&3&lDark Monarch &8[&bBoss Showcase&8]'
+  Health: 520
+  Damage: 15
+  Options:
+    MovementSpeed: 0.30
+    KnockbackResistance: 0.75
+    PreventOtherDrops: true
+    FollowRange: 32
+  Skills:
+    - mxSkill{skill=Shadowmancer_DarkMonarchPassive} @self ~onSpawn
+    - mxSkill{skill=Shadowmancer_ShadowKnight} @target ~onTimer:110
+    - mxSkill{skill=Shadowmancer_ShadowArcher} @target ~onTimer:150
+    - mxSkill{skill=Shadowmancer_BladesOfShadow} @target ~onTimer:190
+    - mxBossPhase{phase=PHASE_2;threshold=0.5} @self ~onDamaged <50%
+    - mxSkill{skill=Shadowmancer_ShadowDragon_Mount} @self ~onDamaged =50%
+  Drops:
+    - mxDrop{item=OrbOfShadowmancer;amount="1";chance=0.35}
+    - mxDrop{item=ShinyOrbOfShadowmancer;amount="1";chance=0.10}

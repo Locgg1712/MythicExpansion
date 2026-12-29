@@ -31,6 +31,8 @@ public final class MetaSkillParameterService {
 
     private final VariableResolver variableResolver;
     private dev.mythicexpansion.modules.pin.PinEngine pinEngine;
+    private dev.mythicexpansion.core.debug.SkillTraceEngine skillTraceEngine;
+    private dev.mythicexpansion.core.perf.EngineProfiler engineProfiler;
 
     public MetaSkillParameterService(VariableResolver variableResolver) {
         this.variableResolver = variableResolver;
@@ -38,6 +40,14 @@ public final class MetaSkillParameterService {
 
     public void setPinEngine(dev.mythicexpansion.modules.pin.PinEngine pinEngine) {
         this.pinEngine = pinEngine;
+    }
+
+    public void setSkillTraceEngine(dev.mythicexpansion.core.debug.SkillTraceEngine skillTraceEngine) {
+        this.skillTraceEngine = skillTraceEngine;
+    }
+
+    public void setEngineProfiler(dev.mythicexpansion.core.perf.EngineProfiler engineProfiler) {
+        this.engineProfiler = engineProfiler;
     }
 
     public ParameterScope getScope(SkillMetadata data) {
@@ -119,7 +129,10 @@ public final class MetaSkillParameterService {
         OriginResolver.TargeterOriginProvider provider = targeterProvider != null
                 ? targeterProvider
                 : new MythicTargeterOriginProvider(parentData);
-        OriginResolver.PinOriginProvider pinProvider = OriginResolver.fromPinEngine(pinEngine, refWorld);
+        java.util.UUID casterUuid = parentData.getCaster() != null && parentData.getCaster().getEntity() != null
+                ? parentData.getCaster().getEntity().getUniqueId()
+                : (casterBukkit != null ? casterBukkit.getUniqueId() : null);
+        OriginResolver.PinOriginProvider pinProvider = OriginResolver.fromPinEngine(pinEngine, refWorld, casterUuid);
 
         List<Location> origins = OriginResolver.resolveAll(
                 originSpec, currentOrigin, casterBukkit, targetBukkit, provider, pinProvider
@@ -156,6 +169,9 @@ public final class MetaSkillParameterService {
     ) {
         SkillMetadata childMeta = parentData.deepClone();
         childMeta.setMetadata(MythicMobsContextBuilder.PARAMETER_SCOPE_METADATA_KEY, childScope);
+        parentData.getMetadata(String.class, dev.mythicexpansion.core.debug.SkillTraceEngine.CAST_ID_METADATA_KEY)
+                .ifPresent(castId -> childMeta.setMetadata(
+                        dev.mythicexpansion.core.debug.SkillTraceEngine.CAST_ID_METADATA_KEY, castId));
 
         Map<String, String> nativeParams = childMeta.getParameters();
         if (nativeParams != null) {
@@ -217,6 +233,10 @@ public final class MetaSkillParameterService {
         }
         Optional<Skill> optSkill = MythicBukkit.inst().getSkillManager().getSkill(skillName.trim());
         if (optSkill.isEmpty()) {
+            if (skillTraceEngine != null) {
+                skillTraceEngine.recordStepForMetadata(parentData, "mxSkill:" + skillName.trim(),
+                        dev.mythicexpansion.core.debug.SkillTraceEngine.StepStatus.FAILED, "Skill not found");
+            }
             return false;
         }
         List<SkillMetadata> children = prepareChildMetadataList(
@@ -224,15 +244,33 @@ public final class MetaSkillParameterService {
                 inheritParentParams, originSpec, null
         );
         if (children.isEmpty()) {
+            if (skillTraceEngine != null) {
+                skillTraceEngine.recordStepForMetadata(parentData, "mxSkill:" + skillName.trim(),
+                        dev.mythicexpansion.core.debug.SkillTraceEngine.StepStatus.FAILED, "Origin resolved empty (CANCEL)");
+            }
             return false;
         }
         Skill skill = optSkill.get();
+        boolean profile = engineProfiler != null && engineProfiler.isEnabled();
+        long startNanos = profile ? System.nanoTime() : 0L;
         boolean anyExecuted = false;
+        long executedTargets = 0L;
         for (SkillMetadata childMeta : children) {
             if (skill.isUsable(childMeta)) {
                 skill.execute(childMeta);
                 anyExecuted = true;
+                executedTargets++;
             }
+        }
+        if (profile) {
+            engineProfiler.recordSkillExecution(skillName.trim(), System.nanoTime() - startNanos, executedTargets);
+        }
+        if (skillTraceEngine != null) {
+            skillTraceEngine.recordStepForMetadata(parentData, "mxSkill:" + skillName.trim(),
+                    anyExecuted
+                            ? dev.mythicexpansion.core.debug.SkillTraceEngine.StepStatus.OK
+                            : dev.mythicexpansion.core.debug.SkillTraceEngine.StepStatus.SKIPPED,
+                    anyExecuted ? "Executed child skill" : "Child skill not usable");
         }
         return anyExecuted;
     }

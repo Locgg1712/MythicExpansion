@@ -124,6 +124,19 @@ class Routing(unittest.TestCase):
         self.assertNotIn("modelengine",json.dumps(s))
         self.assertNotIn("mythiccrucible",s)
 
+    def test_video_plan(self):
+        steps = self.steps("class", ref="video", asset="vfx", target="bettermodel", plugins=["mythicmobs"])
+        order = list(steps)
+        self.assertLess(order.index("timeline"), order.index("hit_tests"))
+        self.assertLess(order.index("hit_tests"), order.index("gameplay"))
+        self.assertLess(order.index("pack_qa"), order.index("replay_qa"))
+        self.assertNotIn("start", steps)
+        self.assertNotIn("timeline", self.steps("class"))
+        self.assertNotIn("gameplay", self.steps("class", ref="video"))
+        self.assertNotIn("reference", self.steps("full", ref="video"))
+        self.assertTrue(all(s["read_only"] for s in self.steps("review", ref="video").values()))
+        self.assertEqual(list(self.steps("class", ref="video", use="mcmodels")), ["terms"])
+
     def test_optional_plugins(self):
         self.all()
         s = self.steps("class",plugins=["mythiccrucible","tooltips","interactables","integrations"])

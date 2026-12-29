@@ -1,7 +1,7 @@
 ---
 name: mc-classpack-recreation
 description: >-
-  V3 · Chuyển model Minecraft RPG đã dựng thành item Java, resource pack, cấu hình ItemsAdder hoặc class pack
+  V3 · Tái hiện chiêu thức Minecraft từ video, đối chiếu clip chơi thử, sửa hitbox, HUD và điều khiển trên Paper. Chuyển model Minecraft RPG đã dựng thành item Java, resource pack, cấu hình ItemsAdder hoặc class pack
   với BetterModel, MythicMobs, VFX và âm thanh. Dùng cho chuyển hóa .bbmodel, kiểm tra hiển thị,
   chuyển engine, build ZIP, sửa pack, điều phối MythicMobs và ModelEngine, BBModel MCP Headless, Blockbench MCP và Blockbench MCP Headless, texture Nano Banana 3.
   Giữ nguyên bản nguồn, ưu tiên công cụ đã kết nối, kiểm tra riêng hình ảnh, cấu trúc và chạy thật.
@@ -11,6 +11,16 @@ description: >-
 # Chuyển model thành gói Minecraft RPG
 
 Bảo toàn thiết kế và khả năng chỉnh sửa. Xác định sản phẩm cần giao trước khi tạo thư mục. Đọc [MCP và Blockbench](references/mcp.md) để dùng đúng máy, đúng project và đúng công cụ. Khi nhắc MCModels, đối chiếu [điều khoản và nguồn](references/mcmodels.md). Không tự nhận tương thích, đạt chuẩn chính thức hoặc đủ điều kiện bán.
+
+## Tái hiện chiêu thức từ video
+
+Khi người dùng nói “làm chiêu giống clip”, “tái hiện skill”, “so với bản gốc” hoặc đưa video test, đọc [hướng dẫn đối chiếu chiêu thức](references/video_gameplay.md). Nếu model đã có, giữ rig và bắt đầu từ thời điểm ra đòn, mục tiêu và phản hồi. Chọn `review` khi chỉ nhận xét. Ví dụ dưới đây chạy từ thư mục skill trong repo cho yêu cầu chỉnh gameplay.
+
+```bash
+python3 scripts/route_skills.py --project ../../.. --task class --asset vfx --target bettermodel --plugin mythicmobs --ref video --json
+```
+
+Dùng lệnh này thay ví dụ bước 0 khi phù hợp. Router lập kế hoạch. Agent đọc clip, sửa pack và thu bằng chứng trên máy thử theo phạm vi yêu cầu.
 
 ## 0. Tự nhận diện ở đầu tác vụ
 

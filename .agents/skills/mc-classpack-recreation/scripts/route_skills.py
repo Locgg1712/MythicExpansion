@@ -14,7 +14,7 @@ TARGETS = ("source","java","itemsadder","nexo","oraxen","bettermodel","modelengi
            "bedrock","geckolib","geyser","modded")
 PLUGINS = ("mythicmobs","mythiccrucible","interactables","integrations","tooltips")
 USES = ("unknown","noncommercial","client","commercial","mcmodels")
-REFS = ("none","image","views","gltf","java")
+REFS = ("none","image","views","gltf","java","video")
 IMAGES = ("auto","new","off")
 STATIC = ("java","itemsadder","nexo","oraxen")
 DEFAULT_TASK = "convert" if HERE.name == PACK else "model"
@@ -95,9 +95,14 @@ def plan(project, *, task=DEFAULT_TASK, asset=None, target="source", ref="none",
     if use=="mcmodels":
         stage("terms",first,"","Review references/mcmodels.md and current vendor terms.",ref_only=True)
     else:
+        replay = ref == "video" and task in ("class", "full", "review", "vfx")
+        if replay:
+            notes.append("Read references/video_gameplay.md. Compare reference and playtest separately.")
+            stage("timeline", PACK, "", "Record input, windup, impact, recovery and uncertainty per cast.", ref_only=True)
+            stage("hit_tests", PACK, "", "Define positive, boundary, occlusion and cancellation cases before edits.", ref_only=True)
         if draw:
             stage("direction",MODEL,art,"Silhouette, scale, palette and negative space.",ref_only=True)
-            if ref!="none":
+            if ref not in ("none", "video"):
                 stage("reference",MODEL,("rebuild:reference-model-rebuild import:minecraft-modeling-skill"
                       if ref in ("views","image") else "import:minecraft-modeling-skill"),
                       "Record source rights, dimensions, alignment and uncertain areas.",
@@ -162,6 +167,9 @@ def plan(project, *, task=DEFAULT_TASK, asset=None, target="source", ref="none",
             stage("pack_qa",PACK,"mythic:mythic-validation" if wants_game else export,
                   "Check IDs, paths, dependencies, version, trigger timing and separate runtime status.",ref_only=True)
 
+        if replay:
+            stage("replay_qa", PACK, "", "Compare player and observer footage, target state, HUD and cleanup. Flag untested cases.", ref_only=True)
+
     used = sorted({v for s in stages for v in (s["guide"],s["review"]) if v and v!="builtin"})
     if "import:minecraft-modeling-skill" in used:
         notes.append("If used for client creation or revision, include the NPJigaK credit in delivery.")
@@ -190,6 +198,8 @@ def summary(result):
         line.append("Check host: "+", ".join(t["unresolved"]))
     for s in result["stages"]:
         line.append(f"{s['step']:12} {s['owner']}  {s['guide']}" + (" + "+s["review"] if s["review"] else ""))
+        if s["step"] in ("timeline", "hit_tests", "replay_qa"):
+            line.append("  "+s["output"])
         for k in (s["guide"],s["review"]):
             if k in discovery["sources"]:
                 line.append("  "+discovery["sources"][k]["source"])

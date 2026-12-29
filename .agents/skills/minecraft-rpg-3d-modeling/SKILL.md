@@ -36,6 +36,8 @@ python scripts/route_skills.py --project /RPG --task boss --target bettermodel -
 
 ## 2. Khóa hình dáng trước khi vẽ chi tiết
 
+Khi tạo hình class, trang bị hoặc vũ khí đặc trưng, áp dụng [Story Method cho class](../mc-combat-vfx-art-direction/references/story_method_class.md) trước khi dựng khối. Chốt dấu hiệu nhận ra class khi tắt màu và VFX. Giữ các chi tiết đã được duyệt khi tinh chỉnh.
+
 1. Ghi một câu mô tả dễ kiểm tra ở khoảng cách chơi. Ví dụ “Lưỡi dài màu ngọc, chắn tay chẻ hai như vây cá, tâm vàng sáng”. Dành hình khối cho đường bao, chi tiết nhỏ cho texture.
 2. Dựng khối lớn trước. Chụp trước, cạnh, lưng và góc 3/4, thêm bản không màu. So chiều dài từng đoạn, bề ngang lớn nhất và khoảng trống với bản thiết kế. Nếu nhìn nghiêng mất hình, bổ sung độ dày và khớp nối trước khi thêm hoa văn.
 3. Định tỷ lệ bằng 16 đơn vị Blockbench mỗi block. Mob thường hướng −Z, chân chạm Y=0, tâm X=0. Item Java cầm dọc theo +Y, lấy [8,8,8] làm mốc biến đổi. Tách tư thế cầm trong rig khỏi bản item.

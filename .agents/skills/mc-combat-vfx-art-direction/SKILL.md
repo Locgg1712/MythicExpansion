@@ -1,6 +1,6 @@
 ---
 name: mc-combat-vfx-art-direction
-description: V3 · Định hướng thẩm mỹ, thiết kế VFX theo nguyên tố, nhịp animation chiến đấu, biên đạo camera (mxCamera), âm thanh và cổng chấm mù Readability vs Art cho Minecraft RPG (Blockbench, BetterModel, MythicMobs, MythicExpansion, ItemsAdder — không dùng Blender).
+description: V3 · Vẽ class Minecraft RPG theo Story Method, định hướng thẩm mỹ, thiết kế VFX theo nguyên tố, nhịp animation chiến đấu, biên đạo camera (mxCamera), âm thanh và cổng chấm mù Readability vs Art cho Minecraft RPG (Blockbench, BetterModel, MythicMobs, MythicExpansion, ItemsAdder — không dùng Blender).
 ---
 
 # Minecraft RPG · Combat VFX & Art Direction
@@ -21,6 +21,8 @@ Dùng kèm:
 ## Quy trình 4 bước
 
 ### 1. Khóa dáng & bản sắc trước khi đánh bóng
+
+Khi vẽ class hoặc thiết kế bộ chiêu, dùng [Story Method cho class](references/story_method_class.md) để chuyển một hành động đặc trưng thành hình khối, bảng màu và nhịp ra đòn. Với model tĩnh chỉ áp dụng phần tạo hình.
 
 - Viết **1 câu đọc nhanh trong 1 giây** ở cự ly chơi (VD: *"Lưỡi băng mảnh có lõi xanh đen, vệt cắt hình lưỡi liềm xé chéo và mảnh băng văng ra theo pháp tuyến tường"*).
 - Kiểm hình khối khi **chưa sơn texture (clay pass)** ở kích thước nhỏ (`360px` cho mob/VFX, `16px` & `32px` cho icon vũ khí). Nếu không nhận ra vai trò/hướng lực mà không cần màu, phải sửa khối lớn, độ dày hoặc khoảng hở trước.

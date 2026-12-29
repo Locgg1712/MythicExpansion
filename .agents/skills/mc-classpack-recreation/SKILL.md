@@ -56,6 +56,8 @@ Giữ cây xương, pivot, locator, link texture, clip, thời gian và nội su
 
 ### Class có gameplay
 
+Khi thiết kế mới hoặc sửa phần mỹ thuật, dùng [Story Method cho class](../mc-combat-vfx-art-direction/references/story_method_class.md). Chuyển các mốc đã duyệt vào bảng trigger bên dưới, đối chiếu riêng nhánh trúng và hụt. Nếu chỉ đóng gói, giữ nguyên model và nhịp gốc.
+
 1. Lập bảng trigger, điều kiện, trạng thái, hồi chiêu, tick gây sát thương, điểm neo, tên model, clip và âm thanh theo [hướng dẫn tích hợp](references/phase2_implementation_ops.md).
 2. Xác nhận plugin nào cung cấp từng mechanic. `mxVfx` và MythicExpansion phụ thuộc dự án. Tránh giả định tính năng Premium có sẵn ở Free. Chỉ tạo cấu hình cho stack được chọn. Phân biệt file mẫu với cấu hình đã kiểm thử.
 3. Đồng bộ animation và va chạm. Nếu cần âm thanh, dùng [hướng dẫn âm thanh](references/sound_design_pipeline.md). Tách âm trúng đích khỏi âm vung hụt. Giới hạn lượng VFX cùng lúc và dọn entity khi hủy, chết hay đăng xuất. Tham khảo [`mc-combat-vfx-art-direction`](../mc-combat-vfx-art-direction/SKILL.md) cho silhouette VFX theo nguyên tố, nhịp chiến đấu 20 TPS, biên đạo spline `mxCamera` và layering âm thanh 4 lớp.

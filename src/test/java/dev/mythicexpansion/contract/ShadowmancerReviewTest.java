@@ -366,7 +366,9 @@ class ShadowmancerReviewTest {
 
     @ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
-    void dismountPreservesExistingFlightRights(boolean allowed) {
+    void legacyFlightWithoutMountPreservesExistingRights(boolean allowed) {
+        skills.set(MOUNT + ".Skills", skills.getStringList(MOUNT + ".Skills").stream()
+                .map(line -> line.replace("mountModel=shadow_dragon_fx;", "")).toList());
         var scheduler = mock(dev.mythicexpansion.core.scheduler.SchedulerAdapter.class);
         var plugin = mock(org.bukkit.plugin.Plugin.class);
         var task = mock(dev.mythicexpansion.core.scheduler.SchedulerAdapter.CancellableTask.class);
@@ -412,5 +414,17 @@ class ShadowmancerReviewTest {
         assertEquals(SkillResult.INVALID_TARGET, new dev.mythicexpansion.modules.skill.MxCommonMechanics
                 .MxPotionMechanic(null, cfg).cast(data));
         verify(player, never()).setVelocity(any());
+    }
+
+    @Test void dragonUsesAPassengerAndConeInsteadOfPlayerFlightAndRay() {
+        String mount = String.join(" ", skills.getStringList(MOUNT + ".Skills"));
+        assertTrue(mount.contains("mountModel=shadow_dragon_fx"));
+        assertFalse(mount.contains("mxDash"));
+        applyForm(MOUNT);
+        verify(player, never()).setAllowFlight(anyBoolean());
+        verify(player, never()).setFlying(anyBoolean());
+        String breath = String.join(" ", skills.getStringList(BREATH + ".Skills"));
+        assertTrue(breath.contains("mxDragonBreath{range=16;angle=54;"));
+        assertFalse(breath.contains("mxRaytrace"));
     }
 }

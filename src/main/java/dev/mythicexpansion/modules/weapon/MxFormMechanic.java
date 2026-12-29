@@ -30,6 +30,7 @@ public final class MxFormMechanic implements SyncMechanic, INoTargetSkill, ITarg
     private final String requiredForm;
     private final boolean trackCast;
     private final int flightTicks;
+    private final String mountModel;
     private final boolean explicitVariable;
     private final boolean updateItemModel;
     private final boolean notify;
@@ -52,6 +53,7 @@ public final class MxFormMechanic implements SyncMechanic, INoTargetSkill, ITarg
         this.explicitVariable = !variable.isEmpty();
         this.varName = explicitVariable ? variable : "amethyst_form";
         this.requiredForm = config.getString(new String[]{"from", "requireForm"}, "").trim();
+        this.mountModel = config.getString(new String[]{"mountModel"}, "");
         this.flightTicks = config.getInteger(new String[]{"flightTicks"}, 0);
         this.trackCast = config.getBoolean(new String[]{"trackCast"}, false);
         this.updateItemModel = config.getBoolean(new String[]{"updateItemModel", "swapModel", "model"}, true);
@@ -96,7 +98,13 @@ public final class MxFormMechanic implements SyncMechanic, INoTargetSkill, ITarg
             data.getMetadata(String.class, dev.mythicexpansion.core.debug.SkillTraceEngine.CAST_ID_METADATA_KEY)
                     .ifPresent(cast -> {
                         weaponEngine.trackForm(id, variable, weaponEngine.getForm(id, variable, ""), cast);
-                        if (player != null && flightTicks > 0) weaponEngine.startFlight(player, variable, cast, flightTicks);
+                        if (player != null && flightTicks > 0) {
+                            if (mountModel == null || mountModel.isBlank()) {
+                                weaponEngine.startFlight(player, variable, cast, flightTicks);
+                            } else {
+                                weaponEngine.mountDragon(player, variable, cast, flightTicks, mountModel);
+                            }
+                        }
                     });
         }
         return SkillResult.SUCCESS;

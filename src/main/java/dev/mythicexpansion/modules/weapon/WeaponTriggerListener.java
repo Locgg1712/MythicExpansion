@@ -113,7 +113,22 @@ public final class WeaponTriggerListener implements Listener {
             cooldownManager.cancelGestures(player.getUniqueId());
             activeHolders.remove(player.getUniqueId());
         }
+        // A block click can repeat before the player releases the summoning Shift.
+        if (trigger == WeaponTriggerType.SHIFT_LEFT_CLICK && player.isInsideVehicle()) {
+            DragonRide ride = engine.ride(player.getUniqueId());
+            if (ride != null && ride.summoning) return;
+        }
         engine.trigger(player, weapon, trigger);
+    }
+
+    // Shift is still held when Shift + left click mounts the dragon.
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onDismount(org.bukkit.event.entity.EntityDismountEvent event) {
+        if (!event.isCancellable() || !(event.getEntity() instanceof Player player)) return;
+        DragonRide ride = engine.ride(player.getUniqueId());
+        if (ride != null && ride.summoning && event.getDismounted() == ride.body) {
+            event.setCancelled(true);
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

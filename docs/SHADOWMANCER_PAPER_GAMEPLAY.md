@@ -1,4 +1,5 @@
 # Shadowmancer trên Paper 26.3
+> Cập nhật phần cưỡi rồng và phun lửa ở [Shadow Dragon](SHADOWMANCER_DRAGON.md). Các kết quả dưới đây ghi lại bản gameplay trước.
 
 **Nhận xét chính** — Bản Bandicam đã có model cho các chiêu. Chỗ dễ nhận ra nhất khi chơi là hướng đánh, thời điểm chiêu có hiệu lực và trạng thái của rồng. Không thể suy ra phần trăm giống nhau từ hai clip vì góc máy, địa hình, ánh sáng và mục tiêu khác nhau.
 

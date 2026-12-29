@@ -61,6 +61,31 @@ public final class WeaponSkillEngine {
     // A delayed child can only finish the particular cast which opened a temporary form.
     private record FormKey(UUID owner, String variable) {}
     private record ActiveForm(String castId, String form) {}
+    private final Map<UUID, DragonRide> rides = new java.util.HashMap<>();
+
+    void mountDragon(Player player, String variable, String cast, int ticks, String model) {
+        if (!(flightPlugin instanceof dev.mythicexpansion.MythicExpansionPlugin mx)) return;
+        UUID id = player.getUniqueId();
+        if (!ownsForm(id, variable, cast)) return;
+        if (!player.isInsideVehicle() && !player.isDead() && player.getGameMode() != org.bukkit.GameMode.SPECTATOR) {
+            DragonRide ride = new DragonRide(mx, player, variable, cast, ticks);
+            if (ride.start(model)) {
+                rides.put(id, ride);
+                return;
+            }
+        }
+        setFormRaw(id, variable, "NORMAL");
+        mx.getAuraEngine().removeAura(id, "shadow_dragon_rider", false);
+        player.sendActionBar(Component.text("Not enough space to mount", NamedTextColor.RED));
+    }
+
+    DragonRide ride(UUID id) { return rides.get(id); }
+
+    void stopRide(UUID id) {
+        DragonRide ride = rides.remove(id);
+        if (ride != null) ride.close();
+    }
+
     private record Flight(Player player, String variable, boolean allowed, boolean flying, SchedulerAdapter.CancellableTask timeout) {
         void restore() {
             timeout.cancel();
@@ -121,6 +146,8 @@ public final class WeaponSkillEngine {
     }
 
     public void clearTemporaryForms(UUID owner) {
+        if (owner != null) stopRide(owner);
+        else java.util.Set.copyOf(rides.keySet()).forEach(this::stopRide);
         if (owner != null) endFlight(owner);
         else java.util.Set.copyOf(flights.keySet()).forEach(this::endFlight);
         activeForms.forEach((key, active) -> {
@@ -262,6 +289,8 @@ public final class WeaponSkillEngine {
             return;
         }
         if (activeForms.remove(new FormKey(playerId, varName.toLowerCase(Locale.ROOT))) != null) {
+            DragonRide ride = rides.get(playerId);
+            if (ride != null && ride.variable.equalsIgnoreCase(varName)) stopRide(playerId);
             Flight flight = flights.get(playerId);
             if (flight != null && flight.variable().equalsIgnoreCase(varName)) endFlight(playerId);
         }

@@ -114,7 +114,7 @@ Xem thêm 6 bộ ví dụ đầy đủ tại:
 
 ## Cài đặt nhanh & Lệnh `/mx`
 
-1. Tải hoặc build `releases/MythicExpansion-3.3.1-mc.26.x.jar`.
+1. Tải `MythicExpansion-3.3.1-mc.26.x.jar` (Java `25`) từ mục **Assets** tại [GitHub Releases](https://github.com/Locgg1712/MythicExpansion/releases) (bản Paper/Folia `1.21.4`–`1.21.11` / Java `21` cũng có sẵn tại nhánh `mc/1.21` / release `v3.3.1-mc.1.21.11`).
 2. Đặt cùng `MythicMobs` (`5.14.0`) vào thư mục `plugins/` trên server Paper/Folia `26.x` (Java `25`).
 3. Khởi động server và kiểm tra bằng `/mx version`, `/mx validate`, `/mx debug`, `/mx debug compat`, `/mx debug registry`, `/mx debug perf`.
 
@@ -153,7 +153,7 @@ Xem [kiểm thử sớm và so sánh trước/sau refactor](docs/KIEM_THU_SHIFT_
 ./gradlew clean test -PpaperApiVersion=26.4.1.build.90-beta --no-daemon
 ```
 
-Artifact sau khi build: `build/libs/MythicExpansion-3.3.1-mc.26.x.jar` (bản phát hành: `releases/MythicExpansion-3.3.1-mc.26.x.jar`).
+Artifact sau khi build: `build/libs/MythicExpansion-3.3.1-mc.26.x.jar` (bản phát hành được tự động build & gắn kèm trong mục **Assets** của [GitHub Releases](https://github.com/Locgg1712/MythicExpansion/releases) bởi `.github/workflows/release.yml`).
 
 ---
 

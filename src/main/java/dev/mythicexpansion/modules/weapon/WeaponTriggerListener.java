@@ -230,8 +230,11 @@ public final class WeaponTriggerListener implements Listener {
     // Poll at 5 Hz to cover equipment changes inside the selected slot, including commands.
     void checkEquipped(Player player, long now) {
         UUID id = player.getUniqueId();
-        var passive = player.isDead() ? null : registry.resolveItem(player.getInventory().getItemInMainHand())
-                .map(registry::passive).orElse(null);
+        var weapon = player.isDead() ? null : registry.resolveItem(player.getInventory().getItemInMainHand()).orElse(null);
+        var passive = weapon == null ? null : registry.passive(weapon);
+        if (passive != null && passive.shadowHud() && weapon.actionBarEnabled() && engine.hudEnabled()) {
+            player.sendActionBar(ShadowHud.render(id, weapon, engine, cooldownManager));
+        }
         var old = equipped.get(id);
         if (old != null && old.passive().equals(passive) && now < old.untilTick()) return;
         endPassive(id);

@@ -642,7 +642,17 @@ public final class MxCommonMechanics {
             double vx = resolver != null ? resolver.resolveDouble(xExpr, ctx, 0.0) : 0.0;
             double vy = resolver != null ? resolver.resolveDouble(yExpr, ctx, 0.0) : 0.0;
             double vz = resolver != null ? resolver.resolveDouble(zExpr, ctx, 0.0) : 0.0;
-            ent.setVelocity(computeVelocityVector(ent.getVelocity(), vx, vy, vz, mode, maxSpeed));
+            if ("AWAY".equalsIgnoreCase(mode)) {
+                if (data == null || data.getCaster() == null || data.getCaster().getEntity() == null) return SkillResult.INVALID_TARGET;
+                var caster = data.getCaster().getEntity().getBukkitEntity();
+                if (caster == null || caster.getWorld() != ent.getWorld()) return SkillResult.INVALID_TARGET;
+                var direction = ent.getLocation().subtract(caster.getLocation()).toVector().setY(0);
+                if (direction.lengthSquared() < 1e-8) return SkillResult.CONDITION_FAILED;
+                direction.normalize().multiply(vx);
+                ent.setVelocity(computeVelocityVector(ent.getVelocity(), direction.getX(), vy, direction.getZ(), "SET", maxSpeed));
+            } else {
+                ent.setVelocity(computeVelocityVector(ent.getVelocity(), vx, vy, vz, mode, maxSpeed));
+            }
             return SkillResult.SUCCESS;
         }
     }

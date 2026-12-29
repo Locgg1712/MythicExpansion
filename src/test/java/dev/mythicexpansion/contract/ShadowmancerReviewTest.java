@@ -350,6 +350,17 @@ class ShadowmancerReviewTest {
         assertEquals(io.lumine.mythic.api.skills.ThreadSafetyLevel.SYNC_ONLY, sound.getThreadSafetyLevel());
     }
 
+    @Test void spiritContactUsesTheMonsterThatWasActuallyTouched() {
+        var orbit = skills.getStringList("Shadowmancer_DarkMonarchPassive.Skills").getFirst();
+        assertTrue(orbit.contains("hitAsTrigger=true"));
+        assertTrue(orbit.contains("hitConditions=isMonster"));
+        assertTrue(orbit.contains("onHitSkill=Shadowmancer_SpiritFear"));
+        var fear = skills.getStringList("Shadowmancer_SpiritFear.Skills");
+        assertTrue(fear.stream().allMatch(line -> line.endsWith(" @trigger")));
+        assertTrue(fear.stream().anyMatch(line -> line.startsWith("mxVfx{") && line.contains("follow=true")));
+        assertTrue(fear.stream().anyMatch(line -> line.startsWith("mxVelocity{") && line.contains("mode=AWAY")));
+    }
+
     @Test void packUsesFiveDistinctSimultaneousOriginsAndThreeTimedShots() {
         var blades = skills.getStringList("Shadowmancer_BladesOfShadow.Skills");
         assertEquals(5, blades.size());

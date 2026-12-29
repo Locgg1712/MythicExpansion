@@ -87,6 +87,7 @@ public final class OrbitalEngine {
         final SkillMetadata originMeta;
         final UUID anchorId;
         String slot = "";
+        boolean hitAsTrigger;
         final OrbitalConfig config;
         final ConditionExpressionParser.ConditionNode hitNode;
         final ConditionExpressionParser.ConditionNode stopNode;
@@ -153,10 +154,10 @@ public final class OrbitalEngine {
     }
 
     public boolean start(SkillMetadata data, Entity anchor, OrbitalConfig config) {
-        return start(data, anchor, config, "", true);
+        return start(data, anchor, config, "", true, false);
     }
 
-    private boolean start(SkillMetadata data, Entity anchor, OrbitalConfig config, String slot, boolean glow) {
+    private boolean start(SkillMetadata data, Entity anchor, OrbitalConfig config, String slot, boolean glow, boolean hitAsTrigger) {
         if (data == null || anchor == null || !anchor.isValid()) return false;
         if (slot != null && !slot.isBlank()) {
             for (ActiveOrbit old : active) {
@@ -165,6 +166,7 @@ public final class OrbitalEngine {
         }
         ActiveOrbit orbit = new ActiveOrbit(data, anchor.getUniqueId(), config);
         orbit.slot = slot;
+        orbit.hitAsTrigger = hitAsTrigger;
         active.add(orbit);
 
         if (!config.onStartSkill().isBlank() && skillService != null) {
@@ -312,8 +314,14 @@ public final class OrbitalEngine {
             orbit.lastHitTick.put(candidate.getUniqueId(), orbit.ticksAlive);
             orbit.totalHits++;
             if (!orbit.config.onHitSkill().isBlank() && skillService != null) {
-                skillService.invokeSkill(orbit.config.onHitSkill(), orbit.originMeta,
-                        BukkitAdapter.adapt(candidate), BukkitAdapter.adapt(pt), Map.of(), true, null);
+                var hit = BukkitAdapter.adapt(candidate);
+                SkillMetadata source = orbit.originMeta;
+                if (orbit.hitAsTrigger) {
+                    source = source.deepClone();
+                    source.setTrigger(hit);
+                }
+                skillService.invokeSkill(orbit.config.onHitSkill(), source,
+                        hit, BukkitAdapter.adapt(pt), Map.of(), true, null);
             }
             if (orbit.config.maxHits() > 0 && orbit.totalHits >= orbit.config.maxHits()) {
                 return;
@@ -355,9 +363,11 @@ public final class OrbitalEngine {
         private final OrbitalConfig config;
         private final String slot;
         private final boolean glow;
+        private final boolean hitAsTrigger;
 
         public MxOrbitalMechanic(OrbitalEngine engine, MythicLineConfig mlc) {
             this.engine = engine;
+            this.hitAsTrigger = mlc.getBoolean(new String[]{"hitAsTrigger"}, false);
             this.glow = mlc.getBoolean(new String[]{"glow"}, true);
             this.slot = mlc.getString(new String[]{"slot"}, "");
             this.config = new OrbitalConfig(
@@ -386,14 +396,14 @@ public final class OrbitalEngine {
         @Override
         public SkillResult cast(SkillMetadata data) {
             AbstractEntity caster = data != null && data.getCaster() != null ? data.getCaster().getEntity() : null;
-            return (caster != null && engine.start(data, caster.getBukkitEntity(), config, slot, glow))
+            return (caster != null && engine.start(data, caster.getBukkitEntity(), config, slot, glow, hitAsTrigger))
                     ? SkillResult.SUCCESS
                     : SkillResult.INVALID_TARGET;
         }
 
         @Override
         public SkillResult castAtEntity(SkillMetadata data, AbstractEntity target) {
-            return (target != null && engine.start(data, target.getBukkitEntity(), config, slot, glow))
+            return (target != null && engine.start(data, target.getBukkitEntity(), config, slot, glow, hitAsTrigger))
                     ? SkillResult.SUCCESS
                     : SkillResult.INVALID_TARGET;
         }

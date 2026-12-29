@@ -14,8 +14,15 @@
 # ------------------------------------------------------------------------------
 Shadowmancer_DarkMonarchPassive:
   Skills:
-    - mxOrbital{slot=dark_monarch;glow=false;scale=0.84;radius=1.65;speed=108;height=0.55;duration=240;count=1;model=shadow_spirit_fx;anim=orbit_loop;particle=SOUL_FIRE_FLAME;hitRadius=0.0;hitConditions=isLiving} @self
+    - mxOrbital{slot=dark_monarch;glow=false;scale=0.84;radius=1.65;speed=108;height=0.55;duration=240;count=1;model=shadow_spirit_fx;anim=orbit_loop;particle=SOUL_FIRE_FLAME;hitRadius=0.68;hitInterval=45;hitAsTrigger=true;hitConditions=isMonster;onHitSkill=Shadowmancer_SpiritFear} @self
     - mxOnDamaged{auraName=dark_monarch;duration=240;cancelDamage=false;onHitSkill=Shadowmancer_DarkMonarchCurse} @self
+
+# Inherit the individual contact target from mxOrbital.
+Shadowmancer_SpiritFear:
+  Skills:
+    - mxVfx{model=shadow_spirit_fx;anim=orbit_loop;duration=32;scale=0.85;up=0.38;follow=true;glow=false;fallbackParticle=SOUL_FIRE_FLAME} @trigger
+    - mxVelocity{excludeCaster=true;mode=AWAY;x=0.52;y=0.35;maxSpeed=1.0} @trigger
+    - mxPotion{excludeCaster=true;type=SLOWNESS;duration=32;level=2} @trigger
 
 Shadowmancer_DarkMonarchCurse:
   Skills:

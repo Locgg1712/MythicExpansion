@@ -57,7 +57,9 @@ public final class WeaponRegistry {
         return weaponIdKey;
     }
 
-    public record Passive(String id, String skill, int durationTicks) {}
+    public record Passive(String id, String skill, int durationTicks, boolean shadowHud) {
+        public Passive(String id, String skill, int durationTicks) { this(id, skill, durationTicks, false); }
+    }
     private final Map<String, Passive> passives = new LinkedHashMap<>();
 
     public boolean hasPassives() {
@@ -146,7 +148,7 @@ public final class WeaponRegistry {
             String passive = sec.getString("passive.skill", "").trim();
             String key = sec.getString("passive.id", "").trim();
             if (!passive.isEmpty() && !key.isEmpty()) {
-                passives.put(id, new Passive(key, passive, Math.max(10, sec.getInt("passive.durationTicks", 200))));
+                passives.put(id, new Passive(key, passive, Math.max(10, sec.getInt("passive.durationTicks", 200)), sec.getBoolean("shadowHud", false)));
             }
             loaded++;
         }

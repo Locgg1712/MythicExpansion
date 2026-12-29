@@ -20,6 +20,7 @@ final class DragonRide {
     final Cow body;
     private SchedulerAdapter.CancellableTask task;
     private int remaining;
+    int secondsLeft() { return (remaining + 19) / 20; }
     private int launch = 6;
     boolean summoning = true;
 

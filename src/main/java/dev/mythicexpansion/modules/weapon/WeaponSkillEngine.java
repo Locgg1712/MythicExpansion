@@ -191,6 +191,12 @@ public final class WeaponSkillEngine {
         this.actionBarHudEnabled = actionBarHudEnabled;
     }
 
+    boolean hudEnabled() { return actionBarHudEnabled; }
+    private boolean usesShadowHud(WeaponDefinition weapon) {
+        var passive = registry == null || weapon == null ? null : registry.passive(weapon);
+        return passive != null && passive.shadowHud();
+    }
+
     public void setActionBarHudEnabled(boolean enabled) {
         this.actionBarHudEnabled = enabled;
     }
@@ -274,7 +280,7 @@ public final class WeaponSkillEngine {
                 applyItemModel(held, modelKeyStr);
             }
         }
-        if (notify && actionBarHudEnabled && (weapon == null || weapon.actionBarEnabled())) {
+        if (notify && !usesShadowHud(weapon) && actionBarHudEnabled && (weapon == null || weapon.actionBarEnabled())) {
             NamedTextColor col = normalized.equals("RANGED") ? NamedTextColor.LIGHT_PURPLE : NamedTextColor.AQUA;
             player.sendActionBar(Component.text()
                     .append(Component.text("✦ Form: ", NamedTextColor.GRAY))
@@ -359,7 +365,7 @@ public final class WeaponSkillEngine {
         String group = binding.cooldownGroup(form);
         double rem = cooldown > 0 ? cooldownManager.getRemainingSeconds(playerId, weaponId, trigger, group) : 0;
         if (rem > 0) {
-            if (actionBarHudEnabled && weapon.actionBarEnabled()) {
+            if (actionBarHudEnabled && weapon.actionBarEnabled() && !usesShadowHud(weapon)) {
                 player.sendActionBar(Component.text()
                         .append(Component.text("[" + form + "] ", NamedTextColor.DARK_PURPLE))
                         .append(Component.text(binding.displayName(form) + " ", NamedTextColor.GRAY))
@@ -399,7 +405,7 @@ public final class WeaponSkillEngine {
                         dev.mythicexpansion.core.debug.SkillTraceEngine.StepStatus.OK,
                         dispatch.detail() != null ? dispatch.detail() : "accepted");
             }
-            if (actionBarHudEnabled && weapon.actionBarEnabled()) {
+            if (actionBarHudEnabled && weapon.actionBarEnabled() && !usesShadowHud(weapon)) {
                 String after = getForm(playerId, weapon);
                 NamedTextColor fCol = after.equals("RANGED") ? NamedTextColor.LIGHT_PURPLE : NamedTextColor.AQUA;
                 player.sendActionBar(Component.text()
@@ -541,7 +547,7 @@ public final class WeaponSkillEngine {
     }
 
     public void showHoldProgress(Player player, WeaponDefinition weapon, double progress) {
-        if (!actionBarHudEnabled || !weapon.actionBarEnabled()) {
+        if (!actionBarHudEnabled || !weapon.actionBarEnabled() || usesShadowHud(weapon)) {
             return;
         }
         int filled = (int) Math.round(Math.max(0.0, Math.min(1.0, progress)) * 10.0);

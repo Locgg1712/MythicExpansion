@@ -1,5 +1,6 @@
 package dev.mythicexpansion.modules.pin;
 
+import dev.mythicexpansion.core.integration.SyncMechanic;
 import dev.mythicexpansion.core.context.OriginSpec;
 import io.lumine.mythic.api.adapters.AbstractEntity;
 import io.lumine.mythic.api.adapters.AbstractLocation;
@@ -20,7 +21,7 @@ import java.util.UUID;
  * MythicMobs mechanic {@code mxPin} for setting, updating, or removing persistent global pins/regions
  * and transient owner-scoped combat pins with optional TTL.
  */
-public final class MxPinMechanic implements INoTargetSkill, ITargetedEntitySkill, ITargetedLocationSkill {
+public final class MxPinMechanic implements SyncMechanic, INoTargetSkill, ITargetedEntitySkill, ITargetedLocationSkill {
 
     private final PinEngine engine;
     private final String id;

@@ -70,7 +70,8 @@ public final class ConditionExpressionParser {
         if (raw == null || raw.isBlank()) {
             return new ConditionNode.AlwaysTrue();
         }
-        String trimmed = raw.trim();
+        String trimmed = dev.mythicexpansion.core.context.OriginSpec.unquoteSinglePair(raw);
+        if (trimmed.isEmpty()) return new ConditionNode.Invalid("Empty quoted condition");
         // Strip optional surrounding MythicMobs bracket syntax: [cond1,cond2]
         if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
             trimmed = trimmed.substring(1, trimmed.length() - 1).trim();

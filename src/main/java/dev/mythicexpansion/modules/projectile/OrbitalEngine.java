@@ -86,6 +86,7 @@ public final class OrbitalEngine {
     private static final class ActiveOrbit {
         final SkillMetadata originMeta;
         final UUID anchorId;
+        String slot = "";
         final OrbitalConfig config;
         final ConditionExpressionParser.ConditionNode hitNode;
         final ConditionExpressionParser.ConditionNode stopNode;
@@ -152,10 +153,18 @@ public final class OrbitalEngine {
     }
 
     public boolean start(SkillMetadata data, Entity anchor, OrbitalConfig config) {
-        if (data == null || anchor == null || !anchor.isValid()) {
-            return false;
+        return start(data, anchor, config, "", true);
+    }
+
+    private boolean start(SkillMetadata data, Entity anchor, OrbitalConfig config, String slot, boolean glow) {
+        if (data == null || anchor == null || !anchor.isValid()) return false;
+        if (slot != null && !slot.isBlank()) {
+            for (ActiveOrbit old : active) {
+                if (old.anchorId.equals(anchor.getUniqueId()) && slot.equals(old.slot)) return true;
+            }
         }
         ActiveOrbit orbit = new ActiveOrbit(data, anchor.getUniqueId(), config);
+        orbit.slot = slot;
         active.add(orbit);
 
         if (!config.onStartSkill().isBlank() && skillService != null) {
@@ -169,7 +178,7 @@ public final class OrbitalEngine {
                 Location pt = base.clone().add(computeOrbitOffset(config.radius(), ang, config.yOffset()));
                 BetterModelBridge.VfxHandle h = betterModelBridge.spawnVfx(new BetterModelBridge.VfxRequest(
                         config.modelId(), config.animName(), pt, null,
-                        config.durationTicks(), config.modelScale(), true, 0xB86EFF,
+                        config.durationTicks(), config.modelScale(), glow, 0xB86EFF,
                         0.0, 0.0f, false, config.particleName()
                 ));
                 orbit.vfxHandles.add(h);
@@ -177,6 +186,14 @@ public final class OrbitalEngine {
         }
         ensureTaskRunning();
         return true;
+    }
+
+    public void endSlot(UUID owner, String slot) {
+        active.removeIf(orbit -> {
+            if (!orbit.anchorId.equals(owner) || !slot.equals(orbit.slot)) return false;
+            orbit.vfxHandles.forEach(BetterModelBridge.VfxHandle::close);
+            return true;
+        });
     }
 
     public void shutdown() {
@@ -240,6 +257,9 @@ public final class OrbitalEngine {
             for (int i = 0; i < orbit.config.points(); i++) {
                 double ang = orbit.currentAngleRad + (Math.PI * 2.0 * i) / orbit.config.points();
                 Location pt = base.clone().add(computeOrbitOffset(orbit.config.radius(), ang, orbit.config.yOffset()));
+                if (i < orbit.vfxHandles.size()) {
+                    orbit.vfxHandles.get(i).move(pt);
+                }
                 if (orbit.ticksAlive % orbit.config.intervalTicks() == 0) {
                     if (particle != null) {
                         dev.mythicexpansion.core.compat.SafeParticleSpawner.spawn(world, particle, pt, 1, 0.04, 0.04, 0.04, 0.0);
@@ -333,9 +353,13 @@ public final class OrbitalEngine {
     public static final class MxOrbitalMechanic implements ITargetedEntitySkill, INoTargetSkill {
         private final OrbitalEngine engine;
         private final OrbitalConfig config;
+        private final String slot;
+        private final boolean glow;
 
         public MxOrbitalMechanic(OrbitalEngine engine, MythicLineConfig mlc) {
             this.engine = engine;
+            this.glow = mlc.getBoolean(new String[]{"glow"}, true);
+            this.slot = mlc.getString(new String[]{"slot"}, "");
             this.config = new OrbitalConfig(
                     mlc.getInteger(new String[]{"points", "p", "count"}, 3),
                     mlc.getDouble(new String[]{"radius", "r"}, 2.5),
@@ -362,14 +386,14 @@ public final class OrbitalEngine {
         @Override
         public SkillResult cast(SkillMetadata data) {
             AbstractEntity caster = data != null && data.getCaster() != null ? data.getCaster().getEntity() : null;
-            return (caster != null && engine.start(data, caster.getBukkitEntity(), config))
+            return (caster != null && engine.start(data, caster.getBukkitEntity(), config, slot, glow))
                     ? SkillResult.SUCCESS
                     : SkillResult.INVALID_TARGET;
         }
 
         @Override
         public SkillResult castAtEntity(SkillMetadata data, AbstractEntity target) {
-            return (target != null && engine.start(data, target.getBukkitEntity(), config))
+            return (target != null && engine.start(data, target.getBukkitEntity(), config, slot, glow))
                     ? SkillResult.SUCCESS
                     : SkillResult.INVALID_TARGET;
         }

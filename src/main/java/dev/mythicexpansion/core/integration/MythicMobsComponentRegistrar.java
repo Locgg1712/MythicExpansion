@@ -500,7 +500,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
         var cfg = event.getConfig();
         switch (name) {
             case "mxskill", "mxmetaskill" ->
-                    event.register(new MxSkillMechanic(plugin.getParameterService(), plugin.getVariableResolver(), cfg));
+                    event.register(new MxSkillMechanic(plugin.getParameterService(), plugin.getVariableResolver(), cfg, plugin.getWeaponSkillEngine()));
             case "mxexec", "mxrun", "mxdynamic" ->
                     event.register(new MxExecMechanic(plugin.getVariableResolver(), plugin.getTargeterConditionEvaluator(), plugin.getPinEngine(), cfg));
             case "mxvarskill", "mxmetavarskill" ->

@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.logging.Logger;
@@ -45,6 +46,8 @@ public final class BetterModelBridge {
     public interface VfxHandle {
         boolean isUsingBetterModel();
         default void onClose(Runnable listener) {}
+        default void move(Location location) {}
+        default void animate(String clip) {}
         void close();
     }
 
@@ -74,6 +77,33 @@ public final class BetterModelBridge {
     private final Method trackerUpdateActionMethod;
     private final Method actionGlowMethod;
     private final Method actionGlowColorMethod;
+
+    private record Slot(UUID owner, String name) {}
+    private final ConcurrentHashMap<Slot, VfxHandle> slots = new ConcurrentHashMap<>();
+
+    public void playInSlot(UUID owner, String name, VfxRequest request) {
+        Slot slot = new Slot(owner, name);
+        VfxHandle next = spawnVfx(request);
+        VfxHandle previous = next.isUsingBetterModel() ? slots.put(slot, next) : slots.remove(slot);
+        if (previous != null) previous.close();
+        next.onClose(() -> slots.remove(slot, next));
+    }
+
+    public void animateSlot(UUID owner, String name, String animation) {
+        VfxHandle handle = slots.get(new Slot(owner, name));
+        if (handle != null) handle.animate(animation);
+    }
+
+    public void closeSlot(UUID owner, String name) {
+        VfxHandle handle = slots.remove(new Slot(owner, name));
+        if (handle != null) handle.close();
+    }
+
+    public void closeSlots(UUID owner) {
+        slots.forEach((slot, handle) -> {
+            if (slot.owner().equals(owner) && slots.remove(slot, handle)) handle.close();
+        });
+    }
 
     private final Set<ActiveTracker> activeTrackers = ConcurrentHashMap.newKeySet();
 
@@ -257,12 +287,7 @@ public final class BetterModelBridge {
                             return;
                         }
                         Location next = resolveBaseLocation(request);
-                        if (next != null) {
-                            try {
-                                trackerLocationMethod.invoke(tracker, adaptLocationMethod.invoke(null, next));
-                            } catch (Throwable ignored) {
-                            }
-                        }
+                        handle.move(next);
                     }, 1L, 1L);
                     handle.followTask = followTask;
                 }
@@ -391,6 +416,26 @@ public final class BetterModelBridge {
         @Override
         public boolean isUsingBetterModel() {
             return true;
+        }
+
+        @Override
+        public void move(Location location) {
+            if (closed || location == null) return;
+            try {
+                trackerLocationMethod.invoke(tracker, adaptLocationMethod.invoke(null, location));
+            } catch (ReflectiveOperationException ex) {
+                close();
+            }
+        }
+
+        @Override
+        public void animate(String clip) {
+            if (closed || clip == null || clip.isBlank()) return;
+            try {
+                trackerAnimateMethod.invoke(tracker, clip);
+            } catch (ReflectiveOperationException ex) {
+                if (logger != null) logger.fine("Animation failed: " + clip + " " + ex.getMessage());
+            }
         }
 
         @Override

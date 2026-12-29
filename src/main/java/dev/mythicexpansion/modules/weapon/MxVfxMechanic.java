@@ -1,5 +1,6 @@
 package dev.mythicexpansion.modules.weapon;
 
+import dev.mythicexpansion.core.integration.SyncMechanic;
 import dev.mythicexpansion.core.integration.BetterModelBridge;
 import dev.mythicexpansion.core.integration.MythicMobsContextBuilder;
 import dev.mythicexpansion.modules.variable.VariableContext;
@@ -21,7 +22,7 @@ import org.bukkit.util.Vector;
  * 3D BetterModel DummyTracker VFX at a caster, target entity, or location, with graceful
  * amethyst/arcane particle fallback when BetterModel is unavailable.
  */
-public final class MxVfxMechanic implements INoTargetSkill, ITargetedEntitySkill, ITargetedLocationSkill {
+public final class MxVfxMechanic implements SyncMechanic, INoTargetSkill, ITargetedEntitySkill, ITargetedLocationSkill {
 
     private final BetterModelBridge bridge;
     private final VariableResolver variableResolver;
@@ -38,6 +39,8 @@ public final class MxVfxMechanic implements INoTargetSkill, ITargetedEntitySkill
     private final String yawOffsetExpr;
     private final boolean usePitch;
     private final String fallbackParticle;
+    private final String slot;
+    private final String action;
 
     public MxVfxMechanic(
             BetterModelBridge bridge,
@@ -58,6 +61,8 @@ public final class MxVfxMechanic implements INoTargetSkill, ITargetedEntitySkill
         this.upExpr = config.getString(new String[]{"up", "oy", "yOffset"}, "0");
         this.yawOffsetExpr = config.getString(new String[]{"yawOffset", "yaw"}, "0");
         this.usePitch = config.getBoolean(new String[]{"usePitch", "pitch"}, false);
+        this.slot = config.getString(new String[]{"slot"}, "");
+        this.action = config.getString(new String[]{"action"}, "spawn");
         this.fallbackParticle = config.getString(new String[]{"fallbackParticle", "particle"}, "DRAGON_BREATH");
     }
 
@@ -96,6 +101,17 @@ public final class MxVfxMechanic implements INoTargetSkill, ITargetedEntitySkill
         String anim = variableResolver.resolveString(animExpr, ctx).trim();
         int duration = Math.max(1, Math.min(600, variableResolver.resolveInt(durationExpr, ctx, 40)));
         float scale = (float) Math.max(0.05, Math.min(12.0, variableResolver.resolveDouble(scaleExpr, ctx, 1.0)));
+        var owner = data != null && data.getCaster() != null ? data.getCaster().getEntity() : null;
+        boolean named = slot != null && !slot.isBlank();
+        if (named && owner == null) return SkillResult.INVALID_TARGET;
+        if (named && "close".equalsIgnoreCase(action)) {
+            bridge.closeSlot(owner.getUniqueId(), slot);
+            return SkillResult.SUCCESS;
+        }
+        if (named && "animate".equalsIgnoreCase(action)) {
+            bridge.animateSlot(owner.getUniqueId(), slot, anim);
+            return SkillResult.SUCCESS;
+        }
         double fwd = variableResolver.resolveDouble(forwardExpr, ctx, 0.0);
         double side = variableResolver.resolveDouble(sideExpr, ctx, 0.0);
         double up = variableResolver.resolveDouble(upExpr, ctx, 0.0);
@@ -123,7 +139,8 @@ public final class MxVfxMechanic implements INoTargetSkill, ITargetedEntitySkill
                 usePitch,
                 fallbackParticle
         );
-        bridge.spawnVfx(req);
+        if (named) bridge.playInSlot(owner.getUniqueId(), slot, req);
+        else bridge.spawnVfx(req);
         return SkillResult.SUCCESS;
     }
 }

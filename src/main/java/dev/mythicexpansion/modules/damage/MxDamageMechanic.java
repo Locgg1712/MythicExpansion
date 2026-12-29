@@ -1,5 +1,6 @@
 package dev.mythicexpansion.modules.damage;
 
+import dev.mythicexpansion.core.integration.SyncMechanic;
 import dev.mythicexpansion.core.integration.MythicMobsContextBuilder;
 import dev.mythicexpansion.modules.variable.VariableContext;
 import dev.mythicexpansion.modules.variable.VariableResolver;
@@ -25,7 +26,7 @@ import java.util.Set;
  * custom elements, multipliers, critical hits, armor bypass, immunity/knockback controls,
  * MythicMobs 5.13.1+ {@code bonusDamage}, {@code bonusDamageModifiers}, and {@code tags}.
  */
-public final class MxDamageMechanic implements ITargetedEntitySkill {
+public final class MxDamageMechanic implements SyncMechanic, ITargetedEntitySkill {
 
     private final DamageEngine damageEngine;
     private final VariableResolver variableResolver;

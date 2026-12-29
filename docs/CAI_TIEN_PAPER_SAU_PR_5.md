@@ -1,5 +1,7 @@
 # MythicExpansion Paper — cải tiến sau PR #5
 
+> Đây là biên bản tại mốc sau PR #5. Xem [bản sửa và kết quả kiểm thử Shadowmancer](SHADOWMANCER_PAPER_GAMEPLAY.md) cho nhánh gameplay.
+
 **Ưu tiên sửa hồi chiêu và tác vụ hết hạn dấu trước khi phát hành pack.** Trên Paper 26.3, Orb thường và Shiny đều chặn Recall và thao tác xuống rồng sớm. Khi người chơi lướt rồi hóa rồng, dấu hết hạn còn có thể đổi chuột phải từ phun lửa sang dịch chuyển trong lúc model rồng vẫn hiển thị.
 
 **Mốc đối chiếu** · [main 0b6cba2](https://github.com/Locgg1712/MythicExpansion/commit/0b6cba2726572c5559b54e7c485bc22de00d5976) sau [PR #5](https://github.com/Locgg1712/MythicExpansion/pull/5). JAR vẫn là `3.3.1-mc.26.x`. Số `4.0` trong [tài liệu API](https://github.com/Locgg1712/MythicExpansion/blob/0b6cba2726572c5559b54e7c485bc22de00d5976/docs/MIGRATION_4_0.md) là phiên bản hợp đồng mở rộng. Các thay đổi dưới đây là đề xuất cho những PR tiếp theo.
@@ -14,7 +16,7 @@
 | Paper API `26.3.build.277-stable` | 305/305 test chuẩn qua, gồm 176 ca quickCheck | Đóng gói JAR thành công |
 | Paper API `26.4.1.build.90-beta` | 305/305 test chuẩn qua | Đóng gói JAR thành công. Chỉ chạy trên JVM, chưa thử client trên bản beta |
 | Server và client | 4 YAML, 3 Orb, 21 skill, validator báo 0 lỗi | Đã thử Cast, Recall, Mount, Dismount, Breath, hết dấu và trace |
-| [ShadowmancerReviewTest](../src/shadowmancerReview/java/dev/mythicexpansion/contract/ShadowmancerReviewTest.java) | **18 ca, 7 đạt, 11 thất bại** | Hai bản API thất bại ở cùng 11 ca. Nhiều ca cùng tái hiện một nguyên nhân |
+| [ShadowmancerReviewTest](../src/test/java/dev/mythicexpansion/contract/ShadowmancerReviewTest.java) | **18 ca, 7 đạt, 11 thất bại** | Hai bản API thất bại ở cùng 11 ca. Nhiều ca cùng tái hiện một nguyên nhân |
 
 ### Chạy bộ mới trong thư mục gốc
 
@@ -23,7 +25,7 @@
 ./gradlew shadowmancerReview --tests '*ShadowmancerReviewTest.dragonBreathSurvivesMarkDeadline'
 ~~~
 
-Lệnh đầu chạy đủ 18 ca. Lệnh sau chạy riêng B3 và lượt đối chứng. Thêm `-PpaperApiVersion=26.4.1.build.90-beta` để thử trên API beta. Với mã hiện tại, cả hai lệnh trả mã khác 0 do kỳ vọng gameplay chưa đạt. Xem từng ca trong `build/reports/tests/shadowmancerReview/index.html` hoặc XML ở `build/test-results/shadowmancerReview/`. Nếu không có báo cáo, kiểm tra JDK, dependency và lỗi biên dịch trước khi kết luận về gameplay.
+Lệnh đầu chạy đủ 18 ca. Lệnh sau chạy riêng B3 và lượt đối chứng. Thêm `-PpaperApiVersion=26.4.1.build.90-beta` để thử trên API beta. Với mã ở mốc đối chiếu, cả hai lệnh trả mã khác 0 do kỳ vọng gameplay chưa đạt. Xem từng ca trong `build/reports/tests/shadowmancerReview/index.html` hoặc XML ở `build/test-results/shadowmancerReview/`. Nếu không có báo cáo, kiểm tra JDK, dependency và lỗi biên dịch trước khi kết luận về gameplay.
 
 Tác vụ riêng trong [build.gradle.kts](../build.gradle.kts) giữ nguyên phạm vi của `test`, `quickCheck` và PIT. Chạy riêng khi sửa lỗi, không bỏ qua mã thoát. Khi từng nhóm đã qua, chuyển nhóm đó vào `src/test/java/dev/mythicexpansion/contract/` với `@Tag("contract")` để CI bảo vệ lâu dài. Bỏ bản trùng khỏi bộ chạy riêng.
 

@@ -1,5 +1,6 @@
 package dev.mythicexpansion.modules.skill;
 
+import dev.mythicexpansion.core.integration.SyncMechanic;
 import dev.mythicexpansion.core.integration.MythicMobsContextBuilder;
 import dev.mythicexpansion.modules.variable.VariableContext;
 import dev.mythicexpansion.modules.variable.VariableResolver;
@@ -173,7 +174,7 @@ public final class MxCommonMechanics {
         return MythicMobsContextBuilder.resolveExecutionStartLocation(data, fromOrigin);
     }
 
-    public static final class MxHealMechanic implements ITargetedEntitySkill, INoTargetSkill {
+    public static final class MxHealMechanic implements SyncMechanic, ITargetedEntitySkill, INoTargetSkill {
         private final VariableResolver resolver;
         private final String amountExpr;
         private final boolean overheal;
@@ -208,6 +209,7 @@ public final class MxCommonMechanics {
     }
 
     public static final class MxPotionMechanic implements ITargetedEntitySkill, INoTargetSkill {
+        private final boolean excludeCaster;
         private final Plugin plugin;
         private final dev.mythicexpansion.core.scheduler.SchedulerAdapter schedulerAdapter;
         private final VariableResolver resolver;
@@ -244,6 +246,7 @@ public final class MxCommonMechanics {
             this.schedulerAdapter = schedulerAdapter != null
                     ? schedulerAdapter
                     : new dev.mythicexpansion.core.scheduler.SchedulerAdapter();
+            this.excludeCaster = mlc.getBoolean(new String[]{"excludeCaster"}, false);
             this.resolver = resolver;
             this.effectLookup = effectLookup != null ? effectLookup : MxPotionMechanic::resolvePotionEffectType;
             this.typeRaw = mlc.getString(new String[]{"type", "t", "effect"}, "SPEED");
@@ -311,6 +314,9 @@ public final class MxCommonMechanics {
         }
 
         private SkillResult apply(SkillMetadata data, AbstractEntity target) {
+            if (excludeCaster && (target == null || data == null || data.getCaster() == null
+                    || data.getCaster().getEntity() == null || java.util.Objects.equals(
+                    data.getCaster().getEntity().getUniqueId(), target.getUniqueId()))) return SkillResult.INVALID_TARGET;
             if (target == null || !(target.getBukkitEntity() instanceof LivingEntity le)) {
                 return SkillResult.INVALID_TARGET;
             }
@@ -375,7 +381,7 @@ public final class MxCommonMechanics {
         }
     }
 
-    public static final class MxParticleMechanic implements ITargetedEntitySkill, ITargetedLocationSkill, INoTargetSkill {
+    public static final class MxParticleMechanic implements SyncMechanic, ITargetedEntitySkill, ITargetedLocationSkill, INoTargetSkill {
         private final VariableResolver resolver;
         private final String particleRaw;
         private final String amountExpr;
@@ -432,7 +438,7 @@ public final class MxCommonMechanics {
         }
     }
 
-    public static final class MxSoundMechanic implements ITargetedEntitySkill, ITargetedLocationSkill, INoTargetSkill {
+    public static final class MxSoundMechanic implements SyncMechanic, ITargetedEntitySkill, ITargetedLocationSkill, INoTargetSkill {
         private final VariableResolver resolver;
         private final String soundExpr;
         private final String volumeExpr;
@@ -538,7 +544,7 @@ public final class MxCommonMechanics {
         }
     }
 
-    public static final class MxTeleportMechanic implements ITargetedEntitySkill, ITargetedLocationSkill, INoTargetSkill {
+    public static final class MxTeleportMechanic implements SyncMechanic, ITargetedEntitySkill, ITargetedLocationSkill, INoTargetSkill {
         private final VariableResolver resolver;
         private final String xExpr;
         private final String yExpr;
@@ -597,7 +603,8 @@ public final class MxCommonMechanics {
         }
     }
 
-    public static final class MxVelocityMechanic implements ITargetedEntitySkill, INoTargetSkill {
+    public static final class MxVelocityMechanic implements SyncMechanic, ITargetedEntitySkill, INoTargetSkill {
+        private final boolean excludeCaster;
         private final VariableResolver resolver;
         private final String xExpr;
         private final String yExpr;
@@ -606,6 +613,7 @@ public final class MxCommonMechanics {
         private final double maxSpeed;
 
         public MxVelocityMechanic(VariableResolver resolver, MythicLineConfig mlc) {
+            this.excludeCaster = mlc.getBoolean(new String[]{"excludeCaster"}, false);
             this.resolver = resolver;
             this.xExpr = mlc.getString(new String[]{"x"}, "0");
             this.yExpr = mlc.getString(new String[]{"y"}, "0.4");
@@ -625,6 +633,9 @@ public final class MxCommonMechanics {
         }
 
         private SkillResult apply(SkillMetadata data, AbstractEntity target) {
+            if (excludeCaster && (target == null || data == null || data.getCaster() == null
+                    || data.getCaster().getEntity() == null || java.util.Objects.equals(
+                    data.getCaster().getEntity().getUniqueId(), target.getUniqueId()))) return SkillResult.INVALID_TARGET;
             if (target == null || target.getBukkitEntity() == null) return SkillResult.INVALID_TARGET;
             Entity ent = target.getBukkitEntity();
             VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(data, target);

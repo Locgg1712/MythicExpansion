@@ -43,10 +43,10 @@ import static dev.mythicexpansion.modules.weapon.WeaponTriggerType.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-/** Desired gameplay contracts. Run with ./gradlew shadowmancerReview, including known failures. */
+/** Run via test, quickCheck or the focused shadowmancerReview task. */
 @Tag("contract")
 class ShadowmancerReviewTest {
-    private static final Path PACK = Path.of("src/test/resources/packs/shadowmancer");
+    private static final Path PACK = Path.of("packs/shadowmancer");
     private static final String ORB = "OrbOfShadowmancer";
     private static final String NO_COOL = "OrbOfShadowmancer_NoCool";
     private static final String CAST = "Shadowmancer_ShadowTeleport_Cast";
@@ -90,6 +90,10 @@ class ShadowmancerReviewTest {
     // Replay just the fixture's flat mxForm line. MythicMobs scheduling, PINs, visuals
     // and conditions are outside this JVM test and require the documented Paper run.
     private void applyForm(String skill) {
+        applyForm(skill, "current-cast");
+    }
+
+    private void applyForm(String skill, String castId) {
         var lines = skills.getStringList(skill + ".Skills").stream()
                 .filter(s -> s.startsWith("mxForm{")).toList();
         assertEquals(1, lines.size(), "Expected one mxForm in " + skill);
@@ -106,8 +110,14 @@ class ShadowmancerReviewTest {
             }
             return inv.getArgument(1);
         });
-        // Boolean options default to false on the mock to avoid sending HUD or model updates.
-        assertEquals(SkillResult.SUCCESS, new MxFormMechanic(inventory, engine, config).castAtEntity(null, target));
+        // Exercise cast ownership while leaving HUD and item updates to Paper.
+        when(config.getBoolean(any(String[].class), anyBoolean())).thenAnswer(inv ->
+                "trackCast".equals(((String[]) inv.getArgument(0))[0]) && Boolean.parseBoolean(fields.get("trackCast")));
+        when(config.getInteger(any(String[].class), anyInt())).thenAnswer(inv ->
+                Integer.parseInt(fields.getOrDefault(((String[]) inv.getArgument(0))[0], "0")));
+        var data = mock(SkillMetadata.class);
+        when(data.getMetadata(String.class, SkillTraceEngine.CAST_ID_METADATA_KEY)).thenReturn(Optional.of(castId));
+        assertEquals(SkillResult.SUCCESS, new MxFormMechanic(inventory, engine, config).castAtEntity(data, target));
     }
 
     private void dispatch(WeaponTriggerType trigger, String expected) {
@@ -168,7 +178,7 @@ class ShadowmancerReviewTest {
         long ticks = 0;
         for (String line : skills.getStringList(CAST + ".Skills")) {
             if (line.startsWith("delay ")) ticks += Long.parseLong(line.substring(6).trim());
-            if (line.startsWith("mxSkill{skill=" + EXPIRE + "}")) return ticks;
+            if (line.startsWith("mxSkill{skill=" + EXPIRE + ";")) return ticks;
         }
         return fail("Cannot find the delayed mark expiry in " + CAST);
     }
@@ -307,5 +317,100 @@ class ShadowmancerReviewTest {
         assertAll(() -> assertTrue(engine.getRecentCasts(id).isEmpty(), "Per-player history after quit"),
                 () -> assertTrue(engine.getCastById(first.castId()).isEmpty(), "Old ID beyond per-player limit"),
                 () -> assertTrue(engine.getCastById(last.castId()).isEmpty(), "Latest ID after quit"));
+    }
+
+    @Test void recastingTheSameFormInvalidatesTheFirstDeadline() {
+        applyForm(CAST, "first");
+        assertTrue(engine.ownsForm(id, held.formVariable(), "first"));
+        applyForm(CAST, "second");
+        assertFalse(engine.ownsForm(id, held.formVariable(), "first"));
+        assertTrue(engine.ownsForm(id, held.formVariable(), "second"));
+        assertFalse(engine.ownsForm(UUID.randomUUID(), held.formVariable(), "second"));
+        listener.stopHoldTask();
+        assertFalse(engine.ownsForm(id, held.formVariable(), "second"));
+        assertEquals("NORMAL", engine.getForm(id, held));
+    }
+
+    @Test void holdDoesNotFireAfterShiftClick() {
+        sneak(true);
+        assertNotNull(cooldowns.getHoldState(id));
+        var event = mock(org.bukkit.event.player.PlayerInteractEvent.class);
+        when(event.getHand()).thenReturn(org.bukkit.inventory.EquipmentSlot.HAND);
+        when(event.getPlayer()).thenReturn(player);
+        when(player.isSneaking()).thenReturn(true);
+        when(event.getAction()).thenReturn(org.bukkit.event.block.Action.RIGHT_CLICK_AIR);
+        listener.onInteract(event);
+        assertNull(cooldowns.getHoldState(id));
+        assertEquals(List.of("Shadowmancer_ShadowArcher"), calls);
+    }
+
+    @Test void delayedBukkitEffectsStayOnServerThread() {
+        var sound = new dev.mythicexpansion.modules.skill.MxCommonMechanics.MxSoundMechanic(
+                null, mock(MythicLineConfig.class));
+        assertEquals(io.lumine.mythic.api.skills.ThreadSafetyLevel.SYNC_ONLY, sound.getThreadSafetyLevel());
+    }
+
+    @Test void packUsesFiveDistinctSimultaneousOriginsAndThreeTimedShots() {
+        var blades = skills.getStringList("Shadowmancer_BladesOfShadow.Skills");
+        assertEquals(5, blades.size());
+        assertEquals(5, blades.stream().distinct().count());
+        assertTrue(blades.stream().allMatch(s -> s.startsWith("mxSkill{skill=Shadowmancer_ShadowBladeStrike;origin=caster;horizontal=true;")));
+        var volley = skills.getStringList("Shadowmancer_ShadowArcher.Skills");
+        assertEquals(3, volley.stream().filter(s -> s.startsWith("mxSkill{skill=Shadowmancer_ShadowArcherShot}")).count());
+        assertEquals(3, volley.stream().filter("delay 6"::equals).count());
+        assertEquals("dark_monarch", weapons.passive(held).id());
+        assertEquals("Recall", held.getBinding(RIGHT_CLICK).displayName("MARKED"));
+        assertEquals("Dragon Fire Breath", held.getBinding(RIGHT_CLICK).displayName("DRAGON"));
+        assertEquals("Mounted", held.getBinding(HOLD_SHIFT).displayName("DRAGON"));
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
+    void dismountPreservesExistingFlightRights(boolean allowed) {
+        var scheduler = mock(dev.mythicexpansion.core.scheduler.SchedulerAdapter.class);
+        var plugin = mock(org.bukkit.plugin.Plugin.class);
+        var task = mock(dev.mythicexpansion.core.scheduler.SchedulerAdapter.CancellableTask.class);
+        when(scheduler.runAtEntityDelayed(eq(plugin), eq(player), any(Runnable.class), eq(244L))).thenReturn(task);
+        engine.configureFlight(plugin, scheduler);
+        when(player.getAllowFlight()).thenReturn(allowed);
+        when(player.isOnGround()).thenReturn(true);
+        applyForm(MOUNT);
+        verify(player).setFlying(true);
+        applyForm("Shadowmancer_ShadowDragon_Dismount");
+        verify(task).cancel();
+        verify(player).setFlying(false);
+        verify(player, times(allowed ? 0 : 1)).setAllowFlight(false);
+    }
+
+    @Test void activePackPassesValidationAndQuotedFieldsAreExecutable() {
+        var math = dev.mythicexpansion.modules.math.ExpressionEngine.defaultEngine();
+        var variables = new dev.mythicexpansion.modules.variable.VariableResolver(math, new VariableStore(), null);
+        var validator = new dev.mythicexpansion.modules.converter.PackValidatorEngine(math,
+                new dev.mythicexpansion.modules.targeter.TargeterConditionEvaluator(variables));
+        var report = validator.validateDirectory(PACK);
+        assertFalse(report.hasErrors(), () -> report.errors().toString());
+        assertTrue(report.discoveredSkills().contains("Shadowmancer_KnightCombo"));
+        assertEquals(13.9, variables.resolveDouble("\"13 + 1 * 0.9\"",
+                dev.mythicexpansion.modules.variable.VariableContext.empty(), 0), 1e-6);
+        var conditions = dev.mythicexpansion.modules.targeter.ConditionExpressionParser.parse("\"isLiving AND !isCaster\"");
+        assertTrue(conditions.evaluate(false, a -> a.atom().equalsIgnoreCase("isLiving")));
+        assertFalse(conditions.evaluate(true, a -> true));
+    }
+
+    @Test void archerAndEmptyWavesCannotTargetTheCaster() {
+        String shot = String.join(" ", skills.getStringList("Shadowmancer_ShadowArcherShot.Skills"));
+        assertTrue(shot.contains("useEyeDirection=true"));
+        assertTrue(shot.contains("model=shadow_arrow_fx"));
+        assertFalse(shot.contains("startYOffset=1.3"));
+        var cfg = mock(MythicLineConfig.class);
+        when(cfg.getBoolean(any(String[].class), anyBoolean())).thenAnswer(inv ->
+                "excludeCaster".equals(((String[]) inv.getArgument(0))[0]));
+        var data = mock(SkillMetadata.class, RETURNS_DEEP_STUBS);
+        when(data.getCaster().getEntity()).thenReturn(target);
+        assertEquals(SkillResult.INVALID_TARGET, new dev.mythicexpansion.modules.skill.MxCommonMechanics
+                .MxVelocityMechanic(null, cfg).cast(data));
+        assertEquals(SkillResult.INVALID_TARGET, new dev.mythicexpansion.modules.skill.MxCommonMechanics
+                .MxPotionMechanic(null, cfg).cast(data));
+        verify(player, never()).setVelocity(any());
     }
 }

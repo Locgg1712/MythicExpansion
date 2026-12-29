@@ -4,13 +4,13 @@ plugins {
 }
 
 group = "dev.mythicexpansion"
-version = "3.3.1-mc.26.x"
+version = "3.3.1-mc.1.21.11"
 
-val paperApiVersion = providers.gradleProperty("paperApiVersion").orElse("26.3.build.277-stable").get()
+val paperApiVersion = providers.gradleProperty("paperApiVersion").orElse("1.21.11-R0.1-SNAPSHOT").get()
 
 java {
     toolchain {
-        languageVersion.set(JavaLanguageVersion.of(25))
+        languageVersion.set(JavaLanguageVersion.of(21))
     }
 }
 
@@ -36,7 +36,7 @@ repositories {
 dependencies {
     compileOnly("io.papermc.paper:paper-api:$paperApiVersion")
     compileOnly("io.lumine:Mythic-Dist:5.14.0")
-    compileOnly("com.sk89q.worldedit:worldedit-bukkit:7.4.6")
+    compileOnly("com.sk89q.worldedit:worldedit-bukkit:7.3.19")
     compileOnly("me.clip:placeholderapi:2.11.6")
 
     testImplementation("io.papermc.paper:paper-api:$paperApiVersion")
@@ -49,7 +49,7 @@ dependencies {
 
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
-    options.release.set(25)
+    options.release.set(21)
 }
 
 tasks.processResources {
@@ -110,7 +110,7 @@ tasks.register<JavaExec>("mutationTest") {
     group = "verification"
     description = "Check whether gameplay tests detect deliberate changes to core logic."
     dependsOn(tasks.test)
-    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(25)) })
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) })
     classpath = pit + sourceSets.test.get().runtimeClasspath
     mainClass.set("org.pitest.mutationtest.commandline.MutationCoverageReport")
     args("--reportDir", layout.buildDirectory.dir("reports/pit").get().asFile.absolutePath,

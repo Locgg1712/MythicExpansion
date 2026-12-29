@@ -3,9 +3,9 @@ name: CI
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ 'mc/1.21' ]
   pull_request:
-    branches: [ main ]
+    branches: [ 'mc/1.21' ]
 
 jobs:
   build-and-test:
@@ -14,29 +14,27 @@ jobs:
       fail-fast: false
       matrix:
         paper:
-          - '26.1.2.build.74-stable'
-          - '26.2.build.135-stable'
-          - '26.3.build.277-stable'
-          - '26.4.1.build.90-beta'
+          - '1.21.11-R0.1-SNAPSHOT'
+          - '1.21.8-R0.1-SNAPSHOT'
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java 25
+      - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '25'
+          java-version: '21'
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Check gameplay contracts and measure test strength on the reference Paper build
-        if: matrix.paper == '26.3.build.277-stable'
+      - name: Check gameplay contracts and measure test strength on the reference Paper 1.21.11 build
+        if: matrix.paper == '1.21.11-R0.1-SNAPSHOT'
         run: ./gradlew clean quickCheck test jar jacocoTestReport mutationTest -PpaperApiVersion=${{ matrix.paper }} --no-daemon
 
-      - name: Build, test, and package JAR on other Paper versions
-        if: matrix.paper != '26.3.build.277-stable'
+      - name: Build, test, and package JAR on other Paper 1.21.x versions
+        if: matrix.paper != '1.21.11-R0.1-SNAPSHOT'
         run: ./gradlew clean test jar -PpaperApiVersion=${{ matrix.paper }} --no-daemon
 
       - name: Upload test reports even on failure
@@ -51,7 +49,7 @@ jobs:
             build/test-results/**/TEST-*.xml
           retention-days: 14
 
-      - name: Verify clean JAR metadata and zero shaded io/lumine/ classes
+      - name: Verify clean JAR metadata, Java 21 bytecode, and zero shaded io/lumine/ classes
         run: |
           JAR=$(ls build/libs/MythicExpansion-*.jar | head -n 1)
           COUNT=$(unzip -Z1 "$JAR" | grep -c '^io/lumine/' || true)
@@ -59,4 +57,19 @@ jobs:
           test "$COUNT" -eq 0
           unzip -p "$JAR" plugin.yml | grep -q "folia-supported: true"
           unzip -p "$JAR" plugin.yml | grep -q "api-version: '1.21'"
-          unzip -p "$JAR" plugin.yml | grep -q -- "-mc.26.x"
+          unzip -p "$JAR" plugin.yml | grep -q -- "-mc.1.21.11"
+          python3 -c '
+          import struct, sys, zipfile
+          jar_path = sys.argv[1]
+          max_major = 0
+          with zipfile.ZipFile(jar_path) as z:
+              for name in z.namelist():
+                  if name.endswith(".class"):
+                      data = z.read(name)
+                      if len(data) >= 8:
+                          major = struct.unpack(">H", data[6:8])[0]
+                          if major > max_major:
+                              max_major = major
+          print(f"Max class major version in {jar_path}: {max_major}")
+          assert 0 < max_major <= 65, f"Expected Java <=21 bytecode (<=65), got {max_major}"
+          ' "$JAR"

@@ -63,12 +63,26 @@ class Mc26MultiVersionCompatTest {
         assertEquals(1, legacy.major());
         assertEquals(21, legacy.minor());
         assertEquals(11, legacy.patch());
+        assertTrue(legacy.isMc121Family());
+        assertTrue(legacy.isSupported121Branch());
         assertFalse(legacy.isMc26Family());
         assertFalse(legacy.isMc26OrNewer());
 
+        McVersion v1218 = McVersion.parse("1.21.8-R0.1-SNAPSHOT");
+        assertTrue(v1218.isMc121Family());
+        assertTrue(v1218.isSupported121Branch());
+
+        McVersion v1214 = McVersion.parse("1.21.4-R0.1-SNAPSHOT");
+        assertTrue(v1214.isMc121Family());
+        assertTrue(v1214.isSupported121Branch());
+
+        McVersion v1211 = McVersion.parse("1.21.1-R0.1-SNAPSHOT");
+        assertTrue(v1211.isMc121Family());
+        assertFalse(v1211.isSupported121Branch());
+
         assertTrue(McVersion.parse("").isUnknown());
         assertTrue(McVersion.parse(null).isUnknown());
-        assertEquals("26.x", McVersion.UNKNOWN.shortLabel());
+        assertEquals("1.21.11", McVersion.UNKNOWN.shortLabel());
     }
 
     @Test

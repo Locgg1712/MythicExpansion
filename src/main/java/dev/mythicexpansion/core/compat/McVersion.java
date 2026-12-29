@@ -51,6 +51,14 @@ public record McVersion(int major, int minor, int patch, String qualifier, Strin
         return patch >= reqPatch;
     }
 
+    public boolean isMc121Family() {
+        return major == 1 && minor == 21;
+    }
+
+    public boolean isSupported121Branch() {
+        return isMc121Family() && patch >= 4;
+    }
+
     public boolean isMc26Family() {
         return major == 26;
     }
@@ -61,7 +69,7 @@ public record McVersion(int major, int minor, int patch, String qualifier, Strin
 
     public String shortLabel() {
         if (isUnknown()) {
-            return "26.x";
+            return "1.21.11";
         }
         if (patch == 0) {
             return major + "." + minor;

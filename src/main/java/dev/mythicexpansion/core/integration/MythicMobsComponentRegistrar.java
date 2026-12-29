@@ -244,9 +244,9 @@ public final class MythicMobsComponentRegistrar implements Listener {
         registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.MECHANIC, "mxDialog", List.of("mxShowDialog"),
                 "dialog-engine", CompatibilityLevel.HIGH,
-                "Displays native Paper/Minecraft 26.3 dialogs (NOTICE, CONFIRMATION, MULTI_ACTION) with inputs, buttons, callbacks, and chat fallback",
+                "Displays native Paper/Minecraft 1.21.7+ / 26.x dialogs (NOTICE, CONFIRMATION, MULTI_ACTION) with inputs, buttons, callbacks, and chat fallback",
                 "Independent equivalent of MythicMobs 5.13.1/5.14.0 ShowDialogMechanic",
-                "5.14.0", true, "26.x", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                "5.14.0", true, "1.21.7", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
                 List.of("CustomMenuAndDialogTest")
         ));
         registry.register(new ComponentDescriptor(

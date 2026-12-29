@@ -146,8 +146,7 @@ public final class ItemsAdderBridge {
                 applied = true;
             }
         }
-        if (srcMeta.hasCustomModelDataComponent()) {
-            dstMeta.setCustomModelDataComponent(srcMeta.getCustomModelDataComponent());
+        if (copyCustomModelDataComponent(srcMeta, dstMeta)) {
             applied = true;
         } else if (srcMeta.hasCustomModelData()) {
             dstMeta.setCustomModelData(srcMeta.getCustomModelData());
@@ -157,5 +156,36 @@ public final class ItemsAdderBridge {
             target.setItemMeta(dstMeta);
         }
         return applied;
+    }
+
+    /**
+     * Copies {@code CustomModelDataComponent} when present. Falls back gracefully on Paper {@code 1.21.4},
+     * which exposes {@code get/setCustomModelDataComponent} without {@code hasCustomModelDataComponent}.
+     */
+    static boolean copyCustomModelDataComponent(ItemMeta srcMeta, ItemMeta dstMeta) {
+        if (srcMeta == null || dstMeta == null) {
+            return false;
+        }
+        try {
+            if (srcMeta.hasCustomModelDataComponent()) {
+                dstMeta.setCustomModelDataComponent(srcMeta.getCustomModelDataComponent());
+                return true;
+            }
+            return false;
+        } catch (NoSuchMethodError | UnsupportedOperationException ignored) {
+            try {
+                var comp = srcMeta.getCustomModelDataComponent();
+                if (comp != null && (!comp.getFloats().isEmpty()
+                        || !comp.getFlags().isEmpty()
+                        || !comp.getStrings().isEmpty()
+                        || !comp.getColors().isEmpty())) {
+                    dstMeta.setCustomModelDataComponent(comp);
+                    return true;
+                }
+            } catch (Throwable ignoredFallback) {
+                return false;
+            }
+            return false;
+        }
     }
 }

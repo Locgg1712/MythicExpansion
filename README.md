@@ -1,25 +1,29 @@
-# MythicExpansion
+# MythicExpansion (`mc/1.21`)
 
-**MythicExpansion `v3.3.1-mc.26.x`** là plugin mở rộng **độc lập, module hoá, zero-NMS** dành cho **Paper / Folia `26.x` (`26.1`–`26.4+`)**, hoạt động song hành cùng **MythicMobs `5.14.0`** để mang lại bộ công cụ toàn diện cho server RPG: biểu thức toán học & biến theo phạm vi, sát thương nguyên tố kèm khiên & audit log có giới hạn bộ nhớ, đạn vật lý 3D, chain projectile tự dẫn theo dõi UUID & đổi mục tiêu giữa đường, raytrace 3D DDA tách bước hạt khỏi va chạm, **10 AI Goals có điều kiện**, Boss Phase & Threat Table, Encounter isolation, RPG Class Weapon Engine, Aura v3.1, Custom YAML Menus phân trang & animation, Native Minecraft `26.x` Dialogs có validation & wizard, CommandSkills, Cinematic Camera Catmull-Rom spline, Pins đa hình học, Pack Validator đồng bộ schema vũ khí & Converter kèm dry-run preview, lớp tương thích đa phiên bản `26.x`, Engine Profiler (`p50`/`p95`/`p99`/`targets`) & TPS Guard, và trình chỉnh sửa GUI/CLI an toàn.
+> **Nhánh bảo trì chuyên biệt cho Minecraft `1.21.x` (`Java 21`).**
+> Đây là phiên bản tách riêng cho Paper / Folia **`1.21.11`** (tương thích **`1.21.4` – `1.21.11`**). Quá trình phát triển tính năng mới tiếp tục ở nhánh `main` (mục tiêu MC `26.x+` / Java `25`).
 
-- **Phiên bản:** `3.3.1-mc.26.x` (`api-version: '1.21'`, `folia-supported: true` — kiểm chứng 100% định tuyến qua `SchedulerAdapter`)
-- **Tương thích MC `26.x`:** Một file JAR duy nhất chạy xuyên suốt Paper / Folia **`26.1.2`**, **`26.2`**, **`26.3`**, **`26.4.1+`** (tự dò runtime qua `ServerPlatformProfile`, `DataComponentBridge`, `AttributeCompat`, `NativeDialogAdapter`)
+**MythicExpansion `v3.3.1-mc.1.21.11`** là plugin mở rộng **độc lập, module hoá, zero-NMS** dành cho **Paper / Folia `1.21.11` (`1.21.4`–`1.21.11`)**, hoạt động song hành cùng **MythicMobs `5.14.0`** để mang lại bộ công cụ toàn diện cho server RPG: biểu thức toán học & biến theo phạm vi, sát thương nguyên tố kèm khiên & audit log có giới hạn bộ nhớ, đạn vật lý 3D, chain projectile tự dẫn theo dõi UUID & đổi mục tiêu giữa đường, raytrace 3D DDA tách bước hạt khỏi va chạm, **10 AI Goals có điều kiện**, Boss Phase & Threat Table, Encounter isolation, RPG Class Weapon Engine, Aura v3.1, Custom YAML Menus phân trang & animation, Native Minecraft `1.21.7+` Dialogs có validation & wizard (tự fallback chat trên `1.21.4`–`1.21.6`), CommandSkills, Cinematic Camera Catmull-Rom spline, Pins đa hình học, Pack Validator đồng bộ schema vũ khí & Converter kèm dry-run preview, lớp tương thích runtime, Engine Profiler (`p50`/`p95`/`p99`/`targets`) & TPS Guard, và trình chỉnh sửa GUI/CLI an toàn.
+
+- **Phiên bản:** `3.3.1-mc.1.21.11` (`api-version: '1.21'`, `folia-supported: true` — kiểm chứng 100% định tuyến qua `SchedulerAdapter`)
+- **Bytecode / JVM:** **Java `21`** (class major version `65`)
+- **Tương thích MC `1.21.x`:** Một file JAR duy nhất chạy trên Paper / Folia **`1.21.11`** (đầy đủ 100%), **`1.21.7`–`1.21.10`** (~99%, `AttackRange` tự bỏ qua nếu thiếu), **`1.21.5`–`1.21.6`** và **`1.21.4`** (Native Dialog fallback chat Adventure, Data Component mới tự fallback `ItemMeta`). Không hỗ trợ `1.21.0`–`1.21.3`.
 - **Thành phần mở rộng:** **55** mechanic / condition / targeter / drop (tiền tố `mx*`, không xung đột định danh gốc)
 - **Placeholder:** **30** class `@MythicPlaceholder` chuẩn mới (`GenericPlaceholder<String>`, 0 cảnh báo API cũ)
-- **Kiểm thử tự động:** **249/249** ca JUnit 5 đã qua trên cả 4 phiên bản Paper API (`26.1.2`, `26.2`, `26.3`, `26.4.1`, OpenJDK `25`)
-- **CI tự động:** GitHub Actions (`.github/workflows/ci.yml`) matrix build/test 4 phiên bản Paper `26.x` & kiểm tra JAR sạch
+- **CI tự động:** GitHub Actions (`.github/workflows/ci.yml`) trên nhánh `mc/1.21` (Java `21`, Paper `1.21.11-R0.1-SNAPSHOT` & `1.21.8-R0.1-SNAPSHOT`) kiểm tra JAR sạch & bytecode `<= 65`
 - **Kiến trúc:** 100% public API, zero-NMS, build sạch hoàn toàn từ Maven
 
 ---
 
 ## Tính năng nổi bật
 
-### Tương thích Đa phiên bản MC `26.x` (`dev.mythicexpansion.core.compat`)
-- `McVersion`: phân tích chính xác chuỗi CalVer `26.1.2.build.74-stable`, `26.2.build.135-stable`, `26.3-R0.1-SNAPSHOT`, `26.4.1.build.90-beta` và phiên bản cũ `1.21.x`.
+### Tương thích Đa phiên bản (`dev.mythicexpansion.core.compat`)
+- `McVersion`: phân tích chính xác chuỗi `1.21.x` (`isMc121Family()`, `isSupported121Branch()`) và CalVer `26.x`.
 - `ServerPlatformProfile` (`/mx debug compat`): tự nhận diện phiên bản MC, `Paper`/`Folia`, phiên bản `MythicMobs`, `DataComponentTypes`, `NativeDialog`, `MobGoals`, `DisplayEntity`, `RegistryAccess` khi khởi động.
-- `DataComponentBridge`: dò phản chiếu (reflection-probed) đủ **16 Data Components** kèm fallback `ItemMeta` an toàn nếu bản `26.x` cụ thể thiếu field mới.
-- `AttributeCompat`: ánh xạ alias chuẩn và dò động qua Paper `RegistryAccess` cho mọi thuộc tính `26.x`.
-- `NativeDialogAdapter`: cô lập hoàn toàn API `io.papermc.paper.dialog.*` để `DialogEngine` tự suy giảm về chat Adventure nếu môi trường không có Dialog native.
+- `DataComponentBridge`: dò phản chiếu (reflection-probed) đủ **16 Data Components** kèm fallback `ItemMeta` an toàn nếu bản `1.21.x` cụ thể thiếu field mới.
+- `AttributeCompat`: ánh xạ alias chuẩn và dò động qua Paper `RegistryAccess`.
+- `NativeDialogAdapter`: cô lập hoàn toàn API `io.papermc.paper.dialog.*` để `DialogEngine` tự suy giảm về chat Adventure trên Paper `1.21.4`–`1.21.6` hoặc khi thiếu Dialog native.
+- `ItemsAdderBridge`: hỗ trợ fallback an toàn cho Paper `1.21.4` khi chưa có `ItemMeta#hasCustomModelDataComponent()`.
 
 ### Toán học, Biến & MetaSkill
 - Bộ phân tích biểu thức AST an toàn (`ExpressionEngine`) kèm cache LRU, giới hạn độ sâu và xử lý chia cho `0`.
@@ -104,25 +108,25 @@ Xem thêm 6 bộ ví dụ đầy đủ tại:
 
 ## Yêu cầu hệ thống & Tích hợp tuỳ chọn
 
-- **Server:** Paper hoặc Folia **`26.x`** (đã kiểm chứng trên `26.1.2.build.74-stable`, `26.2.build.135-stable`, `26.3.build.277-stable`, `26.4.1.build.90-beta`)
+- **Server:** Paper hoặc Folia **`1.21.11`** (tương thích **`1.21.4`–`1.21.11`**; đã kiểm chứng trên `1.21.11-R0.1-SNAPSHOT` và `1.21.8-R0.1-SNAPSHOT`)
 - **Plugin bắt buộc:** MythicMobs `5.14.0`
-- **Java:** OpenJDK `25`
+- **Java:** OpenJDK **`21`**
 - **Build tool:** Gradle `9.2.1` (Wrapper đi kèm)
-- **Tích hợp tuỳ chọn (`softdepend`):** `PlaceholderAPI`, `WorldEdit 7.4+`, `FastAsyncWorldEdit`, `BetterModel`, `ItemsAdder` (tự suy giảm an toàn khi không cài)
+- **Tích hợp tuỳ chọn (`softdepend`):** `PlaceholderAPI`, `WorldEdit 7.3.19+`, `FastAsyncWorldEdit`, `BetterModel`, `ItemsAdder` (tự suy giảm an toàn khi không cài)
 
 ---
 
 ## Cài đặt nhanh & Lệnh `/mx`
 
-1. Tải hoặc build `releases/MythicExpansion-3.3.1-mc.26.x.jar`.
-2. Đặt cùng `MythicMobs` (`5.14.0`) vào thư mục `plugins/` trên server Paper/Folia `26.x` (Java `25`).
+1. Tải hoặc build `releases/MythicExpansion-3.3.1-mc.1.21.11.jar`.
+2. Đặt cùng `MythicMobs` (`5.14.0`) vào thư mục `plugins/` trên server Paper/Folia `1.21.4`–`1.21.11` (Java `21`).
 3. Khởi động server và kiểm tra bằng `/mx version`, `/mx validate`, `/mx debug`, `/mx debug compat`, `/mx debug registry`, `/mx debug perf`.
 
 | Lệnh | Chức năng |
 |---|---|
 | `/mx` | Mở menu GUI chính |
 | `/mx menu [list\|<id>] [player]` | Liệt kê & mở Custom YAML Menus |
-| `/mx dialog <list\|show <id> [player]>` | Liệt kê & mở Native MC `26.x` Dialogs |
+| `/mx dialog <list\|show <id> [player]>` | Liệt kê & mở Native MC `1.21.7+` Dialogs (fallback chat trên `1.21.4`–`1.21.6`) |
 | `/mx cmdskill <list\|reload>` | Quản lý CommandSkills động |
 | `/mx camera <list\|play <id> [player]\|stop [player]>` | Điều khiển đường bay cinematic |
 | `/mx pin <list\|add <id>\|remove <id>\|move <id>\|tp <id>\|info <id>\|region <id> <radius> [cuboid\|sphere\|cylinder]>` | Quản lý pin & vùng pin đa hình học |
@@ -131,7 +135,7 @@ Xem thêm 6 bộ ví dụ đầy đủ tại:
 | `/mx convert <preview <packPath>\|<packPath>\|compile [packName]>` | Xem trước dry-run, chuyển đổi & biên dịch pack sang cú pháp `mx*` |
 | `/mx validate [path]` | Kiểm tra chỉ đọc YAML, ID trùng, tham chiếu skill, điều kiện lọc & công thức trước khi nạp |
 | `/mx scaling preview <mobType> <level> [world]` | Xem trước chỉ số mob theo cấp (kể cả cấp 1) và thế giới kèm lớp quy tắc áp dụng |
-| `/mx reload` / `/mx debug [registry\|perf\|compat]` / `/mx version` | Tải lại cấu hình, chẩn đoán runtime, hiệu năng engine (`p50`/`p95`/`p99`/`targets`), tương thích `26.x` & phiên bản |
+| `/mx reload` / `/mx debug [registry\|perf\|compat]` / `/mx version` | Tải lại cấu hình, chẩn đoán runtime, hiệu năng engine (`p50`/`p95`/`p99`/`targets`), tương thích & phiên bản |
 
 ---
 
@@ -144,16 +148,14 @@ Xem [kiểm thử sớm và so sánh trước/sau refactor](docs/KIEM_THU_SHIFT_
 - `python3 tools/refactor_guard.py save` lưu mốc trước khi rút gọn code. Sau khi sửa, chạy `python3 tools/refactor_guard.py compare` để đối chiếu.
 
 ```bash
-# Build mặc định (Paper 26.3.build.277-stable)
+# Build mặc định (Paper 1.21.11-R0.1-SNAPSHOT, Java 21)
 ./gradlew clean test jar --no-daemon
 
-# Kiểm thử với phiên bản Paper 26.x bất kỳ
-./gradlew clean test -PpaperApiVersion=26.1.2.build.74-stable --no-daemon
-./gradlew clean test -PpaperApiVersion=26.2.build.135-stable --no-daemon
-./gradlew clean test -PpaperApiVersion=26.4.1.build.90-beta --no-daemon
+# Kiểm thử với phiên bản Paper 1.21.x khác
+./gradlew clean test -PpaperApiVersion=1.21.8-R0.1-SNAPSHOT --no-daemon
 ```
 
-Artifact sau khi build: `build/libs/MythicExpansion-3.3.1-mc.26.x.jar` (bản phát hành: `releases/MythicExpansion-3.3.1-mc.26.x.jar`).
+Artifact sau khi build: `build/libs/MythicExpansion-3.3.1-mc.1.21.11.jar` (bản phát hành: `releases/MythicExpansion-3.3.1-mc.1.21.11.jar`).
 
 ---
 

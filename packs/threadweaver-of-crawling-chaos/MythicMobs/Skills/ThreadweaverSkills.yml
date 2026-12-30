@@ -456,6 +456,7 @@ TW_Crucible_Summon:
     - mxExpr{expr=<caster.var.tw_rmb_handled|0> == 0}
   Skills:
     - sound{sound=threadweaver:skill.crucible.windup;volume=1.0;pitch=0.95} @self
+    - mxAura{name=tw_crucible_active;duration=150;interval=20} @self
     - summon{type=TW_Crucible;amount=1;radius=0} @forward{f=7.0;lockpitch=true;uel=false}
     - mxVfx{model=tw_vfx_abyssal_crucible;anim=summon;duration=150;scale=1.65;faceCaster=true;slot=tw_crucible;glow=false;fallbackParticle=PORTAL} @forward{f=7.0;lockpitch=true;uel=false}
     - delay 9
@@ -478,26 +479,32 @@ TW_Crucible_GroundSlam:
     - mxPotion{type=SLOWNESS;duration=25;level=1;excludeCaster=true} @mxEntitiesInRadius{r=6.5;cond=isLiving AND !isCaster AND !type:ARMOR_STAND AND !isPlayer}
 
 TW_Crucible_TryComboFromElixir:
+  Conditions:
+    - mxHasAura{name=tw_crucible_active}
   Skills:
-    - skill{s=TW_Crucible_CheckElixirCombo;sync=true} @mxEntitiesInRadius{r=6.0;cond=type:ARMOR_STAND}
+    - mxSkill{skill=TW_Crucible_CheckElixirCombo;origin=TARGET} @MobsNearOrigin{type=TW_Crucible;r=8.5;targetarmorstands=true;targetinvulnerable=true;targetmarkers=true}
 
 TW_Crucible_TryMagmaComboFromElixir:
+  Conditions:
+    - mxHasAura{name=tw_crucible_active}
   Skills:
-    - skill{s=TW_Crucible_CheckMagmaCombo;sync=true} @mxEntitiesInRadius{r=6.0;cond=type:ARMOR_STAND}
+    - mxSkill{skill=TW_Crucible_CheckMagmaCombo;origin=TARGET} @MobsNearOrigin{type=TW_Crucible;r=8.5;targetarmorstands=true;targetinvulnerable=true;targetmarkers=true}
 
 TW_Crucible_CheckElixirCombo:
+  Conditions:
+    - mxHasAura{name=tw_crucible_active}
   TargetConditions:
     - mxHasAura{name=tw_crucible_marker}
   Skills:
-    - mxRemoveAura{name=tw_crucible_marker} @target
+    - mxRemoveAura{name=tw_crucible_active} @self
+    - mxRemoveAura{name=tw_crucible_marker} @target{targetarmorstands=true;targetinvulnerable=true;targetmarkers=true}
     - mxVfx{slot=tw_crucible;action=close} @self
-    - mxVfx{model=tw_vfx_abyssal_crucible;anim=elixir_detonate;duration=20;scale=2.35;faceCaster=true;glow=false;fallbackParticle=EXPLOSION} @target
-    - sound{sound=threadweaver:skill.crucible.combo_detonate;volume=1.15;pitch=1.0} @target
-    - mxParticle{particle=LAVA;count=32;hSpread=2.2;vSpread=1.4;speed=0.16} @target
-    - mxParticle{particle=FLAME;count=26;hSpread=2.2;vSpread=1.4;speed=0.14} @target
-    - mxSkill{skill=TW_Crucible_ElixirComboAoE;origin=TARGET} @target
-    - delay 2
-    - remove @target
+    - mxVfx{model=tw_vfx_abyssal_crucible;anim=elixir_detonate;duration=20;scale=1.65;faceCaster=true;glow=false;fallbackParticle=EXPLOSION} @origin
+    - sound{sound=threadweaver:skill.crucible.combo_detonate;volume=1.15;pitch=1.0} @origin
+    - mxParticle{particle=LAVA;count=32;hSpread=2.2;vSpread=1.4;speed=0.16} @origin
+    - mxParticle{particle=FLAME;count=26;hSpread=2.2;vSpread=1.4;speed=0.14} @origin
+    - mxSkill{skill=TW_Crucible_ElixirComboAoE} @origin
+    - remove @target{targetarmorstands=true;targetinvulnerable=true;targetmarkers=true}
 
 TW_Crucible_ElixirComboAoE:
   Skills:
@@ -505,18 +512,20 @@ TW_Crucible_ElixirComboAoE:
     - skill{s=TW_CrowHex_CheckDetonate;sync=true} @mxEntitiesInRadius{r=7.5;cond=isLiving AND !isCaster AND !type:ARMOR_STAND}
 
 TW_Crucible_CheckMagmaCombo:
+  Conditions:
+    - mxHasAura{name=tw_crucible_active}
   TargetConditions:
     - mxHasAura{name=tw_crucible_marker}
   Skills:
-    - mxRemoveAura{name=tw_crucible_marker} @target
+    - mxRemoveAura{name=tw_crucible_active} @self
+    - mxRemoveAura{name=tw_crucible_marker} @target{targetarmorstands=true;targetinvulnerable=true;targetmarkers=true}
     - mxVfx{slot=tw_crucible;action=close} @self
-    - mxVfx{model=tw_vfx_abyssal_crucible;anim=elixir_detonate;duration=20;scale=2.55;faceCaster=true;glow=false;fallbackParticle=EXPLOSION} @target
-    - sound{sound=threadweaver:skill.crucible.combo_detonate;volume=1.25;pitch=0.92} @target
-    - mxParticle{particle=FLAME;count=42;hSpread=2.2;vSpread=1.4;speed=0.20} @target
-    - mxParticle{particle=LAVA;count=26;hSpread=2.2;vSpread=1.4;speed=0.16} @target
-    - mxSkill{skill=TW_Crucible_MagmaComboAoE;origin=TARGET} @target
-    - delay 2
-    - remove @target
+    - mxVfx{model=tw_vfx_abyssal_crucible;anim=elixir_detonate;duration=20;scale=1.80;faceCaster=true;glow=false;fallbackParticle=EXPLOSION} @origin
+    - sound{sound=threadweaver:skill.crucible.combo_detonate;volume=1.25;pitch=0.92} @origin
+    - mxParticle{particle=FLAME;count=42;hSpread=2.2;vSpread=1.4;speed=0.20} @origin
+    - mxParticle{particle=LAVA;count=26;hSpread=2.2;vSpread=1.4;speed=0.16} @origin
+    - mxSkill{skill=TW_Crucible_MagmaComboAoE} @origin
+    - remove @target{targetarmorstands=true;targetinvulnerable=true;targetmarkers=true}
 
 TW_Crucible_MagmaComboAoE:
   Skills:

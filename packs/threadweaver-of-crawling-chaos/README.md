@@ -37,7 +37,7 @@ Cập nhật cả 16 model BetterModel, hai file Skills và Mobs. Tạo lại re
 1. **BetterModel:** copy `BetterModel/models/tw_*.bbmodel` (16 file) vào `plugins/BetterModel/models/` rồi chạy reload BetterModel.
 2. **MythicMobs:**
    - `MythicMobs/Skills/ThreadweaverSkills.yml` → `plugins/MythicMobs/Skills/`
-   - `MythicMobs/Items/ThreadweaverItems.yml` → `plugins/MythicMobs/Items/`
+   - `MythicMobs/items/ThreadweaverItems.yml` → `plugins/MythicMobs/items/`
    - `MythicMobs/Mobs/ThreadweaverVfxMobs.yml` → `plugins/MythicMobs/Mobs/`
    - Chạy `/mm reload`.
 3. **MythicExpansion:**

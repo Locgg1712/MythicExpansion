@@ -113,10 +113,13 @@ def build_resourcepack_and_itemsadder(athame_json: Path, hat_json: Path) -> None
     for d in (rp_items, rp_models, rp_tex):
         d.mkdir(parents=True, exist_ok=True)
 
-    # Pack metadata (Minecraft 1.21.4 -> pack_format 46)
+    # Pack metadata (dual-era: Minecraft 1.21.4 through 26.x -> pack_format 46..104)
     (RP / "pack.mcmeta").write_text(json.dumps({
         "pack": {
             "pack_format": 46,
+            "supported_formats": [46, 104],
+            "min_format": 46,
+            "max_format": 104,
             "description": "Outer Gods: The Threadweaver of Crawling Chaos (Phase 2 Class Pack)",
         }
     }, indent=2) + "\n", encoding="utf-8")

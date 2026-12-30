@@ -21,7 +21,7 @@ TW_Crucible:
     - mxSkill{skill=TW_Crucible_Setup} @self ~onSpawn
     - mxSkill{skill=TW_Crucible_PullTick} @self ~onTimer:10
     - mxSkill{skill=TW_Crucible_GroundSlam} @self ~onTimer:20
-    - mxSkill{skill=TW_Crucible_Despawn} @self ~onTimer:110
+    - mxSkill{skill=TW_Crucible_Despawn;delay=110} @self ~onSpawn
 
 # Invisible anchor entity for Spell Circle dome (holds the BetterModel circle loop in place).
 TW_SpellCircleAnchor:
@@ -40,7 +40,7 @@ TW_SpellCircleAnchor:
     Marker: true
   Skills:
     - mxSkill{skill=TW_SpellCircle_AnchorInit} @self ~onSpawn
-    - remove @self ~onTimer:230
+    - remove{delay=230} @self ~onSpawn
 
 # Invisible anchor entity for Outer God ultimate ritual (tracks arena center during channel + blast).
 TW_OuterGodAnchor:
@@ -59,7 +59,7 @@ TW_OuterGodAnchor:
     Marker: true
   Skills:
     - mxSkill{skill=TW_OuterGod_AnchorSequence} @self ~onSpawn
-    - remove @self ~onTimer:135
+    - remove{delay=135} @self ~onSpawn
 
 # Bonus Showcase Boss wearing the Threadweaver Witch Hat & wielding the Eye-Seal Athame.
 ThreadweaverAvatarBoss:
@@ -76,6 +76,8 @@ ThreadweaverAvatarBoss:
     PreventOtherDrops: true
     FollowRange: 30
   Skills:
+    - mxMath{var=tw_thread;scope=caster;type=int;expr=6} @self ~onSpawn
+    - mxMath{var=tw_thread;scope=caster;type=int;expr=min(6, <caster.var.tw_thread|0> + 2)} @self ~onTimer:100
     - mxVfx{model=tw_vfx_thread_halo;anim=orbit_loop;duration=40;scale=1.0;follow=true;glow=true;glowColor=#E03052;fallbackParticle=PORTAL} @self ~onTimer:38
     - mxSkill{skill=TW_SigilVolley_Cast} @target ~onTimer:55
     - mxSkill{skill=TW_CrowHex_Cast} @target ~onTimer:110
@@ -97,8 +99,8 @@ TW_FlyingIce:
     Collidable: false
     Silent: true
   Skills:
-    - mxVfx{model=tw_flask_ice;anim=spin;follow=true;usePitch=true;duration=45;scale=1.35;up=0;glow=true;glowColor=#BAE8D6;fallbackParticle=SNOWFLAKE} @self ~onSpawn
-    - remove @self ~onTimer:46
+    - mxVfx{model=tw_flask_ice;anim=spin;follow=true;usePitch=true;duration=17;scale=1.9;up=0;glow=true;glowColor=#BAE8D6;fallbackParticle=SNOWFLAKE} @self ~onSpawn
+    - remove{delay=46} @self ~onSpawn
 
 TW_FlyingBlood:
   Type: ARMOR_STAND
@@ -110,8 +112,8 @@ TW_FlyingBlood:
     Collidable: false
     Silent: true
   Skills:
-    - mxVfx{model=tw_flask_blood;anim=spin;follow=true;usePitch=true;duration=45;scale=1.35;up=0;glow=true;glowColor=#C31B2B;fallbackParticle=CRIMSON_SPORE} @self ~onSpawn
-    - remove @self ~onTimer:46
+    - mxVfx{model=tw_flask_blood;anim=spin;follow=true;usePitch=true;duration=17;scale=1.9;up=0;glow=true;glowColor=#C31B2B;fallbackParticle=CRIMSON_SPORE} @self ~onSpawn
+    - remove{delay=46} @self ~onSpawn
 
 TW_FlyingMagma:
   Type: ARMOR_STAND
@@ -123,8 +125,8 @@ TW_FlyingMagma:
     Collidable: false
     Silent: true
   Skills:
-    - mxVfx{model=tw_flask_magma;anim=spin;follow=true;usePitch=true;duration=45;scale=1.35;up=0;glow=true;glowColor=#ED7C2B;fallbackParticle=FLAME} @self ~onSpawn
-    - remove @self ~onTimer:46
+    - mxVfx{model=tw_flask_magma;anim=spin;follow=true;usePitch=true;duration=17;scale=1.9;up=0;glow=true;glowColor=#ED7C2B;fallbackParticle=FLAME} @self ~onSpawn
+    - remove{delay=46} @self ~onSpawn
 
 TW_FlyingVoid:
   Type: ARMOR_STAND
@@ -136,8 +138,8 @@ TW_FlyingVoid:
     Collidable: false
     Silent: true
   Skills:
-    - mxVfx{model=tw_flask_void;anim=spin;follow=true;usePitch=true;duration=45;scale=1.35;up=0;glow=true;glowColor=#9B5DE5;fallbackParticle=PORTAL} @self ~onSpawn
-    - remove @self ~onTimer:46
+    - mxVfx{model=tw_flask_void;anim=spin;follow=true;usePitch=true;duration=17;scale=1.9;up=0;glow=true;glowColor=#9B5DE5;fallbackParticle=PORTAL} @self ~onSpawn
+    - remove{delay=46} @self ~onSpawn
 
 TW_FlyingSigil:
   Type: ARMOR_STAND
@@ -149,8 +151,8 @@ TW_FlyingSigil:
     Collidable: false
     Silent: true
   Skills:
-    - mxVfx{model=tw_flying_sigil;anim=flight;follow=true;usePitch=true;duration=45;scale=1;up=-0.97;glow=true;glowColor=#F2C1A2;fallbackParticle=END_ROD} @self ~onSpawn
-    - remove @self ~onTimer:46
+    - mxVfx{model=tw_flying_sigil;anim=flight;follow=true;usePitch=true;duration=13;scale=1;up=-0.97;glow=true;glowColor=#F2C1A2;fallbackParticle=END_ROD} @self ~onSpawn
+    - remove{delay=46} @self ~onSpawn
 
 TW_FlyingCrow:
   Type: ARMOR_STAND
@@ -162,8 +164,8 @@ TW_FlyingCrow:
     Collidable: false
     Silent: true
   Skills:
-    - mxVfx{model=tw_vfx_crow_hex;anim=flight;follow=true;usePitch=true;duration=45;scale=1;up=-0.625;glow=true;glowColor=#D7243A;fallbackParticle=SQUID_INK} @self ~onSpawn
-    - remove @self ~onTimer:46
+    - mxVfx{model=tw_vfx_crow_hex;anim=flight;follow=true;usePitch=true;duration=13;scale=1;up=-0.625;glow=true;glowColor=#D7243A;fallbackParticle=SQUID_INK} @self ~onSpawn
+    - remove{delay=46} @self ~onSpawn
 
 TW_FlyingSpike:
   Type: ARMOR_STAND
@@ -175,5 +177,5 @@ TW_FlyingSpike:
     Collidable: false
     Silent: true
   Skills:
-    - mxVfx{model=tw_flying_spike;anim=flight;follow=true;usePitch=true;duration=45;scale=1;up=-1.65;glow=true;glowColor=#C20835;fallbackParticle=FLAME} @self ~onSpawn
-    - remove @self ~onTimer:46
+    - mxVfx{model=tw_flying_spike;anim=flight;follow=true;usePitch=true;duration=13;scale=1;up=-1.65;glow=true;glowColor=#C20835;fallbackParticle=FLAME} @self ~onSpawn
+    - remove{delay=46} @self ~onSpawn

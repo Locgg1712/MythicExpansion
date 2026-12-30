@@ -3002,6 +3002,19 @@ def build_outer_god():
         "ground_void_floor": {"scale": [kf(0.0, [1, 1, 1]), kf(0.35, [1.08, 1, 1.08]), kf(0.95, [0.96, 1, 0.96]), kf(1.10, [0, 1, 0])]},
     }
 
+    # Keep the avatar at 2.25x while the discs and orbits retain their 3x diameter.
+    ring_ratio = 3.0 / 2.25
+    for bone in ("ground_void_floor", "summon_circle_under",
+                 "orbit_ring_a_tilt", "orbit_ring_b_tilt", "orbit_ring_c_tilt"):
+        tr_channel.setdefault(bone, {})["scale"] = [
+            kf(t, [ring_ratio, 1, ring_ratio]) for t in (0.0, 2.0)
+        ]
+        for tracks in (tr_summon, tr_blast):
+            for frame in tracks[bone]["scale"]:
+                point = frame["data_points"][0]
+                for axis in ("x", "z"):
+                    point[axis] = round(point[axis] * ring_ratio, 3)
+
     save_vfx_bbmodel("tw_vfx_outer_god", atlas, els, tree, [
         ("summon_unfold", 1.10, "once", tr_summon),
         ("ritual_channel", 2.00, "loop", tr_channel),

@@ -321,7 +321,7 @@ public final class BetterModelBridge {
                         }
                         Location next = resolveBaseLocation(request);
                         handle.move(next);
-                    }, 1L, 1L);
+                    }, handle::close, 1L, 1L);
                     handle.followTask = followTask;
                 }
 
@@ -331,7 +331,7 @@ public final class BetterModelBridge {
             return handle;
         } catch (Throwable ex) {
             if (logger != null) {
-                logger.fine("BetterModel VFX spawn failed for '" + request.modelId() + "': " + ex.getMessage());
+                logger.warning("BetterModel VFX spawn failed for '" + request.modelId() + "': " + ex.getMessage());
             }
             spawnFallbackParticles(baseLoc, request);
             return new NoOpHandle();

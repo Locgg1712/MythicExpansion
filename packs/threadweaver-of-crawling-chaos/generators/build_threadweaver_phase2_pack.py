@@ -97,8 +97,8 @@ def export_java_models() -> tuple[Path, Path]:
     hat_data.setdefault("display", {})
     hat_data["display"]["head"] = {
         "rotation": [0, 0, 0],
-        "translation": [0.0, 9.6, 0.0],
-        "scale": [1.65, 1.65, 1.65],
+        "translation": [0.0, 7.6, 0.0],
+        "scale": [1.72, 1.62, 1.72],
     }
     hat_json.write_text(json.dumps(hat_data, indent=2) + "\n", encoding="utf-8")
     return athame_json, hat_json
@@ -249,6 +249,17 @@ def build_item_delivery_r02() -> None:
     # Overlay 8-frame animated .mcmeta blink & blood filmstrip onto delivery_r02
     copy_athame_textures(DELIVERY_R02 / "resourcepack" / "assets" / "threadweaver" / "textures" / "item")
     copy_athame_textures(DELIVERY_R02 / "ItemsAdder" / "contents" / "threadweaver" / "textures" / "item")
+    # Guarantee authored display transforms from tw_weapon_athame.bbmodel are preserved verbatim
+    bb_display = json.loads((MODELS / "tw_weapon_athame.bbmodel").read_text(encoding="utf-8")).get("display", {})
+    if bb_display:
+        for rel in (
+            "resourcepack/assets/threadweaver/models/item/eye_seal_athame.json",
+            "ItemsAdder/contents/threadweaver/models/item/eye_seal_athame.json",
+        ):
+            jp = DELIVERY_R02 / rel
+            jd = json.loads(jp.read_text(encoding="utf-8"))
+            jd["display"] = bb_display
+            jp.write_text(json.dumps(jd, indent=2) + "\n", encoding="utf-8")
     write_zip_from_dir(DELIVERY_R02 / "resourcepack", DELIVERY_R02 / "resourcepack.zip")
     write_zip_from_dir(DELIVERY_R02 / "ItemsAdder", DELIVERY_R02 / "ItemsAdder.zip")
     print("[OK] Built item_delivery_r02/ with revised imp wings + animated .mcmeta filmstrip")

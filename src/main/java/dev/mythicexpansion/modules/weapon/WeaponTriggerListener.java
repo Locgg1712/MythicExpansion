@@ -49,6 +49,7 @@ public final class WeaponTriggerListener implements Listener {
     private SchedulerAdapter.CancellableTask holdTask;
     private SchedulerAdapter schedulerAdapter = new SchedulerAdapter();
     private CombatStateEngine combatStateEngine;
+    private dev.mythicexpansion.modules.damage.DamageEventGuard damageEventGuard;
 
     public WeaponTriggerListener(
             Plugin plugin,
@@ -68,6 +69,10 @@ public final class WeaponTriggerListener implements Listener {
 
     public void setCombatStateEngine(CombatStateEngine combatStateEngine) {
         this.combatStateEngine = combatStateEngine;
+    }
+
+    public void setDamageEventGuard(dev.mythicexpansion.modules.damage.DamageEventGuard damageEventGuard) {
+        this.damageEventGuard = damageEventGuard;
     }
 
     public void startHoldTask() {
@@ -137,6 +142,13 @@ public final class WeaponTriggerListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onEntityAttack(EntityDamageByEntityEvent event) {
         if (!(event.getDamager() instanceof Player player)) {
+            return;
+        }
+        dev.mythicexpansion.modules.damage.DamageEventGuard guard = this.damageEventGuard;
+        if (guard == null && plugin instanceof dev.mythicexpansion.MythicExpansionPlugin mx && mx.getDamageEngine() != null) {
+            guard = mx.getDamageEngine().getGuard();
+        }
+        if (guard != null && guard.isGuarded(event.getEntity().getUniqueId())) {
             return;
         }
         EntityDamageEvent.DamageCause cause = event.getCause();

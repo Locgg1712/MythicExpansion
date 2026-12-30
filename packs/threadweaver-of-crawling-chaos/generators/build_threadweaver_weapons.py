@@ -856,10 +856,10 @@ def build_eye_seal_athame():
     #  - 1st-person sits bottom-right upright matching image.png (+X rear wings right/behind, -X blood left/front, CLEAR 0.0%)
     #  - GUI frames the dagger diagonally with clean margin
     display = {
-        "thirdperson_righthand": {"rotation": [10, -90, 0], "translation": [0.0, 4.8, 0.8], "scale": [0.86, 0.88, 0.86]},
-        "thirdperson_lefthand":  {"rotation": [10, 90, 0], "translation": [0.0, 4.8, 0.8], "scale": [0.86, 0.88, 0.86]},
-        "firstperson_righthand": {"rotation": [-6, 18, 12], "translation": [-1.6, 2.4, -1.8], "scale": [0.52, 0.54, 0.52]},
-        "firstperson_lefthand":  {"rotation": [-8, -22, -16], "translation": [2.8, 3.2, -1.6], "scale": [0.60, 0.62, 0.60]},
+        "thirdperson_righthand": {"rotation": [18, -90, 0], "translation": [0.0, 5.6, 1.0], "scale": [1.04, 1.06, 1.04]},
+        "thirdperson_lefthand":  {"rotation": [18, 90, 0], "translation": [0.0, 5.6, 1.0], "scale": [1.04, 1.06, 1.04]},
+        "firstperson_righthand": {"rotation": [-4, -18, 8], "translation": [1.2, 11.2, -2.2], "scale": [0.64, 0.66, 0.64]},
+        "firstperson_lefthand":  {"rotation": [-4, 18, -8], "translation": [-1.2, 11.2, -2.2], "scale": [0.64, 0.66, 0.64]},
         "ground":                {"rotation": [0, 0, -45], "translation": [0.0, 4.0, 0.0], "scale": [0.58, 0.58, 0.58]},
         "gui":                   {"rotation": [0, 0, -45], "translation": [-1.0, -1.0, 0.0], "scale": [0.64, 0.64, 0.64]},
         "head":                  {"rotation": [0, 180, 0], "translation": [0.0, 13.0, 7.0], "scale": [1.0, 1.0, 1.0]},
@@ -1106,45 +1106,45 @@ def build_witch_hat():
     uv_buckle_core = atlas.solid(2, 2, hex_rgb("#a81f3c"), emit=True)
 
     # Smooth wide ROUND burgundy velvet brim — ZERO protruding square corners (video 00:02-00:06!)
-    brim_round_lo = make_cube("brim_round_disc_lo", [-6.0, 4.02, -6.0], [22.0, 4.44, 22.0],
+    brim_round_lo = make_cube("brim_round_disc_lo", [-10.0, 3.85, -10.0], [26.0, 4.35, 26.0],
                               all_six_faces({"up": uv_disc_top, "down": uv_disc_bot}))
-    brim_round = make_cube("brim_round_disc", [-6.0, 4.44, -6.0], [22.0, 4.84, 22.0],
+    brim_round = make_cube("brim_round_disc", [-10.0, 4.35, -10.0], [26.0, 4.88, 26.0],
                            all_six_faces({"up": uv_disc_top, "down": uv_disc_bot}))
-    # Tucked strictly inside [3.4..12.6] so zero square corner flange protrudes onto the round brim!
-    collar_0 = make_cube("brim_collar_0", [3.4, 4.72, 3.4], [12.6, 5.20, 12.6],
+    # Tucked strictly inside [3.0..13.0] so zero square corner flange protrudes onto the round brim!
+    collar_0 = make_cube("brim_collar_0", [3.0, 4.72, 3.0], [13.0, 5.20, 13.0],
                          all_six_faces({"up": uv_brim_top, "down": uv_brim_bot}, default_uv=uv_brim_edge))
-    collar_45 = make_cube("brim_collar_45", [3.5, 4.72, 3.5], [12.5, 5.08, 12.5],
+    collar_45 = make_cube("brim_collar_45", [3.1, 4.72, 3.1], [12.9, 5.08, 12.9],
                           all_six_faces({"up": uv_brim_top, "down": uv_brim_bot}, default_uv=uv_brim_edge),
                           origin=[8.0, 4.90, 8.0], rotation=[0, 45, 0])
 
     # Deep wine ribbon hatband + dark bronze buckle & muted deep crimson gem
-    head_wrap = make_cube("head_wrap_band", [3.5, 5.05, 3.5], [12.5, 6.95, 12.5],
+    head_wrap = make_cube("head_wrap_band", [3.2, 5.05, 3.2], [12.8, 6.75, 12.8],
                           all_six_faces({}, default_uv=uv_band))
-    buckle = make_cube("band_buckle", [6.1, 5.12, 2.95], [9.9, 7.12, 3.8],
+    buckle = make_cube("band_buckle", [6.1, 5.10, 2.75], [9.9, 6.95, 3.65],
                        all_six_faces({}, default_uv=uv_buckle))
-    buckle_gem = make_cube("glow_buckle_gem", [7.0, 5.55, 2.78], [9.0, 6.7, 3.32],
+    buckle_gem = make_cube("glow_buckle_gem", [7.0, 5.50, 2.58], [9.0, 6.58, 3.12],
                            all_six_faces({}, default_uv=uv_buckle_core), light_emission=12)
 
-    # Sleek 7-tier smoothly tapered conical spire with vertical đậm→nhạt→đậm tonal gradient
-    t1 = make_cube("crown_seg_1", [3.6, 6.2, 3.6], [12.4, 9.2, 12.4],
+    # Broader, shorter classic RPG conical spire with natural backward tip curve (top Y ~17.4 vs 20.8!)
+    t1 = make_cube("crown_seg_1", [3.2, 6.1, 3.2], [12.8, 8.6, 12.8],
                    all_six_faces({}, default_uv=uv_cr_base))
-    t2 = make_cube("crown_seg_2", [4.2, 8.2, 4.2], [11.8, 11.4, 11.8],
+    t2 = make_cube("crown_seg_2", [3.8, 7.8, 3.9], [12.2, 10.3, 12.1],
                    all_six_faces({}, default_uv=uv_cr_lo))
-    t3 = make_cube("crown_seg_3", [4.8, 10.4, 5.0], [11.2, 13.6, 11.4],
+    t3 = make_cube("crown_seg_3", [4.5, 9.5, 4.8], [11.5, 12.0, 11.7],
                    all_six_faces({}, default_uv=uv_cr_mid),
-                   origin=[8.0, 10.8, 8.2], rotation=[22.5, 0, 0])
-    t4 = make_cube("crown_seg_4", [5.4, 12.6, 6.0], [10.6, 15.8, 11.2],
+                   origin=[8.0, 9.9, 8.2], rotation=[22.5, 0, 0])
+    t4 = make_cube("crown_seg_4", [5.2, 11.1, 5.9], [10.8, 13.5, 11.5],
                    all_six_faces({}, default_uv=uv_cr_mid),
-                   origin=[8.0, 13.0, 8.6], rotation=[22.5, 0, 0])
-    t5 = make_cube("crown_seg_5", [6.0, 14.8, 7.0], [10.0, 17.8, 11.0],
+                   origin=[8.0, 11.5, 8.7], rotation=[22.5, 0, 0])
+    t5 = make_cube("crown_seg_5", [5.9, 12.6, 7.0], [10.1, 14.9, 11.3],
                    all_six_faces({}, default_uv=uv_cr_up),
-                   origin=[8.0, 15.2, 9.0], rotation=[22.5, 0, 0])
-    t6 = make_cube("crown_seg_6", [6.6, 16.6, 8.1], [9.4, 19.6, 10.9],
+                   origin=[8.0, 13.0, 9.2], rotation=[22.5, 0, 0])
+    t6 = make_cube("crown_seg_6", [6.5, 14.0, 8.2], [9.5, 16.2, 11.1],
                    all_six_faces({}, default_uv=uv_cr_tip),
-                   origin=[8.0, 17.0, 9.5], rotation=[45, 0, 0])
-    t_fin = make_cube("crown_tip", [7.25, 18.1, 9.6], [8.75, 20.8, 11.1],
+                   origin=[8.0, 14.4, 9.7], rotation=[45, 0, 0])
+    t_fin = make_cube("crown_tip", [7.2, 15.2, 9.7], [8.8, 17.4, 11.3],
                       all_six_faces({}, default_uv=uv_cr_tip),
-                      origin=[8.0, 18.4, 10.35], rotation=[45, 0, 0])
+                      origin=[8.0, 15.5, 10.5], rotation=[45, 0, 0])
 
     els = [brim_round_lo, brim_round, collar_0, collar_45,
            head_wrap, buckle, buckle_gem, t1, t2, t3, t4, t5, t6, t_fin]
@@ -1158,19 +1158,19 @@ def build_witch_hat():
             {"name": "head_wrap", "origin": [8, 6.0, 8], "children": [
                 head_wrap["uuid"], buckle["uuid"], buckle_gem["uuid"],
             ]},
-            {"name": "crown", "origin": [8, 9.5, 8], "children": [
+            {"name": "crown", "origin": [8, 9.0, 8], "children": [
                 t1["uuid"], t2["uuid"], t3["uuid"], t4["uuid"], t5["uuid"], t6["uuid"], t_fin["uuid"],
             ]},
         ]}
     ]
 
     display = {
-        "head": {"rotation": [0, 0, 0], "translation": [0.0, 9.6, 0.0], "scale": [1.65, 1.65, 1.65]},
-        "gui":  {"rotation": [25, 225, 0], "translation": [0.0, -2.0, 0.0], "scale": [0.62, 0.62, 0.62]},
-        "ground": {"rotation": [0, 0, 0], "translation": [0.0, 2.0, 0.0], "scale": [0.55, 0.55, 0.55]},
-        "fixed": {"rotation": [0, 0, 0], "translation": [0.0, -1.0, 0.0], "scale": [0.75, 0.75, 0.75]},
-        "thirdperson_righthand": {"rotation": [45, 0, 0], "translation": [0.0, 2.0, 2.0], "scale": [0.5, 0.5, 0.5]},
-        "firstperson_righthand": {"rotation": [0, 45, 0], "translation": [0.0, 3.0, 0.0], "scale": [0.5, 0.5, 0.5]},
+        "head": {"rotation": [0, 0, 0], "translation": [0.0, 7.6, 0.0], "scale": [1.72, 1.62, 1.72]},
+        "gui":  {"rotation": [25, 225, 0], "translation": [0.0, -1.6, 0.0], "scale": [0.50, 0.50, 0.50]},
+        "ground": {"rotation": [0, 0, 0], "translation": [0.0, 2.0, 0.0], "scale": [0.45, 0.45, 0.45]},
+        "fixed": {"rotation": [0, 0, 0], "translation": [0.0, -1.0, 0.0], "scale": [0.60, 0.60, 0.60]},
+        "thirdperson_righthand": {"rotation": [45, 0, 0], "translation": [0.0, 2.0, 2.0], "scale": [0.42, 0.42, 0.42]},
+        "firstperson_righthand": {"rotation": [0, 45, 0], "translation": [0.0, 3.0, 0.0], "scale": [0.42, 0.42, 0.42]},
     }
 
     bb = build_bbmodel("tw_cosmetic_witch_hat", 128, 128, els, groups_tree, atlas, display=display)

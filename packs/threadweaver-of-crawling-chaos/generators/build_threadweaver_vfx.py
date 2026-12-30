@@ -668,42 +668,43 @@ def paint_star_flare(size=48, col=GOLD_BRT, core=PURE_WHITE):
 
 
 def paint_spell_circle_disc(size=320):
-    """Crisp high-contrast red/neon-pink ground magic circle (image_4.png)."""
+    """Crisp luminous red/neon-pink ground magic circle with delicate broken rune arcs (yt_17)."""
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     c = size // 2
 
-    def poly_ring(r, n, rot_deg=0, color=CRIM_BRT, w=4):
+    def poly_ring(r, n, rot_deg=0, color=CRIM_BRT, w=3):
         pts = [(c + r * math.cos(math.radians(rot_deg + i * 360 / n)),
                 c + r * math.sin(math.radians(rot_deg + i * 360 / n))) for i in range(n)]
         pts.append(pts[0])
         d.line(pts, fill=(*color, 250), width=w)
 
-    d.ellipse([8, 8, size - 9, size - 9], outline=(*INK_WINE, 215), width=12)
-    d.ellipse([10, 10, size - 11, size - 11], outline=(*hex_rgb("#ff1e42"), 255), width=6)
-    d.ellipse([26, 26, size - 27, size - 27], outline=(*INK_WINE, 200), width=6)
-    d.ellipse([28, 28, size - 29, size - 29], outline=(*PINK_NEON, 248), width=3)
-    for deg in range(0, 360, 30):
+    d.ellipse([9, 9, size - 10, size - 10], outline=(*hex_rgb("#7a0620"), 145), width=7)
+    d.ellipse([11, 11, size - 12, size - 12], outline=(*hex_rgb("#ff2050"), 255), width=4)
+    d.ellipse([26, 26, size - 27, size - 27], outline=(*PINK_NEON, 240), width=2)
+    for deg in range(0, 360, 22):
         ang = math.radians(deg)
         rr = c - 19
         px, py = c + rr * math.cos(ang), c + rr * math.sin(ang)
-        rs = 7 if deg % 90 == 0 else 4
+        rs = 6 if deg % 90 == 0 else 3
         col = GOLD_BRT if deg % 90 == 0 else CRIM_EDGE
         d.polygon([(px, py - rs), (px + rs, py), (px, py + rs), (px - rs, py)], fill=(*col, 255))
-    # Broken concentric ring arcs
-    for st in range(0, 360, 45):
-        d.arc([42, 42, size - 43, size - 43], start=st, end=st + 26, fill=(*CRIM_HOT, 245), width=4)
-    poly_ring(c - 44, 5, -90, INK_WINE, 10)
-    poly_ring(c - 44, 5, -90, hex_rgb("#ff1e42"), 5)
+    # Delicate concentric broken rune arcs (yt_17)
+    for st in range(0, 360, 30):
+        d.arc([38, 38, size - 39, size - 39], start=st, end=st + 18, fill=(*CRIM_HOT, 245), width=3)
+    for st in range(15, 360, 45):
+        d.arc([58, 58, size - 59, size - 59], start=st, end=st + 24, fill=(*PINK_NEON, 235), width=2)
+    poly_ring(c - 44, 5, -90, hex_rgb("#ff1e42"), 4)
+    poly_ring(c - 44, 5, -18, hex_rgb("#ff7098"), 3)
     for deg in (0, 90, 180, 270):
         ang = math.radians(deg)
         ux, uy = math.cos(ang), math.sin(ang)
         nx, ny = -uy, ux
         p0 = (c + (c - 64) * ux, c + (c - 64) * uy)
-        p1 = (c + (c - 22) * ux + 9 * nx, c + (c - 22) * uy + 9 * ny)
-        p2 = (c + (c - 2) * ux, c + (c - 2) * uy)
-        p3 = (c + (c - 22) * ux - 9 * nx, c + (c - 22) * uy - 9 * ny)
-        d.polygon([p0, p1, p2, p3], fill=(*CRIM_HOT, 240), outline=(*INK_WINE, 240))
+        p1 = (c + (c - 22) * ux + 6 * nx, c + (c - 22) * uy + 6 * ny)
+        p2 = (c + (c - 4) * ux, c + (c - 4) * uy)
+        p3 = (c + (c - 22) * ux - 6 * nx, c + (c - 22) * uy - 6 * ny)
+        d.polygon([p0, p1, p2, p3], fill=(*CRIM_HOT, 235))
     return img
 
 
@@ -713,53 +714,50 @@ def paint_inner_rune_disc(size=192):
     d = ImageDraw.Draw(img)
     c = size // 2
 
-    def poly_ring(r, n, rot_deg=0, color=CRIM_HOT, w=4):
+    def poly_ring(r, n, rot_deg=0, color=CRIM_HOT, w=3):
         pts = [(c + r * math.cos(math.radians(rot_deg + i * 360 / n)),
                 c + r * math.sin(math.radians(rot_deg + i * 360 / n))) for i in range(n)]
         pts.append(pts[0])
         d.line(pts, fill=(*color, 250), width=w)
 
-    d.ellipse([6, 6, size - 7, size - 7], outline=(*INK_WINE, 220), width=8)
-    d.ellipse([8, 8, size - 9, size - 9], outline=(*PINK_NEON, 252), width=4)
-    poly_ring(c - 16, 3, -90, hex_rgb("#ff1e42"), 5)
-    poly_ring(c - 16, 3, 90, GOLD_BRT, 4)
-    d.polygon([(c, c - 30), (c + 34, c), (c, c + 30), (c - 34, c)], outline=(*GOLD_CREAM, 255), width=4)
+    d.ellipse([8, 8, size - 9, size - 9], outline=(*PINK_NEON, 248), width=3)
+    poly_ring(c - 16, 3, -90, hex_rgb("#ff1e42"), 4)
+    poly_ring(c - 16, 3, 90, GOLD_BRT, 3)
+    d.polygon([(c, c - 30), (c + 34, c), (c, c + 30), (c - 34, c)], outline=(*GOLD_CREAM, 255), width=3)
     d.ellipse([c - 13, c - 20, c + 13, c + 20], fill=(*INK_VOID, 255), outline=(*GOLD_BRT, 255), width=3)
     d.rectangle([c - 3, c - 10, c + 3, c + 10], fill=(*hex_rgb("#ff1e42"), 255))
     return img
 
 
 def paint_outer_god_floor(size=256):
-    """Mottled swirling purple-mauve/dusty-rose/pale-cream void swamp disc with THICK neon-pink rim (image_6.png!)."""
+    """Mottled swirling purple-mauve/dusty-rose/pale-cream void swamp disc with THICK neon-pink rim (yt_19/yt_20!)."""
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     c = size // 2
-    VOID_DK_P = hex_rgb("#562745")
-    DUSTY_ROSE = hex_rgb("#8d4e6b")
-    CREAM_PINK = hex_rgb("#ebd2d8")
-    NEON_RIM = hex_rgb("#ff2a85")
-    NEON_HI = hex_rgb("#ffc0dd")
+    VOID_DK_P = hex_rgb("#482040")
+    DUSTY_ROSE = hex_rgb("#8c4f72")
+    CREAM_PINK = hex_rgb("#f0d4dc")
+    NEON_RIM = hex_rgb("#ff267e")
+    NEON_HI = hex_rgb("#ffd4e8")
     # Solid void swamp base
-    d.ellipse([3, 3, size - 4, size - 4], fill=(*VOID_DK_P, 248), outline=(*INK_WINE, 255), width=5)
-    # Thick glowing neon-pink outer rim
-    d.ellipse([6, 6, size - 7, size - 7], outline=(*NEON_RIM, 255), width=13)
-    d.ellipse([12, 12, size - 13, size - 13], outline=(*NEON_HI, 255), width=5)
-    d.ellipse([18, 18, size - 19, size - 19], fill=(*VOID_DK_P, 245))
-    # Mottled swirling dusty-rose & pale cream-pink blotch arcs (pixel-art swamp look from image_6.png)
+    d.ellipse([3, 3, size - 4, size - 4], fill=(*VOID_DK_P, 252))
+    # Thick blazing neon-pink outer rim
+    d.ellipse([5, 5, size - 6, size - 6], outline=(*NEON_RIM, 255), width=15)
+    d.ellipse([11, 11, size - 12, size - 12], outline=(*NEON_HI, 255), width=5)
+    d.ellipse([18, 18, size - 19, size - 19], fill=(*VOID_DK_P, 248))
+    # Mottled swirling dusty-rose & pale cream-pink blotch arcs
     for start, r_arc, w_arc, col in (
-        (15, 92, 16, DUSTY_ROSE), (110, 90, 14, CREAM_PINK), (205, 94, 16, DUSTY_ROSE), (295, 88, 12, CREAM_PINK),
-        (50, 68, 15, CREAM_PINK), (155, 66, 16, DUSTY_ROSE), (255, 68, 14, CREAM_PINK),
-        (20, 44, 12, DUSTY_ROSE), (130, 42, 11, CREAM_PINK), (235, 45, 13, DUSTY_ROSE),
+        (15, 92, 18, DUSTY_ROSE), (105, 90, 16, CREAM_PINK), (200, 94, 18, DUSTY_ROSE), (290, 88, 15, CREAM_PINK),
+        (45, 68, 16, CREAM_PINK), (150, 66, 17, DUSTY_ROSE), (250, 68, 16, CREAM_PINK),
+        (18, 44, 13, DUSTY_ROSE), (125, 42, 13, CREAM_PINK), (230, 45, 14, DUSTY_ROSE),
     ):
-        d.arc([c - r_arc, c - r_arc, c + r_arc, c + r_arc], start=start, end=start + 54, fill=(*col, 245), width=w_arc)
-    # Organic angular stepped pixel patches
+        d.arc([c - r_arc, c - r_arc, c + r_arc, c + r_arc], start=start, end=start + 62, fill=(*col, 248), width=w_arc)
     for px, py, sz, col in (
-        (-54, -36, 18, CREAM_PINK), (44, -46, 16, DUSTY_ROSE), (-48, 42, 14, DUSTY_ROSE),
-        (56, 30, 18, CREAM_PINK), (-16, -68, 14, CREAM_PINK), (18, 64, 16, DUSTY_ROSE),
+        (-54, -36, 20, CREAM_PINK), (44, -46, 18, DUSTY_ROSE), (-48, 42, 16, DUSTY_ROSE),
+        (56, 30, 20, CREAM_PINK), (-16, -68, 16, CREAM_PINK), (18, 64, 18, DUSTY_ROSE),
     ):
-        d.rectangle([c + px - sz, c + py - sz // 2, c + px + sz, c + py + sz // 2], fill=(*col, 240))
-    # Glowing center ritual pool
-    d.ellipse([c - 26, c - 26, c + 26, c + 26], fill=(*CREAM_PINK, 250), outline=(*NEON_RIM, 255), width=5)
+        d.rectangle([c + px - sz, c + py - sz // 2, c + px + sz, c + py + sz // 2], fill=(*col, 244))
+    d.ellipse([c - 26, c - 26, c + 26, c + 26], fill=(*CREAM_PINK, 255), outline=(*NEON_RIM, 255), width=6)
     d.ellipse([c - 10, c - 10, c + 10, c + 10], fill=(*GOLD_CREAM, 255), outline=(*INK_VOID, 255), width=3)
     return img
 
@@ -769,42 +767,44 @@ def paint_summon_circle_under(size=160):
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     c = size // 2
-    d.ellipse([4, 4, size - 5, size - 5], fill=(*hex_rgb("#260820"), 225), outline=(*hex_rgb("#ff1e42"), 255), width=6)
-    d.ellipse([14, 14, size - 15, size - 15], outline=(*GOLD_BRT, 245), width=3)
+    d.ellipse([4, 4, size - 5, size - 5], fill=(*hex_rgb("#260820"), 235), outline=(*hex_rgb("#ff2058"), 255), width=6)
+    d.ellipse([14, 14, size - 15, size - 15], outline=(*GOLD_BRT, 250), width=3)
     for deg in range(0, 360, 60):
         ang = math.radians(deg)
         x0, y0 = c + 16 * math.cos(ang), c + 16 * math.sin(ang)
         x1, y1 = c + (c - 16) * math.cos(ang), c + (c - 16) * math.sin(ang)
-        d.line([(x0, y0), (x1, y1)], fill=(*hex_rgb("#ff1e68"), 235), width=3)
+        d.line([(x0, y0), (x1, y1)], fill=(*hex_rgb("#ff1e68"), 240), width=3)
     pts_a = [(c + (c - 24) * math.cos(math.radians(-90 + i * 120)),
               c + (c - 24) * math.sin(math.radians(-90 + i * 120))) for i in range(3)]
     pts_a.append(pts_a[0])
     pts_b = [(c + (c - 24) * math.cos(math.radians(90 + i * 120)),
               c + (c - 24) * math.sin(math.radians(90 + i * 120))) for i in range(3)]
     pts_b.append(pts_b[0])
-    d.line(pts_a, fill=(*hex_rgb("#ff88b8"), 250), width=4)
-    d.line(pts_b, fill=(*hex_rgb("#ff1e42"), 250), width=4)
+    d.line(pts_a, fill=(*hex_rgb("#ff9ac4"), 255), width=4)
+    d.line(pts_b, fill=(*hex_rgb("#ff1e42"), 255), width=4)
     d.ellipse([c - 14, c - 14, c + 14, c + 14], fill=(*INK_VOID, 255), outline=(*GOLD_CREAM, 255), width=3)
     return img
 
 
 def paint_orbital_eye_ring(size=192):
-    """Continuous razor-thin glowing crimson-pink orbital circle with 4 crisp square-eye nodes (image_6.png!)."""
+    """Bold glowing neon-pink planetary chain ring with 8 crisp glowing square nodes (yt_20!)."""
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     c = size * 0.5
-    r = size * 0.44
+    r = size * 0.43
     bbox = [int(c - r), int(c - r), int(c + r), int(c + r)]
-    d.ellipse(bbox, outline=(*INK_WINE, 210), width=7)
-    d.ellipse(bbox, outline=(*hex_rgb("#ff1e68"), 255), width=4)
-    d.ellipse(bbox, outline=(*hex_rgb("#ffd8e4"), 255), width=1)
-    # 4 crisp square-eye nodes on the perimeter
-    for ang_deg in (0, 90, 180, 270):
+    d.ellipse(bbox, outline=(*hex_rgb("#ff2070"), 255), width=7)
+    d.ellipse(bbox, outline=(*hex_rgb("#ffd6e8"), 255), width=2)
+    # 8 bright glowing square chain-eye nodes around the orbit (yt_20!)
+    for ang_deg in range(0, 360, 45):
         rad = math.radians(ang_deg)
         ex, ey = int(c + math.cos(rad) * r), int(c + math.sin(rad) * r)
-        d.rectangle([ex - 8, ey - 8, ex + 8, ey + 8], fill=(*INK_WINE, 255), outline=(*hex_rgb("#ff1e68"), 255), width=2)
-        d.rectangle([ex - 5, ey - 5, ex + 5, ey + 5], fill=(*hex_rgb("#ff88b8"), 255))
-        d.rectangle([ex - 3, ey - 3, ex + 3, ey + 3], fill=(*INK_VOID, 255))
+        sz = 10 if ang_deg % 90 == 0 else 7
+        d.rectangle([ex - sz, ey - sz, ex + sz, ey + sz], fill=(*hex_rgb("#ff2070"), 255), outline=(*hex_rgb("#ffd6e8"), 255), width=2)
+        inner = max(3, sz - 4)
+        d.rectangle([ex - inner, ey - inner, ex + inner, ey + inner], fill=(*hex_rgb("#1c0618"), 255))
+        if sz >= 10:
+            d.rectangle([ex - 2, ey - 2, ex + 2, ey + 2], fill=(*hex_rgb("#ffe090"), 255))
     return img
 
 
@@ -1233,14 +1233,14 @@ def paint_eldritch_wing_blade(w=128, h=64):
         (w - 1, 30), (w - 1, 52), (102, 54), (86, 44), (68, 49), (56, 36),
         (36, 40), (26, 26), (12, 22), (1, 5), (20, 7), (48, 8), (80, 14), (110, 22),
     ]
-    d.polygon(pts_out, fill=(*hex_rgb("#36020e"), 255))
+    d.polygon(pts_out, fill=(*hex_rgb("#980a28"), 255))
     pts_mid = [
         (w - 1, 33), (w - 1, 48), (100, 50), (84, 41), (66, 45), (54, 33),
         (35, 36), (25, 23), (14, 19), (5, 7), (22, 9), (48, 11), (78, 17), (108, 25),
     ]
     d.polygon(pts_mid, fill=(*hex_rgb("#e81438"), 255))
     # Deep wine inner shadow band along concave bottom belly
-    d.polygon([(w - 1, 42), (100, 48), (80, 40), (66, 43), (52, 33), (76, 35)], fill=(*hex_rgb("#6e081a"), 255))
+    d.polygon([(w - 1, 42), (100, 48), (80, 40), (66, 43), (52, 33), (76, 35)], fill=(*hex_rgb("#b21032"), 255))
     # Hot coral-pink leading edge highlight
     d.line([(w - 1, 34), (106, 25), (78, 17), (48, 11), (22, 9), (7, 8)], fill=(*hex_rgb("#ff5a78"), 255), width=3)
     return img
@@ -1256,7 +1256,7 @@ def paint_eldritch_wing_curled(w=128, h=72):
         (20, 34), (21, 30), (14, 30), (11, 37), (16, 48), (36, 51),
         (68, 46), (98, 32), (w - 4, 18),
     ]
-    d.polygon(pts_out, fill=(*hex_rgb("#36020e"), 255))
+    d.polygon(pts_out, fill=(*hex_rgb("#980a28"), 255))
     pts_mid = [
         (w - 1, 19), (w - 1, 35), (100, 48), (71, 58), (39, 61), (17, 55),
         (7, 42), (9, 30), (16, 25), (25, 29), (25, 36), (18, 39), (16, 36),
@@ -1689,25 +1689,30 @@ def build_sigil_scroll():
     uv_trail = atlas.add(paint_sigil_trail(24, 96), emit_lum=135, emit_red=190)
     uv_ring = atlas.add(paint_thin_ring(96, color=hex_rgb("#fff0d4"), rim=hex_rgb("#e89a68"), width=2), emit_lum=115, emit_red=185)
 
-    # Clean 2-card single orbiting band around target (ZERO bulky 9-card pile — matches video 00:19-00:23!)
+    # 3 distinct vertical tiers of orbiting ofuda cards (tier_1 -> tier_2 -> tier_3!) matching yt_05
     els = []
     orbit_tiers = []
-    t_els = []
-    R = 8.8
-    for ci in range(2):
-        ang = math.radians(ci * 180.0)
-        cx, cz = math.cos(ang) * R, math.sin(ang) * R
-        yaw = -math.degrees(ang) + 90.0
-        c_plane = plane_z(f"orbit_card_t0_{ci}", cx - 2.0, 7.6, cx + 2.0, 14.8, cz, uv_card,
-                          origin=[cx, 11.2, cz], rotation=[8, yaw, 6 if ci == 0 else -6], emit=13)
-        els.append(c_plane)
-        t_els.append(c_plane["uuid"])
-    orbit_tiers.append({"name": "orbit_tier_0", "origin": [0, 11.2, 0], "children": t_els})
+    tier_specs = [
+        (0, 11.0, 9.0, 0.0, 8),
+        (1, 16.0, 10.2, 60.0, -10),
+        (2, 6.2, 9.6, 120.0, 10),
+    ]
+    for ti, ty, R, ang_off, tilt in tier_specs:
+        t_els = []
+        for ci in range(2):
+            ang = math.radians(ang_off + ci * 180.0)
+            cx, cz = math.cos(ang) * R, math.sin(ang) * R
+            yaw = -math.degrees(ang) + 90.0
+            c_plane = plane_z(f"orbit_card_t{ti}_{ci}", cx - 2.1, ty - 3.6, cx + 2.1, ty + 3.6, cz, uv_card,
+                              origin=[cx, ty, cz], rotation=[tilt, yaw, 8 if ci == 0 else -8], emit=14)
+            els.append(c_plane)
+            t_els.append(c_plane["uuid"])
+        orbit_tiers.append({"name": f"orbit_tier_{ti}", "origin": [0, ty, 0], "children": t_els})
 
-    # 3 crisp thin cream-gold spiral rings rising smoothly along target torso (video 00:19, 00:31!)
+    # 3 crisp thin cream-gold spiral rings rising smoothly along target torso (yt_05!)
     ring_nodes = []
-    for i, (yy, rr) in enumerate(((4.2, 8.8), (9.8, 8.8), (15.4, 8.8))):
-        re_ = plane_y(f"spiral_ring_{i}", -rr, -rr, rr, rr, yy, uv_ring, emit=14)
+    for i, (yy, rr) in enumerate(((4.2, 9.2), (10.2, 9.6), (16.0, 9.2))):
+        re_ = plane_y(f"spiral_ring_{i}", -rr, -rr, rr, rr, yy, uv_ring, emit=15)
         els.append(re_)
         ring_nodes.append({"name": f"spiral_ring_{i}", "origin": [0, yy, 0], "children": [re_["uuid"]]})
 
@@ -1716,19 +1721,28 @@ def build_sigil_scroll():
         {"name": "spiral_rings", "origin": [0, 11, 0], "children": ring_nodes},
     ]}]
 
-    tr_imp = {
-        "orbit_tier_0": {
-            "scale": [kf(0.0, [0.72, 0.72, 0.72]), kf(0.25, [1.02, 1.02, 1.02]), kf(0.95, [0.98, 0.98, 0.98]), kf(1.20, [0.72, 0.72, 0.72])],
-            "rotation": [kf(0.0, [0, 0, 0], "linear"), kf(0.60, [0, 180, 0], "linear"), kf(1.20, [0, 360, 0], "linear")],
-        },
-    }
-    for i in range(3):
-        dy = (i - 1) * 3.6
-        tr_imp[f"spiral_ring_{i}"] = {
-            "position": [kf(0.0, [0, -dy, 0]), kf(0.60, [0, dy, 0]), kf(1.20, [0, -dy, 0])],
-            "rotation": [kf(0.0, [0, 0, 0], "linear"), kf(0.60, [0, 180, 0], "linear"), kf(1.20, [0, 360, 0], "linear")],
-            "scale": [kf(0.0, [0.80, 1, 0.80]), kf(0.30, [1.05, 1, 1.05]), kf(0.90, [1.00, 1, 1.00]), kf(1.20, [0.80, 1, 0.80])],
-        }
+    def make_tier_anim(count):
+        tr = {}
+        for ti in range(3):
+            if ti < count:
+                sgn = 1 if ti % 2 == 0 else -1
+                tr[f"orbit_tier_{ti}"] = {
+                    "scale": [kf(0.0, [0.95, 0.95, 0.95]), kf(0.60, [1.05, 1.05, 1.05]), kf(1.20, [0.95, 0.95, 0.95])],
+                    "rotation": [kf(0.0, [0, 0, 0], "linear"), kf(0.60, [0, sgn * 180, 0], "linear"), kf(1.20, [0, sgn * 360, 0], "linear")],
+                }
+            else:
+                tr[f"orbit_tier_{ti}"] = {"scale": [kf(0.0, [0, 0, 0], "step"), kf(1.20, [0, 0, 0], "step")]}
+        for i in range(3):
+            if i < count:
+                dy = (i - 1) * 3.0
+                tr[f"spiral_ring_{i}"] = {
+                    "position": [kf(0.0, [0, -dy, 0]), kf(0.60, [0, dy, 0]), kf(1.20, [0, -dy, 0])],
+                    "rotation": [kf(0.0, [0, 0, 0], "linear"), kf(0.60, [0, 180, 0], "linear"), kf(1.20, [0, 360, 0], "linear")],
+                    "scale": [kf(0.0, [0.90, 1, 0.90]), kf(0.60, [1.08, 1, 1.08]), kf(1.20, [0.90, 1, 0.90])],
+                }
+            else:
+                tr[f"spiral_ring_{i}"] = {"scale": [kf(0.0, [0, 0, 0], "step"), kf(1.20, [0, 0, 0], "step")]}
+        return tr
 
     # Centered flying single talisman card at origin (0, 0, 0) so TW_FlyingSigil uses up=0.0 cleanly!
     fc_card = plane_y("fly_sigil_card", -2.4, -5.4, 2.4, 5.4, 0.0, uv_card, emit=14)
@@ -1737,7 +1751,10 @@ def build_sigil_scroll():
     fc_anim = {"fly_sigil": {"rotation": [kf(0.0, [0, 0, -8]), kf(0.30, [0, 0, 8]), kf(0.60, [0, 0, -8])]}}
     save_vfx_bbmodel("tw_flying_sigil", atlas, [fc_card, fc_trail], fc_tree, [("flight", 0.60, "loop", fc_anim)])
     save_vfx_bbmodel("tw_vfx_sigil_scroll", atlas, els, tree, [
-        ("impact_rings", 1.20, "loop", tr_imp),
+        ("tier_1", 1.20, "loop", make_tier_anim(1)),
+        ("tier_2", 1.20, "loop", make_tier_anim(2)),
+        ("tier_3", 1.20, "loop", make_tier_anim(3)),
+        ("impact_rings", 1.20, "loop", make_tier_anim(1)),
     ])
 
 
@@ -1808,33 +1825,33 @@ def build_crow_hex():
     mark_s = plane_x("vfx_hex_mark_s", 9.9, -4.8, 19.5, 4.8, 0.0, uv_mark, emit=15)
     els.extend([mark_f, mark_s])
 
-    # Detonation vortex: 6 BOLD sweeping feathered crimson crescent arcs + 4 pixel 4-point white-red stars!
+    # Detonation vortex: 8 BOLD sweeping feathered crimson crescent arcs + 4 pixel 4-point white-red stars!
     s_nodes = []
-    for i in range(6):
-        yaw = i * 60.0
+    for i in range(8):
+        yaw = i * 45.0
         rad = math.radians(yaw)
-        cx, cz = math.sin(rad) * 5.2, math.cos(rad) * 5.2
-        pitch = 22.0 if i % 2 == 0 else -22.0
-        roll = 16.0 if (i // 2) % 2 == 0 else -16.0
-        sl = plane_z(f"vfx_det_slash_{i}", cx - 15.5, 5.15 + (i % 2) * 1.4, cx + 15.5, 15.65 + (i % 2) * 1.4, cz, uv_slash,
-                     origin=[cx, 10.4 + (i % 2) * 1.4, cz], rotation=[pitch, yaw, roll], emit=15)
+        cx, cz = math.sin(rad) * 5.8, math.cos(rad) * 5.8
+        pitch = 26.0 if i % 2 == 0 else -26.0
+        roll = 18.0 if (i // 2) % 2 == 0 else -18.0
+        sl = plane_z(f"vfx_det_slash_{i}", cx - 18.0, 4.4 + (i % 3) * 1.6, cx + 18.0, 16.4 + (i % 3) * 1.6, cz, uv_slash,
+                     origin=[cx, 10.4 + (i % 3) * 1.6, cz], rotation=[pitch, yaw, roll], emit=15)
         els.append(sl)
         s_nodes.append({"name": f"vfx_det_slash_{i}", "origin": [0, 10.0, 0], "children": [sl["uuid"]]})
 
     st_nodes = []
     for i in range(4):
         ang = math.radians(i * 90.0 + 45.0)
-        sx, sz = math.cos(ang) * 10.5, math.sin(ang) * 10.5
-        sy = 12.5 if i % 2 == 0 else 8.2
-        st = plane_z(f"vfx_det_star_{i}", sx - 3.2, sy - 3.2, sx + 3.2, sy + 3.2, sz, uv_star,
+        sx, sz = math.cos(ang) * 12.0, math.sin(ang) * 12.0
+        sy = 13.0 if i % 2 == 0 else 8.0
+        st = plane_z(f"vfx_det_star_{i}", sx - 3.8, sy - 3.8, sx + 3.8, sy + 3.8, sz, uv_star,
                      origin=[sx, sy, sz], rotation=[0, -i * 90.0, 0], emit=15)
         els.append(st)
         st_nodes.append({"name": f"vfx_det_star_{i}", "origin": [sx, sy, sz], "children": [st["uuid"]]})
 
-    core_z = plane_z("vfx_det_core_z", -4.4, 5.6, 4.4, 14.4, 0.0, uv_star, emit=15)
-    core_x = plane_x("vfx_det_core_x", 5.6, -4.4, 14.4, 4.4, 0.0, uv_star, emit=15)
+    core_z = plane_z("vfx_det_core_z", -5.2, 4.8, 5.2, 15.2, 0.0, uv_star, emit=15)
+    core_x = plane_x("vfx_det_core_x", 4.8, -5.2, 15.2, 5.2, 0.0, uv_star, emit=15)
     det_eye_core = cube("vfx_det_eye_core", [-5.4, 4.6, -5.4], [5.4, 15.4, 5.4], six_faces(default_uv=uv_det_eye), light_emission=15)
-    det_ring = plane_y("vfx_det_ground_ring", -18.0, -18.0, 18.0, 18.0, 0.4, uv_det_ring, emit=15)
+    det_ring = plane_y("vfx_det_ground_ring", -20.0, -20.0, 20.0, 20.0, 0.4, uv_det_ring, emit=15)
     els.extend([core_z, core_x, det_eye_core, det_ring])
 
     tree = [{"name": "root", "origin": [0, 10, 0], "children": [
@@ -1878,29 +1895,28 @@ def build_crow_hex():
         "hex_mark": {
             "position": [kf(0.0, [0, 0, 0]), kf(0.50, [0, 1.8, 0]), kf(1.00, [0, 0, 0])],
             "rotation": [kf(0.0, [0, 0, 0]), kf(0.50, [0, 180, 0]), kf(1.00, [0, 360, 0])],
-            "scale": [kf(0.0, [0.95, 0.95, 0.95]), kf(0.50, [1.14, 1.14, 1.14]), kf(1.00, [0.95, 0.95, 0.95])],
+            "scale": [kf(0.0, [1.0, 1.0, 1.0]), kf(0.50, [1.22, 1.22, 1.22]), kf(1.00, [1.0, 1.0, 1.0])],
         },
     }
-    # Smooth collapse at 0.55s -> 0.0 at 0.65s (ZERO orphan single-pixel frame!)
+    # Extended 0.85s readable vortex burst (yt_08!) -> crisp collapse to 0.0
     tr_det = {
-        "crow_core": {"scale": [kf(0.0, [0.95, 0.95, 0.95]), kf(0.10, [0.30, 0.30, 0.30]),
-                                kf(0.15, [0, 0, 0], "step"), kf(0.65, [0, 0, 0], "step")]},
-        "launch_splash": {"scale": [kf(0.0, [0, 0, 0], "step"), kf(0.65, [0, 0, 0], "step")]},
-        "hex_mark": {"scale": [kf(0.0, [1.0, 1.0, 1.0]), kf(0.10, [1.15, 1.15, 1.15]),
-                               kf(0.20, [0, 0, 0], "step"), kf(0.65, [0, 0, 0], "step")]},
+        "crow_core": {"scale": [kf(0.0, [0, 0, 0], "step"), kf(0.85, [0, 0, 0], "step")]},
+        "launch_splash": {"scale": [kf(0.0, [0, 0, 0], "step"), kf(0.85, [0, 0, 0], "step")]},
+        "hex_mark": {"scale": [kf(0.0, [1.0, 1.0, 1.0]), kf(0.10, [1.25, 1.25, 1.25]),
+                               kf(0.20, [0, 0, 0], "step"), kf(0.85, [0, 0, 0], "step")]},
         "detonate_vortex": {
-            "scale": [kf(0.0, [0.48, 0.48, 0.48]), kf(0.10, [1.45, 1.25, 1.45]),
-                      kf(0.20, [2.35, 1.90, 2.35]), kf(0.40, [2.05, 1.55, 2.05]),
-                      kf(0.55, [0.55, 0.48, 0.55]), kf(0.65, [0.0, 0.0, 0.0])],
-            "rotation": [kf(0.0, [0, 0, 0]), kf(0.20, [0, 110, 0]), kf(0.65, [0, 320, 0])],
+            "scale": [kf(0.0, [0.55, 0.55, 0.55]), kf(0.15, [1.85, 1.45, 1.85]),
+                      kf(0.35, [2.75, 2.05, 2.75]), kf(0.60, [2.35, 1.75, 2.35]),
+                      kf(0.75, [0.75, 0.55, 0.75]), kf(0.85, [0.0, 0.0, 0.0])],
+            "rotation": [kf(0.0, [0, 0, 0]), kf(0.35, [0, 165, 0]), kf(0.85, [0, 380, 0])],
         },
         "det_eye_pop": {
-            "scale": [kf(0.0, [0.2, 0.2, 0.2]), kf(0.10, [1.25, 1.25, 1.25]),
-                      kf(0.30, [1.05, 1.05, 1.05]), kf(0.50, [0.0, 0.0, 0.0])],
+            "scale": [kf(0.0, [0.25, 0.25, 0.25]), kf(0.15, [1.35, 1.35, 1.35]),
+                      kf(0.50, [1.10, 1.10, 1.10]), kf(0.75, [0.0, 0.0, 0.0]), kf(0.85, [0.0, 0.0, 0.0])],
         },
         "det_ground_ring": {
-            "scale": [kf(0.0, [0.2, 1.0, 0.2]), kf(0.20, [1.55, 1.0, 1.55]),
-                      kf(0.45, [1.75, 1.0, 1.75]), kf(0.65, [0.0, 1.0, 0.0])],
+            "scale": [kf(0.0, [0.3, 1.0, 0.3]), kf(0.25, [1.75, 1.0, 1.75]),
+                      kf(0.65, [2.05, 1.0, 2.05]), kf(0.85, [0.0, 1.0, 0.0])],
         },
     }
     tr_launch_wave = {
@@ -1909,26 +1925,26 @@ def build_crow_hex():
         "detonate_vortex": hide(0.45),
         "launch_splash": {
             "position": [kf(0.0, [0, 0, 4.0]), kf(0.20, [0, 0, -6.0]), kf(0.45, [0, 0, -14.0])],
-            "scale": [kf(0.0, [0.5, 0.5, 0.5]), kf(0.15, [1.85, 1.45, 1.85]),
-                      kf(0.30, [1.55, 1.2, 1.55]), kf(0.45, [0.0, 0.0, 0.0])],
+            "scale": [kf(0.0, [0.55, 0.55, 0.55]), kf(0.15, [1.95, 1.50, 1.95]),
+                      kf(0.30, [1.60, 1.25, 1.60]), kf(0.45, [0.0, 0.0, 0.0])],
         },
     }
-    for i in range(6):
-        t0 = q20((i % 3) * 0.05 + 0.05)
+    for i in range(8):
+        t0 = q20((i % 4) * 0.05 + 0.05)
         tr_det[f"vfx_det_slash_{i}"] = {
-            "scale": [kf(0.0, [0.45, 0.45, 0.45]), kf(q20(t0 + 0.10), [1.22, 1.22, 1.22]),
-                      kf(0.55, [0.72, 0.72, 0.72]), kf(0.65, [0.0, 0.0, 0.0])],
+            "scale": [kf(0.0, [0.45, 0.45, 0.45]), kf(q20(t0 + 0.10), [1.30, 1.30, 1.30]),
+                      kf(0.70, [0.85, 0.85, 0.85]), kf(0.85, [0.0, 0.0, 0.0])],
         }
     for i in range(4):
         tr_det[f"vfx_det_star_{i}"] = {
-            "scale": [kf(0.0, [0.25, 0.25, 0.25]), kf(q20(0.10 + i * 0.05), [1.28, 1.28, 1.28]),
-                      kf(0.55, [0.65, 0.65, 0.65]), kf(0.65, [0.0, 0.0, 0.0])],
+            "scale": [kf(0.0, [0.25, 0.25, 0.25]), kf(q20(0.10 + i * 0.05), [1.35, 1.35, 1.35]),
+                      kf(0.70, [0.78, 0.78, 0.78]), kf(0.85, [0.0, 0.0, 0.0])],
         }
 
     save_vfx_bbmodel("tw_vfx_crow_hex", atlas, els, tree, [
         ("flight", 0.50, "loop", tr_flight),
         ("hex_mark_loop", 1.00, "loop", tr_mark),
-        ("detonate", 0.65, "once", tr_det),
+        ("detonate", 0.85, "once", tr_det),
         ("launch_wave", 0.45, "once", tr_launch_wave),
     ])
 
@@ -2013,67 +2029,67 @@ def build_eldritch_elixirs():
         els.extend([fc, fn, fk])
         flask_els.extend([fc["uuid"], fn["uuid"], fk["uuid"]])
 
-    # Burst 1: Cyan Ice Crystal Cluster + pale-cyan cracked frost puddle
-    ice_patch = plane_y("ice_frost_patch", -14.5, -14.5, 14.5, 14.5, 0.3, uv_frost, emit=12)
+    # Burst 1: Cyan Ice Crystal Cluster + larger pale-cyan cracked frost puddle (yt_10!)
+    ice_patch = plane_y("ice_frost_patch", -17.0, -17.0, 17.0, 17.0, 0.3, uv_frost, emit=14)
     ice_nodes = []
-    heights = [12.0, 8.6, 14.4, 7.8, 13.2, 9.8]
+    heights = [14.5, 10.6, 17.0, 9.8, 15.6, 11.8]
     tilts = [34.0, 42.0, 26.0, 44.0, 30.0, 38.0]
     for i in range(6):
         ang = math.radians(i * 60.0 + (8 if i % 2 else -5))
-        cx, cz = math.cos(ang) * (8.6 + (i % 2) * 1.4), math.sin(ang) * (8.6 + (i % 2) * 1.4)
+        cx, cz = math.cos(ang) * (10.2 + (i % 2) * 1.6), math.sin(ang) * (10.2 + (i % 2) * 1.6)
         h_tot = heights[i]
         h1, h2 = h_tot * 0.44, h_tot * 0.78
         t_deg = tilts[i]
         rx, rz = math.sin(ang) * t_deg, -math.cos(ang) * t_deg
-        sp_base = cube(f"ice_base_{i}", [cx - 1.5, 0.0, cz - 1.5], [cx + 1.5, h1, cz + 1.5],
-                       six_faces(default_uv=uv_ice), origin=[cx, 0.4, cz], rotation=[rx, 0, rz], light_emission=10)
-        sp_mid = cube(f"ice_mid_{i}", [cx - 0.95, h1 - 0.8, cz - 0.95], [cx + 0.95, h2, cz + 0.95],
-                      six_faces(default_uv=uv_ice), origin=[cx, 0.4, cz], rotation=[rx, 0, rz], light_emission=13)
-        sp_tip = cube(f"ice_tip_{i}", [cx - 0.45, h2 - 0.8, cz - 0.45], [cx + 0.45, h_tot, cz + 0.45],
+        sp_base = cube(f"ice_base_{i}", [cx - 1.7, 0.0, cz - 1.7], [cx + 1.7, h1, cz + 1.7],
+                       six_faces(default_uv=uv_ice), origin=[cx, 0.4, cz], rotation=[rx, 0, rz], light_emission=12)
+        sp_mid = cube(f"ice_mid_{i}", [cx - 1.05, h1 - 0.8, cz - 1.05], [cx + 1.05, h2, cz + 1.05],
+                      six_faces(default_uv=uv_ice), origin=[cx, 0.4, cz], rotation=[rx, 0, rz], light_emission=14)
+        sp_tip = cube(f"ice_tip_{i}", [cx - 0.50, h2 - 0.8, cz - 0.50], [cx + 0.50, h_tot, cz + 0.50],
                       six_faces(default_uv=uv_ice), origin=[cx, 0.4, cz], rotation=[rx, 0, rz], light_emission=15)
         els.extend([sp_base, sp_mid, sp_tip])
         ice_nodes.append({"name": f"ice_{i}", "origin": [cx, 0.4, cz], "children": [sp_base["uuid"], sp_mid["uuid"], sp_tip["uuid"]]})
     els.append(ice_patch)
 
-    # Burst 2: FILLED glowing crimson-magenta blood pool + raised bubbling crimson mound + outward crest (yt_12!)
-    rb_ring = plane_y("red_blood_pool", -13.5, -13.5, 13.5, 13.5, 0.32, uv_red_pool, emit=15)
-    rb_mound_1 = cube("red_blood_mound_1", [-6.5, 0.25, -6.5], [6.5, 1.9, 6.5],
+    # Burst 2: FILLED glowing crimson-magenta blood pool + raised cylindrical shockwave ring (yt_12!)
+    rb_ring = plane_y("red_blood_pool", -15.5, -15.5, 15.5, 15.5, 0.32, uv_red_pool, emit=15)
+    rb_mound_1 = cube("red_blood_mound_1", [-7.5, 0.25, -7.5], [7.5, 2.2, 7.5],
                       six_faces({"up": uv_red_pool}, default_uv=uv_red_wall_in), light_emission=15)
-    rb_mound_1b = cube("red_blood_mound_1b", [-6.5, 0.25, -6.5], [6.5, 1.85, 6.5],
+    rb_mound_1b = cube("red_blood_mound_1b", [-7.5, 0.25, -7.5], [7.5, 2.15, 7.5],
                        six_faces({"up": uv_red_pool}, default_uv=uv_red_wall_in),
-                       origin=[0, 1.0, 0], rotation=[0, 45, 0], light_emission=15)
-    rb_mound_2 = cube("red_blood_mound_2", [-3.8, 1.4, -3.8], [3.8, 3.25, 3.8],
+                       origin=[0, 1.1, 0], rotation=[0, 45, 0], light_emission=15)
+    rb_mound_2 = cube("red_blood_mound_2", [-4.4, 1.6, -4.4], [4.4, 3.8, 4.4],
                       six_faces({"up": uv_red_pool}, default_uv=uv_red_wall_in),
-                      origin=[0, 2.3, 0], rotation=[0, 22.5, 0], light_emission=15)
-    rb_top_pool = plane_y("red_blood_top_pool", -10.8, -10.8, 10.8, 10.8, 4.35, uv_red_pool, emit=15)
+                      origin=[0, 2.7, 0], rotation=[0, 22.5, 0], light_emission=15)
+    rb_top_pool = plane_y("red_blood_top_pool", -12.4, -12.4, 12.4, 12.4, 5.0, uv_red_pool, emit=15)
     rb_cols = [rb_mound_1["uuid"], rb_mound_1b["uuid"], rb_mound_2["uuid"], rb_top_pool["uuid"]]
     els.extend([rb_mound_1, rb_mound_1b, rb_mound_2, rb_top_pool])
     for i in range(8):
         yaw = i * 45.0
         rad = math.radians(yaw)
-        lx, lz = math.sin(rad) * 11.4, math.cos(rad) * 11.4
-        w_out = cube(f"red_cyl_out_{i}", [lx - 4.7, 0.2, lz - 0.65], [lx + 4.7, 4.6, lz + 0.65],
-                     six_faces(default_uv=uv_red_wall_out), origin=[lx, 2.4, lz], rotation=[10, yaw, 0], light_emission=14)
-        ix, iz = math.sin(rad) * 9.8, math.cos(rad) * 9.8
-        w_in = cube(f"red_cyl_in_{i}", [ix - 4.0, 0.2, iz - 0.42], [ix + 4.0, 4.2, iz + 0.42],
-                    six_faces(default_uv=uv_red_wall_in), origin=[ix, 2.2, iz], rotation=[10, yaw, 0], light_emission=15)
+        lx, lz = math.sin(rad) * 13.0, math.cos(rad) * 13.0
+        w_out = cube(f"red_cyl_out_{i}", [lx - 5.4, 0.2, lz - 0.72], [lx + 5.4, 5.3, lz + 0.72],
+                     six_faces(default_uv=uv_red_wall_out), origin=[lx, 2.75, lz], rotation=[10, yaw, 0], light_emission=15)
+        ix, iz = math.sin(rad) * 11.2, math.cos(rad) * 11.2
+        w_in = cube(f"red_cyl_in_{i}", [ix - 4.6, 0.2, iz - 0.48], [ix + 4.6, 4.8, iz + 0.48],
+                    six_faces(default_uv=uv_red_wall_in), origin=[ix, 2.5, iz], rotation=[10, yaw, 0], light_emission=15)
         els.extend([w_out, w_in])
         rb_cols.extend([w_out["uuid"], w_in["uuid"]])
     for i in range(4):
         yaw = i * 90.0 + 45.0
         rad = math.radians(yaw)
-        fx, fz = math.sin(rad) * 8.2, math.cos(rad) * 8.2
-        fin = plane_z(f"red_splash_fin_{i}", fx - 4.8, 0.3, fx + 4.8, 3.4, fz, uv_red_fin,
-                      origin=[fx, 1.85, fz], rotation=[-45, yaw, 0], emit=15)
+        fx, fz = math.sin(rad) * 9.4, math.cos(rad) * 9.4
+        fin = plane_z(f"red_splash_fin_{i}", fx - 5.4, 0.3, fx + 5.4, 3.8, fz, uv_red_fin,
+                      origin=[fx, 2.05, fz], rotation=[-45, yaw, 0], emit=15)
         els.append(fin)
         rb_cols.append(fin["uuid"])
     els.append(rb_ring)
 
-    # Burst 3: Orange Magma Shards arcing out over charred ember disc
-    mag_disc = plane_y("magma_scorch_disc", -14.0, -14.0, 14.0, 14.0, 0.35, uv_magma_disc, emit=14)
+    # Burst 3: Orange Magma Shards scattering brightly on ground over charred ember disc (yt_12!)
+    mag_disc = plane_y("magma_scorch_disc", -15.5, -15.5, 15.5, 15.5, 0.35, uv_magma_disc, emit=15)
     mag_specs = [
-        (0.3, 4.8, 2.2, 2.2), (1.4, 8.9, 6.2, 1.9), (2.3, 6.2, 3.8, 2.1),
-        (3.5, 10.2, 7.6, 1.8), (4.6, 5.5, 1.6, 2.4), (5.5, 8.4, 5.2, 2.0),
+        (0.3, 5.5, 2.6, 2.6), (1.4, 9.8, 5.2, 2.2), (2.3, 6.8, 3.2, 2.4),
+        (3.5, 11.0, 5.8, 2.1), (4.6, 6.2, 2.0, 2.8), (5.5, 9.2, 4.4, 2.3),
     ]
     mag_nodes = []
     for i, (ang, r_m, h_m, s_m) in enumerate(mag_specs):
@@ -2085,16 +2101,16 @@ def build_eldritch_elixirs():
     els.append(mag_disc)
 
     # Burst 4: Bespoke Eldritch Void Rift
-    v_disc = plane_y("void_rift_disc", -13.5, -13.5, 13.5, 13.5, 0.35, uv_void_disc, emit=14)
-    v_prism_core = cube("void_eye_prism", [-2.6, 6.0, -2.6], [2.6, 11.2, 2.6], six_faces(default_uv=uv_void_eye),
-                        origin=[0, 8.6, 0], rotation=[25, 45, 25], light_emission=15)
+    v_disc = plane_y("void_rift_disc", -15.5, -15.5, 15.5, 15.5, 0.35, uv_void_disc, emit=15)
+    v_prism_core = cube("void_eye_prism", [-3.0, 6.4, -3.0], [3.0, 12.4, 3.0], six_faces(default_uv=uv_void_eye),
+                        origin=[0, 9.4, 0], rotation=[25, 45, 25], light_emission=15)
     v_nodes = []
     for i in range(4):
         ang = math.radians(i * 90.0 + 45.0)
-        vx, vz = math.cos(ang) * 10.0, math.sin(ang) * 10.0
+        vx, vz = math.cos(ang) * 11.2, math.sin(ang) * 11.2
         rx, rz = -math.sin(ang) * 26.0, math.cos(ang) * 26.0
-        vs_b = cube(f"void_mono_{i}", [vx - 1.3, 0.2, vz - 1.3], [vx + 1.3, 8.6, vz + 1.3],
-                    six_faces(default_uv=uv_void_shard), origin=[vx, 0.6, vz], rotation=[rx, i * 45, rz], light_emission=13)
+        vs_b = cube(f"void_mono_{i}", [vx - 1.5, 0.2, vz - 1.5], [vx + 1.5, 9.6, vz + 1.5],
+                    six_faces(default_uv=uv_void_shard), origin=[vx, 0.6, vz], rotation=[rx, i * 45, rz], light_emission=15)
         els.append(vs_b)
         v_nodes.append({"name": f"void_{i}", "origin": [vx, 0.6, vz], "children": [vs_b["uuid"]]})
     els.extend([v_disc, v_prism_core])
@@ -2116,28 +2132,29 @@ def build_eldritch_elixirs():
         },
     }
     tr_ice = {
-        "flask_group": hide(1.00), "burst_red": hide(1.00), "burst_magma": hide(1.00), "burst_void": hide(1.00),
-        "burst_ice": {"scale": [kf(0.0, [0.35, 0.15, 0.35]), kf(0.15, [1.15, 1.15, 1.15]),
-                                kf(0.60, [1.05, 0.95, 1.05]), kf(0.85, [0.38, 0.22, 0.38]), kf(1.00, [0, 0, 0])]},
+        "flask_group": hide(1.80), "burst_red": hide(1.80), "burst_magma": hide(1.80), "burst_void": hide(1.80),
+        "burst_ice": {"scale": [kf(0.0, [0.35, 0.15, 0.35]), kf(0.20, [1.22, 1.22, 1.22]),
+                                kf(1.45, [1.15, 1.05, 1.15]), kf(1.65, [0.55, 0.35, 0.55]), kf(1.80, [0, 0, 0])]},
     }
     for i in range(6):
         t0 = q20((i + 1) * 0.05)
-        tr_ice[f"ice_{i}"] = {"scale": [kf(0.0, [0.15, 0.08, 0.15]), kf(t0, [0.35, 0.35, 0.35]),
-                                        kf(q20(t0 + 0.10), [1.15, 1.25, 1.15]), kf(0.85, [0.35, 0.28, 0.35]), kf(1.00, [0, 0, 0])]}
+        tr_ice[f"ice_{i}"] = {"scale": [kf(0.0, [0.15, 0.08, 0.15]), kf(t0, [0.45, 0.45, 0.45]),
+                                        kf(q20(t0 + 0.15), [1.20, 1.30, 1.20]), kf(1.45, [1.05, 1.10, 1.05]),
+                                        kf(1.80, [0, 0, 0])]}
 
-    # Cylindrical red-pink luminous blood basin holds full height through 0.65s then sinks!
+    # Cylindrical red-pink luminous blood basin holds full readable height through 1.45s then collapses!
     tr_red = {
-        "flask_group": hide(0.90), "burst_ice": hide(0.90), "burst_magma": hide(0.90), "burst_void": hide(0.90),
+        "flask_group": hide(1.80), "burst_ice": hide(1.80), "burst_magma": hide(1.80), "burst_void": hide(1.80),
         "burst_red": {
-            "scale": [kf(0.0, [0.35, 0.45, 0.35]), kf(0.15, [1.10, 1.05, 1.10]),
-                      kf(0.65, [1.28, 1.0, 1.28]), kf(0.80, [1.34, 0.38, 1.34]), kf(0.90, [1.38, 0.0, 1.38])],
-            "rotation": [kf(0.0, [0, 0, 0]), kf(0.90, [0, 90, 0])],
+            "scale": [kf(0.0, [0.35, 0.45, 0.35]), kf(0.20, [1.18, 1.12, 1.18]),
+                      kf(1.45, [1.34, 1.0, 1.34]), kf(1.65, [1.40, 0.40, 1.40]), kf(1.80, [1.42, 0.0, 1.42])],
+            "rotation": [kf(0.0, [0, 0, 0]), kf(1.80, [0, 120, 0])],
         },
     }
     tr_magma = {
-        "flask_group": hide(0.90), "burst_ice": hide(0.90), "burst_red": hide(0.90), "burst_void": hide(0.90),
-        "burst_magma": {"scale": [kf(0.0, [0.3, 0.3, 0.3]), kf(0.15, [1.18, 1.18, 1.18]),
-                                  kf(0.65, [1.04, 0.98, 1.04]), kf(0.80, [0.42, 0.30, 0.42]), kf(0.90, [0, 0, 0])]},
+        "flask_group": hide(1.80), "burst_ice": hide(1.80), "burst_red": hide(1.80), "burst_void": hide(1.80),
+        "burst_magma": {"scale": [kf(0.0, [0.35, 0.35, 0.35]), kf(0.20, [1.25, 1.25, 1.25]),
+                                  kf(1.45, [1.12, 1.0, 1.12]), kf(1.65, [0.55, 0.35, 0.55]), kf(1.80, [0, 0, 0])]},
     }
     for i, (ang, r_m, h_m, _) in enumerate(mag_specs):
         ca, sa = math.cos(ang), math.sin(ang)
@@ -2145,27 +2162,28 @@ def build_eldritch_elixirs():
             "position": [
                 kf(0.0, [0, -h_m * 0.5, 0]),
                 kf(0.25, [ca * 3.0, 6.2, sa * 3.0]),
-                kf(0.50, [ca * 5.2, -h_m * 0.45, sa * 5.2]),
-                kf(0.70, [ca * 6.4, 2.6, sa * 6.4]),
-                kf(0.90, [ca * 7.4, -h_m * 0.55, sa * 7.4]),
+                kf(0.60, [ca * 5.2, -h_m * 0.42, sa * 5.2]),
+                kf(1.00, [ca * 6.0, 1.6, sa * 6.0]),
+                kf(1.45, [ca * 6.6, -h_m * 0.48, sa * 6.6]),
+                kf(1.80, [ca * 7.2, -h_m * 0.65, sa * 7.2]),
             ],
-            "rotation": [kf(0.0, [0, 0, 0]), kf(0.50, [140, 60, 40]), kf(0.90, [260, 120, 90])],
+            "rotation": [kf(0.0, [0, 0, 0]), kf(0.60, [140, 60, 40]), kf(1.45, [280, 140, 100]), kf(1.80, [320, 160, 120])],
         }
     tr_void = {
-        "flask_group": hide(0.95), "burst_ice": hide(0.95), "burst_red": hide(0.95), "burst_magma": hide(0.95),
+        "flask_group": hide(1.80), "burst_ice": hide(1.80), "burst_red": hide(1.80), "burst_magma": hide(1.80),
         "burst_void": {
-            "scale": [kf(0.0, [0.25, 0.25, 0.25]), kf(0.15, [1.2, 1.15, 1.2]),
-                      kf(0.65, [1.05, 1.05, 1.05]), kf(0.85, [0.38, 0.28, 0.38]), kf(0.95, [0, 0, 0])],
-            "rotation": [kf(0.0, [0, 0, 0]), kf(0.95, [0, -180, 0])],
+            "scale": [kf(0.0, [0.25, 0.25, 0.25]), kf(0.20, [1.26, 1.20, 1.26]),
+                      kf(1.45, [1.14, 1.12, 1.14]), kf(1.65, [0.50, 0.35, 0.50]), kf(1.80, [0, 0, 0])],
+            "rotation": [kf(0.0, [0, 0, 0]), kf(1.80, [0, -240, 0])],
         },
     }
 
     save_vfx_bbmodel("tw_vfx_eldritch_elixirs", atlas, els, tree, [
         ("throw_spin", 0.60, "loop", tr_throw),
-        ("burst_cyan_ice", 1.00, "once", tr_ice),
-        ("burst_red_blood", 0.90, "once", tr_red),
-        ("burst_orange_magma", 0.90, "once", tr_magma),
-        ("burst_void_hex", 0.95, "once", tr_void),
+        ("burst_cyan_ice", 1.80, "once", tr_ice),
+        ("burst_red_blood", 1.80, "once", tr_red),
+        ("burst_orange_magma", 1.80, "once", tr_magma),
+        ("burst_void_hex", 1.80, "once", tr_void),
     ])
 
 
@@ -2198,13 +2216,13 @@ def build_doomspike():
         # Short sharp crimson spear-nose barb in front of eye (NO giant sword blade!)
         nose = cube(f"{prefix}_nose_barb", [sx - 0.65, sy - 0.65, sz - 5.2], [sx + 0.65, sy + 0.65, sz - 2.0],
                     six_faces(default_uv=uv_thorn), origin=[sx, sy, sz - 3.6], rotation=[0, 0, 45], light_emission=15)
-        # Long thorny crimson shaft trailing backward (+Z, ~36u)
-        shaft_c = cube(f"{prefix}_shaft_core", [sx - 0.65, sy - 0.65, sz - 1.0], [sx + 0.65, sy + 0.65, sz + 34.0],
+        # Compact thorny crimson shaft trailing backward (+Z, ~18u instead of 34u!)
+        shaft_c = cube(f"{prefix}_shaft_core", [sx - 0.65, sy - 0.65, sz - 1.0], [sx + 0.65, sy + 0.65, sz + 18.0],
                        six_faces(default_uv=uv_tip), light_emission=14)
         parts.extend([hd, hd_c, nose, shaft_c])
-        # 6 pairs of angled 3D crimson thorns along the shaft (matching video 00:50, 00:58!)
-        for ti, tz in enumerate((4.0, 9.5, 15.0, 20.5, 26.0, 31.5)):
-            t_len = 3.2 - ti * 0.25
+        # 4 pairs of angled 3D crimson thorns along the compact shaft (yt_13/yt_14)
+        for ti, tz in enumerate((4.0, 8.8, 13.5, 17.5)):
+            t_len = 2.9 - ti * 0.25
             if ti % 2 == 0:
                 th_a = cube(f"{prefix}_th_l_{ti}", [sx - t_len, sy - 0.4, sz + tz - 0.4], [sx + t_len, sy + 0.4, sz + tz + 0.4],
                             six_faces(default_uv=uv_thorn), origin=[sx, sy, sz + tz], rotation=[0, 28, 12], light_emission=15)
@@ -2212,23 +2230,23 @@ def build_doomspike():
                 th_a = cube(f"{prefix}_th_v_{ti}", [sx - 0.4, sy - t_len, sz + tz - 0.4], [sx + 0.4, sy + t_len, sz + tz + 0.4],
                             six_faces(default_uv=uv_thorn), origin=[sx, sy, sz + tz], rotation=[-28, 0, 12], light_emission=15)
             parts.append(th_a)
-        # Crossed wide flaming crimson energy tail plume at the rear (+Z)
-        tl_h = plane_y(f"{prefix}_tail_h", sx - 4.8, sz + 1.0, sx + 4.8, sz + 42.0, sy, uv_tail_h, emit=15)
-        tl_v = plane_x(f"{prefix}_tail_v", sy - 4.8, sz + 1.0, sy + 4.8, sz + 42.0, sx, uv_tail_ve, uv_w=uv_tail_vw, emit=15)
+        # Compact crossed flaming crimson energy tail plume at the rear (+Z)
+        tl_h = plane_y(f"{prefix}_tail_h", sx - 4.0, sz + 1.0, sx + 4.0, sz + 22.0, sy, uv_tail_h, emit=15)
+        tl_v = plane_x(f"{prefix}_tail_v", sy - 4.0, sz + 1.0, sy + 4.0, sz + 22.0, sx, uv_tail_ve, uv_w=uv_tail_vw, emit=15)
         parts.extend([tl_h, tl_v])
         fx_nodes = []
         if with_fx:
-            fl_z = plane_z(f"{prefix}_hover_fl", sx - 4.8, sy - 3.6, sx + 4.8, sy + 6.8, sz - 1.8, uv_flame, emit=15)
-            sl_h = plane_y(f"{prefix}_wake_h", sx - 4.4, sz + 2.0, sx + 4.4, sz + 44.0, sy, uv_wake_h, emit=15)
-            sl_v = plane_x(f"{prefix}_wake_v", sy - 4.4, sz + 2.0, sy + 4.4, sz + 44.0, sx, uv_wake_ve, uv_w=uv_wake_vw, emit=15)
+            fl_z = plane_z(f"{prefix}_hover_fl", sx - 4.4, sy - 3.2, sx + 4.4, sy + 6.2, sz - 1.8, uv_flame, emit=15)
+            sl_h = plane_y(f"{prefix}_wake_h", sx - 3.8, sz + 2.0, sx + 3.8, sz + 24.0, sy, uv_wake_h, emit=15)
+            sl_v = plane_x(f"{prefix}_wake_v", sy - 3.8, sz + 2.0, sy + 3.8, sz + 24.0, sx, uv_wake_ve, uv_w=uv_wake_vw, emit=15)
             parts.extend([fl_z, sl_h, sl_v])
             fx_nodes = [fl_z, sl_h, sl_v]
         return parts, fx_nodes
 
     els = []
     spear_nodes = []
-    # Compact 3-lance shoulder fan right flanking/behind player (matches video 00:50, 00:58-01:00!)
-    arc_pos = ((-10.0, 26.0, 4.0), (-11.5, 16.5, 8.0), (10.5, 19.0, 6.0))
+    # Tight 3-lance shoulder arc flanking/behind player (fits cleanly in 3P frame — yt_13/yt_14!)
+    arc_pos = ((-8.5, 24.5, 2.0), (-10.0, 16.5, 3.5), (9.0, 19.0, 2.5))
     for i, (sx, sy, sz) in enumerate(arc_pos):
         parts, fx = make_lance_parts(f"ds_{i}", sx, sy, sz, with_fx=True)
         els.extend(parts)
@@ -2248,17 +2266,16 @@ def build_doomspike():
     hide = lambda ln: {"scale": [kf(0.0, [0, 0, 0], "step"), kf(ln, [0, 0, 0], "step")]}
     tr_ready = {}
     for i in range(3):
-        ph = i * 0.15
+        bob = 1.4 if i % 2 == 0 else -1.2
         tr_ready[f"wake_ribbon_{i}"] = hide(1.00)
+        # Seamless looping hover bob — scale ALWAYS [1, 1, 1] (zero loop restart snap!)
         tr_ready[f"spear_{i}"] = {
-            "position": [kf(0.0, [0, -2.0, 1.5]), kf(0.25, [0, 1.0, -0.8]),
-                         kf(q20(0.55 + ph * 0.25), [0, 1.8, -1.0]), kf(0.85, [0, 0.2, -0.4]), kf(1.00, [0, 0.6, -0.5])],
-            "scale": [kf(0.0, [0.45, 0.45, 0.45]), kf(0.25, [1.05, 1.05, 1.05]),
-                      kf(0.50, [1.0, 1.0, 1.0]), kf(1.00, [1.0, 1.0, 1.0])],
+            "position": [kf(0.0, [0, 0.0, 0.0]), kf(0.50, [0, bob, -0.8]), kf(1.00, [0, 0.0, 0.0])],
+            "scale": [kf(0.0, [1.0, 1.0, 1.0]), kf(1.00, [1.0, 1.0, 1.0])],
         }
         tr_ready[f"hover_flame_{i}"] = {
-            "scale": [kf(0.0, [0.4, 0.4, 0.4]), kf(0.25, [1.30, 1.35, 1.15]), kf(0.50, [0.85, 1.0, 0.9]),
-                      kf(0.75, [1.32, 1.26, 1.15]), kf(1.00, [0.95, 0.95, 0.95])],
+            "scale": [kf(0.0, [0.95, 0.95, 0.95]), kf(0.25, [1.28, 1.32, 1.12]), kf(0.50, [0.90, 1.02, 0.92]),
+                      kf(0.75, [1.30, 1.24, 1.14]), kf(1.00, [0.95, 0.95, 0.95])],
         }
 
     tr_launch = {}
@@ -2288,15 +2305,15 @@ def build_doomspike():
     tr_ready_1["spear_0"] = hide(1.00)
     tr_ready_1["spear_1"] = hide(1.00)
 
-    # Separate dedicated upright ground-impale model (video 01:38-01:47) — clean rest pose!
+    # Separate dedicated sky-rain ground-impale model plunging DOWN from sky (yt_18!)
     imp_head = plane_z("impale_head_z", -6.4, 4.0, 6.4, 16.8, 0.0, uv_head, emit=15)
     imp_head_x = plane_x("impale_head_x", 4.0, -6.4, 16.8, 6.4, 0.0, uv_head, emit=15)
-    imp_shaft = cube("impale_needle", [-0.75, 0.0, -0.75], [0.75, 54.0, 0.75], six_faces(default_uv=uv_tip), light_emission=15)
-    imp_tip = cube("impale_needle_tip", [-0.42, 52.0, -0.42], [0.42, 62.0, 0.42], six_faces(default_uv=uv_thorn), light_emission=15)
-    imp_th1 = cube("impale_th_1", [-3.0, 22.0, -0.4], [3.0, 23.0, 0.4], six_faces(default_uv=uv_thorn), origin=[0, 22.5, 0], rotation=[0, 0, 24], light_emission=15)
-    imp_th2 = cube("impale_th_2", [-0.4, 34.0, -2.6], [0.4, 35.0, 2.6], six_faces(default_uv=uv_thorn), origin=[0, 34.5, 0], rotation=[-24, 0, 0], light_emission=15)
-    imp_th3 = cube("impale_th_3", [-2.2, 44.0, -0.4], [2.2, 45.0, 0.4], six_faces(default_uv=uv_thorn), origin=[0, 44.5, 0], rotation=[0, 0, -24], light_emission=15)
-    imp_r = plane_y("impale_ground_ring", -10.5, -10.5, 10.5, 10.5, 0.35, uv_imp_ring, emit=15)
+    imp_shaft = cube("impale_needle", [-0.75, 0.0, -0.75], [0.75, 50.0, 0.75], six_faces(default_uv=uv_tip), light_emission=15)
+    imp_tip = cube("impale_needle_tip", [-0.42, 48.0, -0.42], [0.42, 58.0, 0.42], six_faces(default_uv=uv_thorn), light_emission=15)
+    imp_th1 = cube("impale_th_1", [-3.0, 20.0, -0.4], [3.0, 21.0, 0.4], six_faces(default_uv=uv_thorn), origin=[0, 20.5, 0], rotation=[0, 0, 24], light_emission=15)
+    imp_th2 = cube("impale_th_2", [-0.4, 32.0, -2.6], [0.4, 33.0, 2.6], six_faces(default_uv=uv_thorn), origin=[0, 32.5, 0], rotation=[-24, 0, 0], light_emission=15)
+    imp_th3 = cube("impale_th_3", [-2.2, 42.0, -0.4], [2.2, 43.0, 0.4], six_faces(default_uv=uv_thorn), origin=[0, 42.5, 0], rotation=[0, 0, -24], light_emission=15)
+    imp_r = plane_y("impale_ground_ring", -11.5, -11.5, 11.5, 11.5, 0.35, uv_imp_ring, emit=15)
     imp_els = [imp_head, imp_head_x, imp_shaft, imp_tip, imp_th1, imp_th2, imp_th3, imp_r]
     imp_tree = [{"name": "root", "origin": [0, 0, 0], "children": [
         {"name": "impale_lance", "origin": [0, 0.0, 0], "children": [
@@ -2307,16 +2324,16 @@ def build_doomspike():
     ]}]
     tr_impale = {
         "impale_lance": {
-            "position": [kf(0.0, [0, -24, 0]), kf(0.15, [0, 0, 0]), kf(0.65, [0, 0, 0]), kf(0.80, [0, -28, 0])],
-            "scale": [kf(0.0, [0.65, 0.4, 0.65]), kf(0.15, [1.15, 1.15, 1.15]), kf(0.65, [1.05, 1.05, 1.05]), kf(0.80, [0, 0, 0])],
-            "rotation": [kf(0.0, [0, 0, 6]), kf(0.15, [4, 0, -6]), kf(0.80, [4, 0, -6])],
+            "position": [kf(0.0, [0, 44.0, 0], "linear"), kf(0.15, [0, 0.0, 0]), kf(0.95, [0, 0.0, 0]), kf(1.15, [0, -8.0, 0])],
+            "scale": [kf(0.0, [0.95, 1.0, 0.95]), kf(0.15, [1.08, 1.08, 1.08]), kf(0.95, [1.0, 1.0, 1.0]), kf(1.15, [0, 0, 0])],
+            "rotation": [kf(0.0, [8, 0, -10]), kf(0.15, [8, 0, -10]), kf(1.15, [8, 0, -10])],
         },
         "impale_ring": {
-            "scale": [kf(0.0, [0, 0, 0], "step"), kf(0.15, [0.40, 1.0, 0.40]),
-                      kf(0.45, [1.55, 1.0, 1.55]), kf(0.80, [1.95, 1.0, 1.95])],
+            "scale": [kf(0.0, [0, 0, 0], "step"), kf(0.15, [0.35, 1.0, 0.35]),
+                      kf(0.55, [1.55, 1.0, 1.55]), kf(0.95, [1.90, 1.0, 1.90]), kf(1.15, [0, 1.0, 0])],
         },
     }
-    save_vfx_bbmodel("tw_vfx_doomspike_impale", atlas, imp_els, imp_tree, [("ground_impale", 0.80, "once", tr_impale)])
+    save_vfx_bbmodel("tw_vfx_doomspike_impale", atlas, imp_els, imp_tree, [("ground_impale", 1.15, "once", tr_impale)])
 
     # Centered single flying Doomspike lance at (0, 0, 0) so TW_FlyingSpike uses up=0.0 cleanly!
     fly_parts, _ = make_lance_parts("fly_ds", 0.0, 0.0, 0.0, with_fx=False)
@@ -2347,31 +2364,31 @@ def build_circle_wings():
 
     els = []
     # Sleek compact diamond eye crest joining both scythe wings at the spine
-    crest = plane_z("wing_back_crest", -4.5, 16.5, 4.5, 25.5, 4.3, uv_crest, emit=15)
-    fire_ring = plane_z("wing_fire_ring", -14.0, 7.0, 14.0, 35.0, 4.4, uv_fire_ring, origin=[0, 21.0, 4.4], emit=15)
+    crest = plane_z("wing_back_crest", -3.4, 17.5, 3.4, 24.5, 4.3, uv_crest, emit=15)
+    fire_ring = plane_z("wing_fire_ring", -10.5, 10.5, 10.5, 31.5, 4.4, uv_fire_ring, origin=[0, 21.0, 4.4], emit=15)
     els.extend([crest, fire_ring])
 
     wing_nodes = []
     specs = [
-        # (name, span, h, base_y, rot_z, rot_y, uv) — true 3D backward V-sweep w/ non-overlapping curled tips!
-        ("l_1", 38.0, 14.5, 30.0, -52,  26, uv_b_l),
-        ("l_2", 45.0, 16.0, 24.0, -28,  22, uv_b_l),
-        ("l_3", 48.0, 17.0, 18.5,  -6,  18, uv_b_l),
-        ("l_4", 54.0, 24.0, 12.5,  18,  15, uv_c_l),
-        ("r_1", 38.0, 14.5, 30.0,  52, -26, uv_b_r),
-        ("r_2", 45.0, 16.0, 24.0,  28, -22, uv_b_r),
-        ("r_3", 48.0, 17.0, 18.5,   6, -18, uv_b_r),
-        ("r_4", 54.0, 24.0, 12.5, -18, -15, uv_c_r),
+        # (name, span, h, base_y, rot_z, rot_y, uv) — compact graceful backward V-sweep (~42% smaller, yt_18!)
+        ("l_1", 22.0, 9.0,  26.5, -48,  32, uv_b_l),
+        ("l_2", 26.0, 10.0, 22.0, -24,  28, uv_b_l),
+        ("l_3", 29.0, 11.0, 17.5,  -4,  26, uv_b_l),
+        ("l_4", 32.0, 15.0, 13.0,  16,  24, uv_c_l),
+        ("r_1", 22.0, 9.0,  26.5,  48, -32, uv_b_r),
+        ("r_2", 26.0, 10.0, 22.0,  24, -28, uv_b_r),
+        ("r_3", 29.0, 11.0, 17.5,   4, -26, uv_b_r),
+        ("r_4", 32.0, 15.0, 13.0, -16, -24, uv_c_r),
     ]
     for nm, span, ph_h, by, rz, ry, uv in specs:
         is_l = nm.startswith("l_")
-        px = -3.8 if is_l else 3.8
-        ix0, ix1 = (px - span, px + 0.6) if is_l else (px - 0.6, px + span)
+        px = -2.8 if is_l else 2.8
+        ix0, ix1 = (px - span, px + 0.5) if is_l else (px - 0.5, px + span)
         hh = ph_h * 0.5
         blade = plane_z(f"wing_{nm}_strip", ix0, by - hh, ix1, by + hh, 4.6, uv, origin=[px, by, 4.6], emit=15)
         els.append(blade)
         wing_nodes.append({
-            "name": nm, "origin": [px, by, 4.6], "rotation": [6, ry, rz],
+            "name": nm, "origin": [px, by, 4.6], "rotation": [4, ry, rz],
             "children": [blade["uuid"]],
         })
 
@@ -2384,40 +2401,37 @@ def build_circle_wings():
     ]}]
 
     tr_unfold = {
-        "wing_hub": {"scale": [kf(0.0, [0.1, 0.1, 0.1]), kf(0.25, [1.14, 1.14, 1.14]), kf(0.45, [1.0, 1.0, 1.0])]},
-        "firing_ring": {"scale": [kf(0.0, [0.1, 0.1, 0.1]), kf(0.25, [1.25, 1.25, 1.25]), kf(0.45, [1.0, 1.0, 1.0])]},
+        "wing_hub": {"scale": [kf(0.0, [0.25, 0.25, 0.25]), kf(0.25, [1.10, 1.10, 1.10]), kf(0.45, [1.0, 1.0, 1.0])]},
+        "firing_ring": {"scale": [kf(0.0, [0.25, 0.25, 0.25]), kf(0.25, [1.18, 1.18, 1.18]), kf(0.45, [1.0, 1.0, 1.0])]},
     }
     tr_hover = {
-        "wing_hub": {"position": [kf(0.0, [0, -1.8, 0]), kf(1.00, [0, 3.2, 0]), kf(2.00, [0, -1.8, 0])]},
+        "wing_hub": {"position": [kf(0.0, [0, -1.0, 0]), kf(1.00, [0, 2.0, 0]), kf(2.00, [0, -1.0, 0])]},
         "firing_ring": {"rotation": [kf(0.0, [0, 0, 0], "linear"), kf(1.00, [0, 0, 180], "linear"), kf(2.00, [0, 0, 360], "linear")]},
     }
     tr_fire = {
-        "wing_hub": {"position": [kf(0.0, [0, 0, 0]), kf(0.10, [0, 0, 5.0], "step"), kf(0.50, [0, 0, 0])]},
+        "wing_hub": {"position": [kf(0.0, [0, 0, 0]), kf(0.10, [0, 0, 3.0]), kf(0.45, [0, 0, 0])]},
         "firing_ring": {
-            "scale": [kf(0.0, [1.0, 1.0, 1.0]), kf(0.10, [1.45, 1.45, 1.45]), kf(0.50, [1.0, 1.0, 1.0])],
-            "rotation": [kf(0.0, [0, 0, 0], "linear"), kf(0.50, [0, 0, 180], "linear")],
+            "scale": [kf(0.0, [1.0, 1.0, 1.0]), kf(0.10, [1.32, 1.32, 1.32]), kf(0.45, [1.0, 1.0, 1.0])],
+            "rotation": [kf(0.0, [0, 0, 0], "linear"), kf(0.45, [0, 0, 180], "linear")],
         },
     }
     for idx, (nm, *_) in enumerate(specs):
-        ph = q20((idx % 4) * 0.05)
         sgn = -1 if nm.startswith("l_") else 1
-        # Verified: for Left (sgn=-1), +rot_y sweeps back (+Z), -rot_y sweeps forward (-Z).
-        tr_unfold[nm] = {"rotation": [kf(0.0, [0, -sgn * 48, 0]), kf(q20(0.20 + ph), [0, sgn * 12, 0]), kf(0.45, [0, 0, 0])]}
+        # Keep wings gracefully flared outward in ALL states (gentle ±8° Y, ±5° Z — NEVER collapses into a vertical pillar!)
+        tr_unfold[nm] = {"rotation": [kf(0.0, [0, sgn * 18, 0]), kf(0.25, [0, -sgn * 6, 0]), kf(0.45, [0, 0, 0])]}
         tr_hover[nm] = {
             "rotation": [
-                kf(0.00, [0, -sgn * 14,  sgn * 12]),
-                kf(q20(0.50 + ph), [0,  sgn * 4, -sgn * 2]),
-                kf(q20(1.00 + ph), [0,  sgn * 20, -sgn * 14]),
-                kf(q20(1.50 + ph), [0,  sgn * 2, -sgn * 2]),
-                kf(2.00, [0, -sgn * 14,  sgn * 12]),
+                kf(0.00, [0, -sgn * 6,  sgn * 4]),
+                kf(1.00, [0,  sgn * 8, -sgn * 5]),
+                kf(2.00, [0, -sgn * 6,  sgn * 4]),
             ]
         }
-        tr_fire[nm] = {"rotation": [kf(0.0, [0, 0, 0]), kf(0.10, [0, sgn * 22, 0]), kf(0.50, [0, 0, 0])]}
+        tr_fire[nm] = {"rotation": [kf(0.0, [0, 0, 0]), kf(0.10, [0, sgn * 10, -sgn * 4]), kf(0.45, [0, 0, 0])]}
 
     save_vfx_bbmodel("tw_vfx_circle_wings", atlas, els, tree, [
         ("unfold", 0.45, "once", tr_unfold),
         ("hover_loop", 2.00, "loop", tr_hover),
-        ("fire_pulse", 0.50, "once", tr_fire),
+        ("fire_pulse", 0.45, "once", tr_fire),
     ])
 
 
@@ -2666,8 +2680,8 @@ def build_spell_circle():
     els.extend([disc, inner_d])
 
     R = 30.0
-    apex_z = plane_z("vfx_apex_star_z", -5.2, R - 4.0, 5.2, R + 6.4, 0.0, uv_star, origin=[0, R + 1.2, 0], emit=15)
-    apex_x = plane_x("vfx_apex_star_x", R - 4.0, -5.2, R + 6.4, 5.2, 0.0, uv_star, origin=[0, R + 1.2, 0], emit=15)
+    apex_z = plane_z("vfx_apex_star_z", -3.4, R - 2.6, 3.4, R + 4.2, 0.0, uv_star, origin=[0, R + 0.8, 0], emit=15)
+    apex_x = plane_x("vfx_apex_star_x", R - 2.6, -3.4, R + 4.2, 3.4, 0.0, uv_star, origin=[0, R + 0.8, 0], emit=15)
     els.extend([apex_z, apex_x])
 
     arch_nodes = []
@@ -2680,16 +2694,16 @@ def build_spell_circle():
             a1 = math.radians((si + 1) * (180.0 / n_seg))
             am = 0.5 * (a0 + a1)
             mx, my = math.cos(am) * R, math.sin(am) * R
-            chord = 2.0 * R * math.sin((a1 - a0) * 0.5) + 0.55
-            seg = cube(f"arch_{ai}_s{si}", [mx - 0.34, my - chord * 0.5, -0.34], [mx + 0.34, my + chord * 0.5, 0.34],
+            chord = 2.0 * R * math.sin((a1 - a0) * 0.5) + 0.50
+            seg = cube(f"arch_{ai}_s{si}", [mx - 0.22, my - chord * 0.5, -0.22], [mx + 0.22, my + chord * 0.5, 0.22],
                        six_faces(default_uv=uv_arch), origin=[mx, my, 0.0], rotation=[0, 0, math.degrees(am)], light_emission=15)
             els.append(seg)
             segs.append(seg["uuid"])
-        star_l = plane_z(f"vfx_star_l_{ai}", -R * 0.707 - 3.6, R * 0.707 - 3.6, -R * 0.707 + 3.6, R * 0.707 + 3.6, 0.0, uv_star,
+        star_l = plane_z(f"vfx_star_l_{ai}", -R * 0.707 - 2.4, R * 0.707 - 2.4, -R * 0.707 + 2.4, R * 0.707 + 2.4, 0.0, uv_star,
                          origin=[-R * 0.707, R * 0.707, 0], emit=15)
-        star_r = plane_z(f"vfx_star_r_{ai}", R * 0.707 - 3.6, R * 0.707 - 3.6, R * 0.707 + 3.6, R * 0.707 + 3.6, 0.0, uv_star,
+        star_r = plane_z(f"vfx_star_r_{ai}", R * 0.707 - 2.4, R * 0.707 - 2.4, R * 0.707 + 2.4, R * 0.707 + 2.4, 0.0, uv_star,
                          origin=[R * 0.707, R * 0.707, 0], emit=15)
-        eye_n = plane_z(f"vfx_eye_node_{ai}", R * 0.94 - 3.6, 6.4, R * 0.94 + 3.6, 13.6, 0.0, uv_node,
+        eye_n = plane_z(f"vfx_eye_node_{ai}", R * 0.94 - 1.6, 8.4, R * 0.94 + 1.6, 11.6, 0.0, uv_node,
                         origin=[R * 0.94, 10.0, 0], rotation=[0, 90, 0], emit=15)
         els.extend([star_l, star_r, eye_n])
         arch_nodes.append({"name": f"halo_arch_{ai}", "origin": [0, 0, 0], "rotation": [0, yaw_deg, 0],
@@ -2753,127 +2767,127 @@ def build_outer_god():
     uv_socket = atlas.solid(4, 4, hex_rgb("#140814"))
     uv_ant_base = atlas.solid(8, 14, hex_rgb("#687285"), border=hex_rgb("#3e4554"), hi_top=hex_rgb("#8e98ab"))
     uv_ant_tip = atlas.solid(6, 16, hex_rgb("#ece6da"), border=hex_rgb("#9e8462"), hi_top=hex_rgb("#ffffff"))
-    uv_hand = atlas.solid(10, 10, hex_rgb("#e4e0ea"), border=hex_rgb("#7d7284"), hi_top=hex_rgb("#f5f2fa"))
-    uv_claw = atlas.solid(4, 10, hex_rgb("#f2eee8"), border=hex_rgb("#8e8294"))
+    uv_hand = atlas.solid(10, 10, hex_rgb("#f0e6d2"), border=hex_rgb("#a08e74"), hi_top=hex_rgb("#fff8ea"))
+    uv_claw = atlas.solid(4, 10, hex_rgb("#fff4e0"), border=hex_rgb("#b09a7a"))
     uv_crown_orb = atlas.solid(6, 6, hex_rgb("#f7f2e8"), border=hex_rgb("#c4a892"), emit=True)
-    uv_blast = atlas.add(paint_thin_ring(96, color=hex_rgb("#ffd8e4"), rim=hex_rgb("#ff1e68"), width=9), emit_lum=120, emit_red=190)
+    uv_blast = atlas.add(paint_thin_ring(96, color=hex_rgb("#ffd8e4"), rim=hex_rgb("#ff1e68"), width=10), emit_lum=120, emit_red=190)
     uv_vpillar = atlas.add(paint_vertical_blast_pillar(36, 84), emit_lum=120, emit_red=190)
     uv_arc = atlas.add(paint_sweeping_arc_ribbon(96, 44, hex_rgb("#ff1e68"), INK_WINE, PURE_WHITE), emit_lum=125, emit_red=190)
 
     els = []
-    # 1. Concentric transformed void/swamp ground + thick neon-pink outer rim (matches 17.85 blk Spell Circle!)
+    # 1. Transformed mottled purple-rose Void Marsh ground + thick neon-pink rim (sits cleanly above grass at y=0.45!)
     cz = 0.0
-    floor = plane_y("outer_god_floor", -56.0, -56.0, 56.0, 56.0, 0.2, uv_floor, emit=10)
-    # 2. Concentric summoning circle anchored directly beneath Demon Deer at Y=0.55
-    sub_circle = plane_y("summon_circle_under", -26.0, -26.0, 26.0, 26.0, 0.55, uv_summon, emit=15)
+    floor = plane_y("outer_god_floor", -58.0, -58.0, 58.0, 58.0, 0.45, uv_floor, emit=15)
+    # 2. Concentric summoning circle anchored directly beneath Demon Deer at Y=0.65
+    sub_circle = plane_y("summon_circle_under", -27.0, -27.0, 27.0, 27.0, 0.65, uv_summon, emit=15)
     els.extend([floor, sub_circle])
 
-    # 3. Layered DARK-PLUM FEATHERED CLOAK (100% opaque + angled plume flaps for true feathered silhouette!)
-    robe_bot = cube("robe_tatter_skirt", [-15.8, 0.0, cz - 9.4], [15.8, 22.0, cz + 9.4], six_faces(default_uv=uv_robe))
-    robe_mid = cube("robe_torso", [-13.0, 20.0, cz - 8.0], [13.0, 42.0, cz + 8.0], six_faces(default_uv=uv_robe))
-    robe_top = cube("robe_chest", [-11.8, 40.0, cz - 7.2], [11.8, 48.0, cz + 7.2], six_faces(default_uv=uv_robe))
-    # Overlapping flared lower feather-plume flaps (front, back, left, right)
-    drape_f = cube("robe_drape_f", [-12.2, 0.4, cz - 10.6], [12.2, 23.0, cz - 7.8], six_faces(default_uv=uv_robe),
-                   origin=[0, 23.0, cz - 7.8], rotation=[10, 0, 0])
-    drape_b = cube("robe_drape_b", [-12.8, 0.4, cz + 7.8], [12.8, 25.0, cz + 10.8], six_faces(default_uv=uv_robe),
-                   origin=[0, 25.0, cz + 7.8], rotation=[-12, 0, 0])
-    plume_l = cube("cloak_plume_l", [-17.6, 12.0, cz - 7.4], [-11.8, 39.5, cz + 7.4], six_faces(default_uv=uv_robe),
-                   origin=[-12.5, 39.0, cz], rotation=[0, 0, -10])
-    plume_r = cube("cloak_plume_r", [11.8, 12.0, cz - 7.4], [17.6, 39.5, cz + 7.4], six_faces(default_uv=uv_robe),
-                   origin=[12.5, 39.0, cz], rotation=[0, 0, 10])
-    # Mid-back upper feather-cape wing tier
-    plume_b_hi = cube("cloak_plume_back", [-13.6, 22.0, cz + 7.2], [13.6, 42.5, cz + 10.4], six_faces(default_uv=uv_robe),
-                      origin=[0, 42.0, cz + 7.4], rotation=[-12, 0, 0])
+    # 3. Taller, leaner DARK-PLUM FEATHERED CLOAK (light_emission=4 so it reads richly at dusk instead of crushing black!)
+    robe_bot = cube("robe_tatter_skirt", [-12.2, 0.0, cz - 8.2], [12.2, 23.0, cz + 8.2], six_faces(default_uv=uv_robe), light_emission=4)
+    robe_mid = cube("robe_torso", [-10.0, 21.0, cz - 7.0], [10.0, 44.0, cz + 7.0], six_faces(default_uv=uv_robe), light_emission=4)
+    robe_top = cube("robe_chest", [-9.2, 42.0, cz - 6.4], [9.2, 50.0, cz + 6.4], six_faces(default_uv=uv_robe), light_emission=4)
+    drape_f = cube("robe_drape_f", [-9.8, 0.4, cz - 9.4], [9.8, 24.0, cz - 6.8], six_faces(default_uv=uv_robe),
+                   origin=[0, 24.0, cz - 6.8], rotation=[10, 0, 0], light_emission=4)
+    drape_b = cube("robe_drape_b", [-10.4, 0.4, cz + 6.8], [10.4, 26.0, cz + 9.6], six_faces(default_uv=uv_robe),
+                   origin=[0, 26.0, cz + 6.8], rotation=[-12, 0, 0], light_emission=4)
+    plume_l = cube("cloak_plume_l", [-13.8, 12.0, cz - 6.6], [-9.4, 42.0, cz + 6.6], six_faces(default_uv=uv_robe),
+                   origin=[-10.0, 41.0, cz], rotation=[0, 0, -10], light_emission=4)
+    plume_r = cube("cloak_plume_r", [9.4, 12.0, cz - 6.6], [13.8, 42.0, cz + 6.6], six_faces(default_uv=uv_robe),
+                   origin=[10.0, 41.0, cz], rotation=[0, 0, 10], light_emission=4)
+    plume_b_hi = cube("cloak_plume_back", [-10.8, 24.0, cz + 6.2], [10.8, 44.5, cz + 9.2], six_faces(default_uv=uv_robe),
+                      origin=[0, 44.0, cz + 6.4], rotation=[-12, 0, 0], light_emission=4)
 
-    # Jagged cream-tan FEATHER SHAWL (sloped shoulders + pointed sternum V-fringe — NO boxy collar bricks!)
-    mantle_l = cube("fur_pauldron_l", [-16.6, 40.2, cz - 8.2], [-6.8, 46.8, cz + 8.2],
+    # Jagged cream-tan FEATHER SHAWL (self-lit light_emission=10!)
+    mantle_l = cube("fur_pauldron_l", [-13.6, 42.5, cz - 7.4], [-5.2, 48.8, cz + 7.4],
                     six_faces({"north": uv_shawl, "south": uv_shawl, "west": uv_shawl}, default_uv=uv_mantle),
-                    origin=[-10.5, 45.8, cz], rotation=[0, 0, -24])
-    mantle_r = cube("fur_pauldron_r", [6.8, 40.2, cz - 8.2], [16.6, 46.8, cz + 8.2],
+                    origin=[-8.4, 47.8, cz], rotation=[0, 0, -24], light_emission=10)
+    mantle_r = cube("fur_pauldron_r", [5.2, 42.5, cz - 7.4], [13.6, 48.8, cz + 7.4],
                     six_faces({"north": uv_shawl, "south": uv_shawl, "east": uv_shawl}, default_uv=uv_mantle),
-                    origin=[10.5, 45.8, cz], rotation=[0, 0, 24])
-    mantle_c = cube("fur_collar_center", [-9.2, 41.2, cz - 9.0], [9.2, 47.4, cz + 8.8],
-                    six_faces({"north": uv_shawl, "south": uv_shawl, "up": uv_mantle}, default_uv=uv_mantle))
-    mantle_v = cube("fur_chest_v", [-5.4, 34.4, cz - 10.0], [5.4, 42.0, cz - 6.8],
+                    origin=[8.4, 47.8, cz], rotation=[0, 0, 24], light_emission=10)
+    mantle_c = cube("fur_collar_center", [-7.6, 43.2, cz - 8.2], [7.6, 49.4, cz + 8.0],
+                    six_faces({"north": uv_shawl, "south": uv_shawl, "up": uv_mantle}, default_uv=uv_mantle), light_emission=10)
+    mantle_v = cube("fur_chest_v", [-4.6, 36.2, cz - 9.0], [4.6, 44.0, cz - 5.8],
                     six_faces({"north": uv_shawl}, default_uv=uv_mantle_dk),
-                    origin=[0, 41.6, cz - 7.8], rotation=[16, 0, 0])
-    fur_l = cube("fur_fringe_l", [-19.0, 36.2, cz - 6.8], [-11.8, 44.6, cz + 6.8],
+                    origin=[0, 43.6, cz - 6.8], rotation=[16, 0, 0], light_emission=10)
+    fur_l = cube("fur_fringe_l", [-15.2, 38.6, cz - 6.0], [-9.4, 46.6, cz + 6.0],
                  six_faces({"north": uv_shawl, "south": uv_shawl, "west": uv_shawl}, default_uv=uv_mantle_dk),
-                 origin=[-14.0, 44.2, cz], rotation=[0, 0, -32])
-    fur_r = cube("fur_fringe_r", [11.8, 36.2, cz - 6.8], [19.0, 44.6, cz + 6.8],
+                 origin=[-11.0, 46.2, cz], rotation=[0, 0, -32], light_emission=10)
+    fur_r = cube("fur_fringe_r", [9.4, 38.6, cz - 6.0], [15.2, 46.6, cz + 6.0],
                  six_faces({"north": uv_shawl, "south": uv_shawl, "east": uv_shawl}, default_uv=uv_mantle_dk),
-                 origin=[14.0, 44.2, cz], rotation=[0, 0, 32])
-    fur_b = cube("fur_fringe_b", [-12.0, 35.8, cz + 7.2], [12.0, 45.8, cz + 10.6],
+                 origin=[11.0, 46.2, cz], rotation=[0, 0, 32], light_emission=10)
+    fur_b = cube("fur_fringe_b", [-9.8, 38.0, cz + 6.4], [9.8, 47.6, cz + 9.4],
                  six_faces({"south": uv_shawl}, default_uv=uv_mantle_dk),
-                 origin=[0, 45.2, cz + 7.6], rotation=[-20, 0, 0])
+                 origin=[0, 47.2, cz + 6.8], rotation=[-20, 0, 0], light_emission=10)
 
-    # 4. Sculpted TAPERED DEER SKULL with ELONGATED FORWARD MUZZLE (NO square box! IMG_2367.jpeg)
-    head = cube("deer_cranium", [-3.5, 51.8, cz - 4.4], [3.5, 58.6, cz + 3.6],
-                six_faces({"north": uv_skull}, default_uv=uv_bone))
-    brow = cube("deer_brow_ridge", [-3.8, 53.6, cz - 6.4], [3.8, 57.6, cz - 2.6],
+    # 4. Luminous Ivory SCULPTED DEER SKULL (light_emission=14 so it blazes brightly above cloak at dusk!)
+    head = cube("deer_cranium", [-3.8, 52.8, cz - 4.4], [3.8, 60.2, cz + 3.8],
+                six_faces({"north": uv_skull}, default_uv=uv_bone), light_emission=14)
+    brow = cube("deer_brow_ridge", [-4.1, 54.8, cz - 6.6], [4.1, 59.0, cz - 2.6],
                 six_faces({"north": uv_skull}, default_uv=uv_bone),
-                origin=[0, 56.0, cz - 3.6], rotation=[-14, 0, 0])
-    # Sculpted hollow eye socket recesses & tapered cheek struts
-    eye_l = cube("deer_eye_l", [-3.65, 51.4, cz - 5.9], [-1.35, 54.0, cz - 3.2], six_faces(default_uv=uv_socket))
-    eye_r = cube("deer_eye_r", [1.35, 51.4, cz - 5.9], [3.65, 54.0, cz - 3.2], six_faces(default_uv=uv_socket))
-    cheek_l = cube("deer_cheek_l", [-3.35, 49.4, cz - 8.2], [-1.95, 51.8, cz - 3.0], six_faces(default_uv=uv_bone_sh),
-                   origin=[-2.6, 51.2, cz - 3.4], rotation=[-12, 0, 0])
-    cheek_r = cube("deer_cheek_r", [1.95, 49.4, cz - 8.2], [3.35, 51.8, cz - 3.0], six_faces(default_uv=uv_bone_sh),
-                   origin=[2.6, 51.2, cz - 3.4], rotation=[-12, 0, 0])
-    # Tapered nasal bridge + elongated slender deer muzzle extending to z=-16.4 with twin dark nostrils!
-    snout_br = cube("deer_snout_bridge", [-2.3, 49.6, cz - 11.4], [2.3, 53.8, cz - 3.8],
-                    six_faces(default_uv=uv_bone), origin=[0, 52.4, cz - 4.0], rotation=[-14, 0, 0])
-    snout_tip = cube("deer_snout_tip", [-1.65, 46.8, cz - 16.6], [1.65, 50.4, cz - 9.8],
+                origin=[0, 57.2, cz - 3.6], rotation=[-14, 0, 0], light_emission=14)
+    eye_l = cube("deer_eye_l", [-3.9, 52.4, cz - 6.1], [-1.45, 55.2, cz - 3.2], six_faces(default_uv=uv_socket))
+    eye_r = cube("deer_eye_r", [1.45, 52.4, cz - 6.1], [3.9, 55.2, cz - 3.2], six_faces(default_uv=uv_socket))
+    cheek_l = cube("deer_cheek_l", [-3.55, 50.2, cz - 8.4], [-2.05, 52.8, cz - 3.0], six_faces(default_uv=uv_bone_sh),
+                   origin=[-2.7, 52.2, cz - 3.4], rotation=[-12, 0, 0], light_emission=14)
+    cheek_r = cube("deer_cheek_r", [2.05, 50.2, cz - 8.4], [3.55, 52.8, cz - 3.0], six_faces(default_uv=uv_bone_sh),
+                   origin=[2.7, 52.2, cz - 3.4], rotation=[-12, 0, 0], light_emission=14)
+    snout_br = cube("deer_snout_bridge", [-2.45, 50.6, cz - 11.8], [2.45, 55.0, cz - 3.8],
+                    six_faces(default_uv=uv_bone), origin=[0, 53.4, cz - 4.0], rotation=[-14, 0, 0], light_emission=14)
+    snout_tip = cube("deer_snout_tip", [-1.75, 47.8, cz - 17.0], [1.75, 51.6, cz - 10.0],
                      six_faces({"north": uv_snout}, default_uv=uv_bone),
-                     origin=[0, 50.0, cz - 10.2], rotation=[-18, 0, 0])
-    jaw = cube("deer_jaw", [-1.25, 45.8, cz - 13.6], [1.25, 47.4, cz - 4.6], six_faces(default_uv=uv_bone_sh),
-               origin=[0, 47.4, cz - 5.0], rotation=[-12, 0, 0])
+                     origin=[0, 51.0, cz - 10.2], rotation=[-18, 0, 0], light_emission=14)
+    jaw = cube("deer_jaw", [-1.35, 46.8, cz - 13.8], [1.35, 48.6, cz - 4.6], six_faces(default_uv=uv_bone_sh),
+               origin=[0, 48.4, cz - 5.0], rotation=[-12, 0, 0], light_emission=14)
 
-    # BACKWARD-SWEPT two-tone Stag Antlers (dark slate-bone roots -> ivory tips, separate L/R racks for tight pivots!)
-    ant_l1 = cube("antler_l_main", [-5.4, 56.8, cz - 0.1], [-3.4, 68.5, cz + 1.9], six_faces(default_uv=uv_ant_base),
-                  origin=[-4.4, 57.6, cz + 0.9], rotation=[0, 0, 50])
-    ant_l2 = cube("antler_l_mid", [-13.4, 63.4, cz + 0.0], [-11.6, 74.5, cz + 1.8], six_faces(default_uv=uv_ant_tip),
-                  origin=[-12.5, 64.2, cz + 0.9], rotation=[0, 0, 22])
-    ant_l3 = cube("antler_l_outer", [-15.8, 67.2, cz + 0.1], [-14.2, 76.4, cz + 1.7], six_faces(default_uv=uv_ant_tip),
-                  origin=[-15.0, 68.0, cz + 0.9], rotation=[0, 0, 48])
-    ant_l4 = cube("antler_l_in", [-9.4, 60.4, cz + 0.1], [-7.8, 69.2, cz + 1.7], six_faces(default_uv=uv_ant_tip),
-                  origin=[-8.6, 61.2, cz + 0.9], rotation=[0, 0, -14])
-    ant_r1 = cube("antler_r_main", [3.4, 56.8, cz - 0.1], [5.4, 68.5, cz + 1.9], six_faces(default_uv=uv_ant_base),
-                  origin=[4.4, 57.6, cz + 0.9], rotation=[0, 0, -50])
-    ant_r2 = cube("antler_r_mid", [11.6, 63.4, cz + 0.0], [13.4, 74.5, cz + 1.8], six_faces(default_uv=uv_ant_tip),
-                  origin=[12.5, 64.2, cz + 0.9], rotation=[0, 0, -22])
-    ant_r3 = cube("antler_r_outer", [14.2, 67.2, cz + 0.1], [15.8, 76.4, cz + 1.7], six_faces(default_uv=uv_ant_tip),
-                  origin=[15.0, 68.0, cz + 0.9], rotation=[0, 0, -48])
-    ant_r4 = cube("antler_r_in", [7.8, 60.4, cz + 0.1], [9.4, 69.2, cz + 1.7], six_faces(default_uv=uv_ant_tip),
-                  origin=[8.6, 61.2, cz + 0.9], rotation=[0, 0, 14])
+    # BACKWARD-SWEPT towering Stag Antlers (light_emission=14, height up to ~79u!)
+    ant_l1 = cube("antler_l_main", [-5.6, 58.6, cz - 0.1], [-3.6, 70.8, cz + 1.9], six_faces(default_uv=uv_ant_base),
+                  origin=[-4.6, 59.4, cz + 0.9], rotation=[0, 0, 50], light_emission=14)
+    ant_l2 = cube("antler_l_mid", [-13.8, 65.4, cz + 0.0], [-12.0, 77.2, cz + 1.8], six_faces(default_uv=uv_ant_tip),
+                  origin=[-12.9, 66.2, cz + 0.9], rotation=[0, 0, 22], light_emission=14)
+    ant_l3 = cube("antler_l_outer", [-16.2, 69.2, cz + 0.1], [-14.6, 79.0, cz + 1.7], six_faces(default_uv=uv_ant_tip),
+                  origin=[-15.4, 70.0, cz + 0.9], rotation=[0, 0, 48], light_emission=14)
+    ant_l4 = cube("antler_l_in", [-9.6, 62.2, cz + 0.1], [-8.0, 71.4, cz + 1.7], six_faces(default_uv=uv_ant_tip),
+                  origin=[-8.8, 63.0, cz + 0.9], rotation=[0, 0, -14], light_emission=14)
+    ant_r1 = cube("antler_r_main", [3.6, 58.6, cz - 0.1], [5.6, 70.8, cz + 1.9], six_faces(default_uv=uv_ant_base),
+                  origin=[4.6, 59.4, cz + 0.9], rotation=[0, 0, -50], light_emission=14)
+    ant_r2 = cube("antler_r_mid", [12.0, 65.4, cz + 0.0], [13.8, 77.2, cz + 1.8], six_faces(default_uv=uv_ant_tip),
+                  origin=[12.9, 66.2, cz + 0.9], rotation=[0, 0, -22], light_emission=14)
+    ant_r3 = cube("antler_r_outer", [14.6, 69.2, cz + 0.1], [16.2, 79.0, cz + 1.7], six_faces(default_uv=uv_ant_tip),
+                  origin=[15.4, 70.0, cz + 0.9], rotation=[0, 0, -48], light_emission=14)
+    ant_r4 = cube("antler_r_in", [8.0, 62.2, cz + 0.1], [9.6, 71.4, cz + 1.7], six_faces(default_uv=uv_ant_tip),
+                  origin=[8.8, 63.0, cz + 0.9], rotation=[0, 0, 14], light_emission=14)
 
-    # Long EXPOSED hooded feathered sleeves OUTSIDE the shawl + bright pale skeletal claw hands!
-    arm_l = cube("arm_left", [-21.2, 24.5, -4.4], [-14.6, 43.0, 2.4], six_faces(default_uv=uv_robe),
-                 origin=[-15.8, 42.5, -1.0], rotation=[0, 0, 0])
-    hand_l = cube("hand_left", [-20.4, 18.8, -3.4], [-15.4, 25.2, 1.8], six_faces(default_uv=uv_hand),
-                  origin=[-15.8, 42.5, -1.0], rotation=[0, 0, 0])
-    claw_l1 = cube("claw_l_1", [-20.2, 15.6, -2.9], [-19.0, 19.4, -1.5], six_faces(default_uv=uv_claw),
-                   origin=[-15.8, 42.5, -1.0], rotation=[0, 0, 0])
-    claw_l2 = cube("claw_l_2", [-18.3, 15.0, -2.9], [-17.1, 19.4, -1.5], six_faces(default_uv=uv_claw),
-                   origin=[-15.8, 42.5, -1.0], rotation=[0, 0, 0])
-    claw_l3 = cube("claw_l_3", [-16.4, 15.8, -2.9], [-15.2, 19.4, -1.5], six_faces(default_uv=uv_claw),
-                   origin=[-15.8, 42.5, -1.0], rotation=[0, 0, 0])
+    # Leaner hooded sleeves & warm-ivory bone claw hands (light_emission=10 on hands!)
+    arm_l = cube("arm_left", [-16.8, 25.5, -4.0], [-11.2, 44.5, 2.0], six_faces(default_uv=uv_robe),
+                 origin=[-12.4, 44.0, -1.0], rotation=[0, 0, 0], light_emission=4)
+    hand_l = cube("hand_left", [-16.2, 19.8, -3.2], [-11.8, 26.2, 1.4], six_faces(default_uv=uv_hand),
+                  origin=[-12.4, 44.0, -1.0], rotation=[0, 0, 0], light_emission=10)
+    claw_l1 = cube("claw_l_1", [-16.0, 16.4, -2.7], [-14.9, 20.4, -1.4], six_faces(default_uv=uv_claw),
+                   origin=[-12.4, 44.0, -1.0], rotation=[0, 0, 0], light_emission=10)
+    claw_l2 = cube("claw_l_2", [-14.3, 15.8, -2.7], [-13.2, 20.4, -1.4], six_faces(default_uv=uv_claw),
+                   origin=[-12.4, 44.0, -1.0], rotation=[0, 0, 0], light_emission=10)
+    claw_l3 = cube("claw_l_3", [-12.6, 16.6, -2.7], [-11.5, 20.4, -1.4], six_faces(default_uv=uv_claw),
+                   origin=[-12.4, 44.0, -1.0], rotation=[0, 0, 0], light_emission=10)
 
-    arm_r = cube("arm_right", [14.6, 24.5, -4.4], [21.2, 43.0, 2.4], six_faces(default_uv=uv_robe),
-                 origin=[15.8, 42.5, -1.0], rotation=[0, 0, 0])
-    hand_r = cube("hand_right", [15.4, 18.8, -3.4], [20.4, 25.2, 1.8], six_faces(default_uv=uv_hand),
-                  origin=[15.8, 42.5, -1.0], rotation=[0, 0, 0])
-    claw_r1 = cube("claw_r_1", [19.0, 15.6, -2.9], [20.2, 19.4, -1.5], six_faces(default_uv=uv_claw),
-                   origin=[15.8, 42.5, -1.0], rotation=[0, 0, 0])
-    claw_r2 = cube("claw_r_2", [17.1, 15.0, -2.9], [18.3, 19.4, -1.5], six_faces(default_uv=uv_claw),
-                   origin=[15.8, 42.5, -1.0], rotation=[0, 0, 0])
-    claw_r3 = cube("claw_r_3", [15.2, 15.8, -2.9], [16.4, 19.4, -1.5], six_faces(default_uv=uv_claw),
-                   origin=[15.8, 42.5, -1.0], rotation=[0, 0, 0])
+    arm_r = cube("arm_right", [11.2, 25.5, -4.0], [16.8, 44.5, 2.0], six_faces(default_uv=uv_robe),
+                 origin=[12.4, 44.0, -1.0], rotation=[0, 0, 0], light_emission=4)
+    hand_r = cube("hand_right", [11.8, 19.8, -3.2], [16.2, 26.2, 1.4], six_faces(default_uv=uv_hand),
+                  origin=[12.4, 44.0, -1.0], rotation=[0, 0, 0], light_emission=10)
+    claw_r1 = cube("claw_r_1", [14.9, 16.4, -2.7], [16.0, 20.4, -1.4], six_faces(default_uv=uv_claw),
+                   origin=[12.4, 44.0, -1.0], rotation=[0, 0, 0], light_emission=10)
+    claw_r2 = cube("claw_r_2", [13.2, 15.8, -2.7], [14.3, 20.4, -1.4], six_faces(default_uv=uv_claw),
+                   origin=[12.4, 44.0, -1.0], rotation=[0, 0, 0], light_emission=10)
+    claw_r3 = cube("claw_r_3", [11.5, 16.6, -2.7], [12.6, 20.4, -1.4], six_faces(default_uv=uv_claw),
+                   origin=[12.4, 44.0, -1.0], rotation=[0, 0, 0], light_emission=10)
 
-    # Vertical trio of 3 bright pale-ivory crown rune orbs rising between antlers (1.8u, 1.4u, 1.1u!)
-    orb_0 = cube("crown_orb_0", [-1.8, 62.2, cz - 1.8], [1.8, 65.8, cz + 1.8], six_faces(default_uv=uv_crown_orb), light_emission=14)
-    orb_1 = cube("crown_orb_1", [-1.4, 67.0, cz - 1.4], [1.4, 69.8, cz + 1.4], six_faces(default_uv=uv_crown_orb), light_emission=15)
-    orb_2 = cube("crown_orb_2", [-1.1, 71.2, cz - 1.1], [1.1, 73.4, cz + 1.1], six_faces(default_uv=uv_crown_orb), light_emission=15)
+    # Vertical trio of bright ivory crown rune orbs + 2 floating ivory MINI-SKULLS (yt_19/yt_20 & user spec!)
+    orb_0 = cube("crown_orb_0", [-1.8, 63.2, cz - 1.8], [1.8, 66.8, cz + 1.8], six_faces(default_uv=uv_crown_orb), light_emission=14)
+    orb_1 = cube("crown_orb_1", [-1.4, 68.0, cz - 1.4], [1.4, 70.8, cz + 1.4], six_faces(default_uv=uv_crown_orb), light_emission=15)
+    orb_2 = cube("crown_orb_2", [-1.1, 72.2, cz - 1.1], [1.1, 74.4, cz + 1.1], six_faces(default_uv=uv_crown_orb), light_emission=15)
+    mini_skull_chest = cube("mini_skull_chest", [-2.4, 35.6, -16.4], [2.4, 40.4, -11.6],
+                            six_faces({"north": uv_skull}, default_uv=uv_bone), light_emission=14)
+    mini_skull_crown = cube("mini_skull_crown", [-2.2, 69.8, -2.2], [2.2, 74.2, 2.2],
+                            six_faces({"north": uv_skull}, default_uv=uv_bone), light_emission=14)
 
     els.extend([robe_bot, robe_mid, robe_top, drape_f, drape_b, plume_l, plume_r, plume_b_hi,
                 mantle_l, mantle_r, mantle_c, mantle_v, fur_l, fur_r, fur_b,
@@ -2881,104 +2895,112 @@ def build_outer_god():
                 ant_l1, ant_l2, ant_l3, ant_l4, ant_r1, ant_r2, ant_r3, ant_r4,
                 arm_l, hand_l, claw_l1, claw_l2, claw_l3,
                 arm_r, hand_r, claw_r1, claw_r2, claw_r3,
-                orb_0, orb_1, orb_2])
+                orb_0, orb_1, orb_2, mini_skull_chest, mini_skull_crown])
 
-    # 2 WIDE continuous orbital eye rings (R=54 / R=58) inside nested tilt+spin bones (ZERO body slicing!)
-    ring_a = plane_y("orb_ring_a_p", -54.0, -54.0, 54.0, 54.0, 36.0, uv_orb_ring, emit=15)
-    ring_b = plane_y("orb_ring_b_p", -58.0, -58.0, 58.0, 58.0, 36.0, uv_orb_ring, emit=15)
-    els.extend([ring_a, ring_b])
+    # 3 BOLD tilted planetary chain-square rings arching dramatically around & above Outer God (yt_20!)
+    ring_a = plane_y("orb_ring_a_p", -56.0, -56.0, 56.0, 56.0, 48.0, uv_orb_ring, emit=15)
+    ring_b = plane_y("orb_ring_b_p", -60.0, -60.0, 60.0, 60.0, 54.0, uv_orb_ring, emit=15)
+    ring_c = plane_y("orb_ring_c_p", -54.0, -54.0, 54.0, 54.0, 58.0, uv_orb_ring, emit=15)
+    els.extend([ring_a, ring_b, ring_c])
 
-    # Forward blast pillar cleanly at z=-30, capped below skull (y=0.5..42.0) so skull & orbs stay 100% clear!
-    blast_r1 = plane_y("vfx_final_blast_ring_1", -24.0, -30.0 - 24.0, 24.0, -30.0 + 24.0, 1.4, uv_blast, emit=15)
-    blast_r2 = plane_y("vfx_final_blast_ring_2", -18.0, -30.0 - 18.0, 18.0, -30.0 + 18.0, 10.5, uv_blast, emit=15)
-    pil_z = plane_z("vfx_blast_pillar_z", -14.0, 0.5, 14.0, 42.0, -30.0, uv_vpillar,
-                    origin=[0, 21.0, -30.0], rotation=[0, 0, 0], emit=15)
-    pil_x = plane_x("vfx_blast_pillar_x", 0.5, -30.0 - 14.0, 42.0, -30.0 + 14.0, 0.0, uv_vpillar,
-                    origin=[0, 21.0, -30.0], rotation=[0, 0, 0], emit=15)
+    # Massive forward clap shockwave rings & pillar (yt_21!)
+    blast_r1 = plane_y("vfx_final_blast_ring_1", -44.0, -30.0 - 44.0, 44.0, -30.0 + 44.0, 1.6, uv_blast, emit=15)
+    blast_r2 = plane_y("vfx_final_blast_ring_2", -32.0, -30.0 - 32.0, 32.0, -30.0 + 32.0, 14.0, uv_blast, emit=15)
+    pil_z = plane_z("vfx_blast_pillar_z", -18.0, 0.5, 18.0, 52.0, -30.0, uv_vpillar,
+                    origin=[0, 26.0, -30.0], rotation=[0, 0, 0], emit=15)
+    pil_x = plane_x("vfx_blast_pillar_x", 0.5, -30.0 - 18.0, 52.0, -30.0 + 18.0, 0.0, uv_vpillar,
+                    origin=[0, 26.0, -30.0], rotation=[0, 0, 0], emit=15)
     b_arcs = []
     for ai in range(4):
         yaw = ai * 90.0 + 45.0
-        ba = plane_z(f"vfx_final_arc_{ai}", -16.0, 3.0, 16.0, 18.0, -30.0, uv_arc,
-                     origin=[0, 10.0, -30.0], rotation=[18, yaw, 0], emit=15)
+        ba = plane_z(f"vfx_final_arc_{ai}", -22.0, 3.0, 22.0, 22.0, -30.0, uv_arc,
+                     origin=[0, 12.0, -30.0], rotation=[18, yaw, 0], emit=15)
         els.append(ba)
         b_arcs.append(ba["uuid"])
     els.extend([blast_r1, blast_r2, pil_z, pil_x])
 
     tree = [{"name": "root", "origin": [0, 0, 0], "children": [
-        {"name": "ground_void_floor", "origin": [0, 0.2, 0], "children": [floor["uuid"]]},
-        {"name": "summon_circle_under", "origin": [0, 0.55, 0], "children": [sub_circle["uuid"]]},
+        {"name": "ground_void_floor", "origin": [0, 0.45, 0], "children": [floor["uuid"]]},
+        {"name": "summon_circle_under", "origin": [0, 0.65, 0], "children": [sub_circle["uuid"]]},
         {"name": "god_body", "origin": [0, 0, 0], "children": [
             robe_bot["uuid"], robe_mid["uuid"], robe_top["uuid"], drape_f["uuid"], drape_b["uuid"],
             plume_l["uuid"], plume_r["uuid"], plume_b_hi["uuid"],
             mantle_l["uuid"], mantle_r["uuid"], mantle_c["uuid"], mantle_v["uuid"],
             fur_l["uuid"], fur_r["uuid"], fur_b["uuid"],
-            {"name": "god_head", "origin": [0, 48.5, -1.5], "children": [
+            {"name": "god_head", "origin": [0, 50.0, -1.5], "children": [
                 head["uuid"], brow["uuid"], eye_l["uuid"], eye_r["uuid"],
                 cheek_l["uuid"], cheek_r["uuid"], snout_br["uuid"], snout_tip["uuid"], jaw["uuid"],
-                # Backward-swept stag antler racks (tight roots inside skull, +26 deg X tilts +Y tips backward into +Z!)
-                {"name": "antlers_l", "origin": [-4.4, 57.6, 0.9], "rotation": [26, 0, 0], "children": [
+                {"name": "antlers_l", "origin": [-4.6, 59.4, 0.9], "rotation": [26, 0, 0], "children": [
                     ant_l1["uuid"], ant_l2["uuid"], ant_l3["uuid"], ant_l4["uuid"],
                 ]},
-                {"name": "antlers_r", "origin": [4.4, 57.6, 0.9], "rotation": [26, 0, 0], "children": [
+                {"name": "antlers_r", "origin": [4.6, 59.4, 0.9], "rotation": [26, 0, 0], "children": [
                     ant_r1["uuid"], ant_r2["uuid"], ant_r3["uuid"], ant_r4["uuid"],
                 ]},
             ]},
-            {"name": "arm_l_grp", "origin": [-15.8, 42.5, -1.0], "children": [
+            {"name": "arm_l_grp", "origin": [-12.4, 44.0, -1.0], "children": [
                 arm_l["uuid"], hand_l["uuid"], claw_l1["uuid"], claw_l2["uuid"], claw_l3["uuid"]
             ]},
-            {"name": "arm_r_grp", "origin": [15.8, 42.5, -1.0], "children": [
+            {"name": "arm_r_grp", "origin": [12.4, 44.0, -1.0], "children": [
                 arm_r["uuid"], hand_r["uuid"], claw_r1["uuid"], claw_r2["uuid"], claw_r3["uuid"]
             ]},
         ]},
-        {"name": "crown_orbs", "origin": [0, 67.8, 0.0], "children": [orb_0["uuid"], orb_1["uuid"], orb_2["uuid"]]},
-        {"name": "orbit_ring_a_tilt", "origin": [0, 36.0, 0], "rotation": [-20, 0, 14], "children": [
-            {"name": "orbit_ring_a_spin", "origin": [0, 36.0, 0], "children": [ring_a["uuid"]]},
+        {"name": "crown_orbs", "origin": [0, 68.8, 0.0], "children": [orb_0["uuid"], orb_1["uuid"], orb_2["uuid"]]},
+        {"name": "mini_skulls", "origin": [0, 54.0, 0.0], "children": [mini_skull_chest["uuid"], mini_skull_crown["uuid"]]},
+        {"name": "orbit_ring_a_tilt", "origin": [0, 48.0, 0], "rotation": [-24, 0, 18], "children": [
+            {"name": "orbit_ring_a_spin", "origin": [0, 48.0, 0], "children": [ring_a["uuid"]]},
         ]},
-        {"name": "orbit_ring_b_tilt", "origin": [0, 36.0, 0], "rotation": [-16, 0, -16], "children": [
-            {"name": "orbit_ring_b_spin", "origin": [0, 36.0, 0], "children": [ring_b["uuid"]]},
+        {"name": "orbit_ring_b_tilt", "origin": [0, 54.0, 0], "rotation": [-18, 0, -22], "children": [
+            {"name": "orbit_ring_b_spin", "origin": [0, 54.0, 0], "children": [ring_b["uuid"]]},
+        ]},
+        {"name": "orbit_ring_c_tilt", "origin": [0, 58.0, 0], "rotation": [28, 0, 10], "children": [
+            {"name": "orbit_ring_c_spin", "origin": [0, 58.0, 0], "children": [ring_c["uuid"]]},
         ]},
         {"name": "final_blast", "origin": [0, 1.0, -30.0], "children": [blast_r1["uuid"], blast_r2["uuid"], pil_z["uuid"], pil_x["uuid"], *b_arcs]},
     ]}]
 
     hide = lambda ln: {"scale": [kf(0.0, [0, 0, 0], "step"), kf(ln, [0, 0, 0], "step")]}
-    # 1) summon_unfold: continuous grounded rise from portal
     tr_summon = {
         "final_blast": hide(1.10),
         "summon_circle_under": {"scale": [kf(0.0, [0.30, 1, 0.30]), kf(0.25, [1.08, 1, 1.08]), kf(0.55, [1, 1, 1]), kf(1.10, [1, 1, 1])]},
         "ground_void_floor": {"scale": [kf(0.0, [0.20, 1, 0.20]), kf(0.45, [1.04, 1, 1.04]), kf(0.80, [1, 1, 1]), kf(1.10, [1, 1, 1])]},
         "god_body": {"scale": [kf(0.0, [0.65, 0.58, 0.65]), kf(0.25, [0.82, 0.78, 0.82]),
                                kf(0.55, [0.98, 0.98, 0.98]), kf(0.85, [1.03, 1.03, 1.03]), kf(1.10, [1, 1, 1])]},
-        "god_head": {"rotation": [kf(0.0, [-10, 0, 0]), kf(0.55, [-2, 0, 0]), kf(0.95, [4, 0, 0]), kf(1.10, [2, 0, 0])]},
-        "arm_l_grp": {"rotation": [kf(0.0, [10, 0, 6]), kf(0.55, [35, 0, -18]), kf(1.10, [44, 0, 26])]},
-        "arm_r_grp": {"rotation": [kf(0.0, [10, 0, -6]), kf(0.55, [35, 0, 18]), kf(1.10, [44, 0, -26])]},
+        "god_head": {"rotation": [kf(0.0, [-10, 0, 0]), kf(0.55, [4, 0, 0]), kf(0.95, [12, 0, 0]), kf(1.10, [8, 0, 0])]},
+        "arm_l_grp": {"rotation": [kf(0.0, [10, 0, 6]), kf(0.55, [28, 0, -45]), kf(1.10, [24, 0, -110])]},
+        "arm_r_grp": {"rotation": [kf(0.0, [10, 0, -6]), kf(0.55, [28, 0, 45]), kf(1.10, [24, 0, 110])]},
         "crown_orbs": {"scale": [kf(0.0, [0, 0, 0], "step"), kf(0.35, [0, 0, 0], "step"), kf(0.65, [0.65, 0.65, 0.65]), kf(0.95, [1, 1, 1]), kf(1.10, [1, 1, 1])]},
-        "orbit_ring_a_tilt": {"scale": [kf(0.0, [0, 0, 0], "step"), kf(0.30, [0.25, 1, 0.25]), kf(0.55, [0.65, 1, 0.65]), kf(0.95, [1, 1, 1]), kf(1.10, [1, 1, 1])]},
-        "orbit_ring_b_tilt": {"scale": [kf(0.0, [0, 0, 0], "step"), kf(0.30, [0.25, 1, 0.25]), kf(0.55, [0.65, 1, 0.65]), kf(0.95, [1, 1, 1]), kf(1.10, [1, 1, 1])]},
+        "mini_skulls": {"scale": [kf(0.0, [0, 0, 0], "step"), kf(0.35, [0.5, 0.5, 0.5]), kf(0.85, [1.08, 1.08, 1.08]), kf(1.10, [1, 1, 1])]},
+        "orbit_ring_a_tilt": {"scale": [kf(0.0, [0, 0, 0], "step"), kf(0.30, [0.35, 1, 0.35]), kf(0.60, [0.80, 1, 0.80]), kf(0.95, [1, 1, 1]), kf(1.10, [1, 1, 1])]},
+        "orbit_ring_b_tilt": {"scale": [kf(0.0, [0, 0, 0], "step"), kf(0.35, [0.35, 1, 0.35]), kf(0.65, [0.80, 1, 0.80]), kf(0.95, [1, 1, 1]), kf(1.10, [1, 1, 1])]},
+        "orbit_ring_c_tilt": {"scale": [kf(0.0, [0, 0, 0], "step"), kf(0.40, [0.35, 1, 0.35]), kf(0.70, [0.80, 1, 0.80]), kf(0.95, [1, 1, 1]), kf(1.10, [1, 1, 1])]},
     }
-    # 2) ritual_channel: elongated deer muzzle projecting forward-downward matching IMG_2367.jpeg!
     tr_channel = {
         "final_blast": hide(2.00),
         "ground_void_floor": {"rotation": [kf(0.0, [0, 0, 0], "linear"), kf(1.00, [0, 180, 0], "linear"), kf(2.00, [0, 360, 0], "linear")]},
         "summon_circle_under": {"rotation": [kf(0.0, [0, 0, 0], "linear"), kf(1.00, [0, -180, 0], "linear"), kf(2.00, [0, -360, 0], "linear")]},
         "god_body": {"scale": [kf(0.0, [1, 1, 1]), kf(1.00, [1.02, 1.03, 1.02]), kf(2.00, [1, 1, 1])]},
-        "god_head": {"rotation": [kf(0.0, [-4, 0, 0]), kf(1.00, [6, 0, 0]), kf(2.00, [-4, 0, 0])]},
-        "arm_l_grp": {"rotation": [kf(0.0, [44, 0, 26]), kf(1.00, [52, 0, 22]), kf(2.00, [44, 0, 26])]},
-        "arm_r_grp": {"rotation": [kf(0.0, [44, 0, -26]), kf(1.00, [52, 0, -22]), kf(2.00, [44, 0, -26])]},
+        "god_head": {"rotation": [kf(0.0, [8, 0, 0]), kf(1.00, [16, 0, 0]), kf(2.00, [8, 0, 0])]},
+        "arm_l_grp": {"rotation": [kf(0.0, [24, 0, -110]), kf(1.00, [32, 0, -124]), kf(2.00, [24, 0, -110])]},
+        "arm_r_grp": {"rotation": [kf(0.0, [24, 0, 110]), kf(1.00, [32, 0, 124]), kf(2.00, [24, 0, 110])]},
         "crown_orbs": {"position": [kf(0.0, [0, -0.8, 0]), kf(1.00, [0, 2.0, 0]), kf(2.00, [0, -0.8, 0])]},
+        "mini_skulls": {
+            "position": [kf(0.0, [0, -1.2, 0]), kf(1.00, [0, 2.0, 0]), kf(2.00, [0, -1.2, 0])],
+            "rotation": [kf(0.0, [0, 0, 0], "linear"), kf(1.00, [0, 180, 0], "linear"), kf(2.00, [0, 360, 0], "linear")],
+        },
         "orbit_ring_a_spin": {"rotation": [kf(0.0, [0, 0, 0], "linear"), kf(1.00, [0, 180, 0], "linear"), kf(2.00, [0, 360, 0], "linear")]},
         "orbit_ring_b_spin": {"rotation": [kf(0.0, [0, 0, 0], "linear"), kf(1.00, [0, -180, 0], "linear"), kf(2.00, [0, -360, 0], "linear")]},
+        "orbit_ring_c_spin": {"rotation": [kf(0.0, [0, 0, 0], "linear"), kf(1.00, [0, 180, 0], "linear"), kf(2.00, [0, 360, 0], "linear")]},
     }
-    # 3) final_slam_blast: chest clasp -> SKY-HIGH arms (0.15s) -> VIOLENT FORWARD SLAM (0.35s) + clear front pillar!
     tr_blast = {
-        "god_head": {"rotation": [kf(0.0, [2, 0, 0]), kf(0.15, [26, 0, 0]), kf(0.35, [-22, 0, 0]), kf(0.90, [-12, 0, 0]), kf(1.10, [0, 0, 0])]},
-        "arm_l_grp": {"rotation": [kf(0.0, [44, 0, 26]), kf(0.15, [18, 0, -132]), kf(0.35, [78, 0, 24]),
-                                   kf(0.65, [72, 0, 20]), kf(0.90, [54, 0, 24]), kf(1.10, [44, 0, 26])]},
-        "arm_r_grp": {"rotation": [kf(0.0, [44, 0, -26]), kf(0.15, [18, 0, 132]), kf(0.35, [78, 0, -24]),
-                                   kf(0.65, [72, 0, -20]), kf(0.90, [54, 0, -24]), kf(1.10, [44, 0, -26])]},
+        "god_head": {"rotation": [kf(0.0, [8, 0, 0]), kf(0.15, [28, 0, 0]), kf(0.35, [-22, 0, 0]), kf(0.90, [-12, 0, 0]), kf(1.10, [0, 0, 0])]},
+        "arm_l_grp": {"rotation": [kf(0.0, [24, 0, -110]), kf(0.15, [16, 0, -138]), kf(0.35, [80, 0, 28]),
+                                   kf(0.65, [72, 0, 22]), kf(0.90, [54, 0, 24]), kf(1.10, [44, 0, 26])]},
+        "arm_r_grp": {"rotation": [kf(0.0, [24, 0, 110]), kf(0.15, [16, 0, 138]), kf(0.35, [80, 0, -28]),
+                                   kf(0.65, [72, 0, -22]), kf(0.90, [54, 0, -24]), kf(1.10, [44, 0, -26])]},
         "final_blast": {
             "scale": [kf(0.0, [0, 0, 0], "step"), kf(0.20, [0, 0, 0], "step"),
-                      kf(0.35, [1.15, 1.05, 1.15]), kf(0.65, [1.55, 1.20, 1.55]),
-                      kf(0.90, [1.45, 0.78, 1.45]), kf(1.10, [0, 0, 0])],
+                      kf(0.35, [1.25, 1.15, 1.25]), kf(0.65, [1.75, 1.35, 1.75]),
+                      kf(0.90, [1.55, 0.85, 1.55]), kf(1.10, [0, 0, 0])],
             "rotation": [kf(0.0, [0, 0, 0]), kf(0.35, [0, 12, 0]), kf(0.90, [0, 108, 0])],
         },
         "god_body": {
@@ -2987,8 +3009,10 @@ def build_outer_god():
             "scale": [kf(0.0, [1, 1, 1]), kf(0.95, [1, 1, 1]), kf(1.10, [0, 0, 0])],
         },
         "crown_orbs": {"scale": [kf(0.0, [1, 1, 1]), kf(0.35, [1.28, 1.28, 1.28]), kf(0.95, [1, 1, 1]), kf(1.10, [0, 0, 0])]},
+        "mini_skulls": {"scale": [kf(0.0, [1, 1, 1]), kf(0.35, [1.25, 1.25, 1.25]), kf(0.95, [1, 1, 1]), kf(1.10, [0, 0, 0])]},
         "orbit_ring_a_tilt": {"scale": [kf(0.0, [1, 1, 1]), kf(0.35, [1.14, 1, 1.14]), kf(0.95, [0.98, 1, 0.98]), kf(1.10, [0, 1, 0])]},
         "orbit_ring_b_tilt": {"scale": [kf(0.0, [1, 1, 1]), kf(0.35, [1.14, 1, 1.14]), kf(0.95, [0.98, 1, 0.98]), kf(1.10, [0, 1, 0])]},
+        "orbit_ring_c_tilt": {"scale": [kf(0.0, [1, 1, 1]), kf(0.35, [1.14, 1, 1.14]), kf(0.95, [0.98, 1, 0.98]), kf(1.10, [0, 1, 0])]},
         "summon_circle_under": {"scale": [kf(0.0, [1, 1, 1]), kf(0.95, [0.96, 1, 0.96]), kf(1.10, [0, 1, 0])]},
         "ground_void_floor": {"scale": [kf(0.0, [1, 1, 1]), kf(0.35, [1.08, 1, 1.08]), kf(0.95, [0.96, 1, 0.96]), kf(1.10, [0, 1, 0])]},
     }

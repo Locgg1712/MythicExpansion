@@ -68,4 +68,48 @@ class BetterModelBridgeTest {
         assertFalse(req.viewerOnly());
         assertFalse(req.faceViewer());
     }
+
+    @Test
+    void runAtEntityRepeatingInvokesOnRetiredAndCancelsWhenEntityInvalid() {
+        dev.mythicexpansion.core.scheduler.SchedulerAdapter adapter = new dev.mythicexpansion.core.scheduler.SchedulerAdapter(false);
+        org.bukkit.Server mockServer = Mockito.mock(org.bukkit.Server.class);
+        org.bukkit.scheduler.BukkitScheduler mockScheduler = Mockito.mock(org.bukkit.scheduler.BukkitScheduler.class);
+        org.bukkit.scheduler.BukkitTask mockTask = Mockito.mock(org.bukkit.scheduler.BukkitTask.class);
+        org.bukkit.plugin.Plugin mockPlugin = Mockito.mock(org.bukkit.plugin.Plugin.class);
+        Entity mockEntity = Mockito.mock(Entity.class);
+        when(mockServer.getScheduler()).thenReturn(mockScheduler);
+        when(mockPlugin.isEnabled()).thenReturn(true);
+        java.util.concurrent.atomic.AtomicReference<Runnable> captured = new java.util.concurrent.atomic.AtomicReference<>();
+        when(mockScheduler.runTaskTimer(Mockito.eq(mockPlugin), Mockito.any(Runnable.class), Mockito.eq(1L), Mockito.eq(1L)))
+                .thenAnswer(inv -> {
+                    captured.set(inv.getArgument(1));
+                    return mockTask;
+                });
+
+        java.util.concurrent.atomic.AtomicInteger ticks = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicInteger retired = new java.util.concurrent.atomic.AtomicInteger();
+        when(mockEntity.isValid()).thenReturn(true);
+        when(mockEntity.isDead()).thenReturn(false);
+
+        try (var mockedBukkit = Mockito.mockStatic(org.bukkit.Bukkit.class)) {
+            mockedBukkit.when(org.bukkit.Bukkit::getServer).thenReturn(mockServer);
+            mockedBukkit.when(org.bukkit.Bukkit::getScheduler).thenReturn(mockScheduler);
+
+            adapter.runAtEntityRepeating(mockPlugin, mockEntity, ticks::incrementAndGet, retired::incrementAndGet, 1L, 1L);
+            assertNotNull(captured.get());
+
+            // Valid tick executes task
+            captured.get().run();
+            assertEquals(1, ticks.get());
+            assertEquals(0, retired.get());
+
+            // Entity becomes invalid -> task cancels and onRetired runs once
+            when(mockEntity.isValid()).thenReturn(false);
+            captured.get().run();
+            captured.get().run();
+            assertEquals(1, ticks.get());
+            assertEquals(1, retired.get());
+            Mockito.verify(mockTask, Mockito.atLeastOnce()).cancel();
+        }
+    }
 }

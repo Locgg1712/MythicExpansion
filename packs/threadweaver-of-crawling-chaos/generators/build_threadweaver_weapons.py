@@ -1021,9 +1021,9 @@ def build_witch_hat():
     H_SOFT = hex_rgb("#732339")  # soft velvet mid-light
     H_HI   = hex_rgb("#963950")  # gentle muted rose-crimson highlight
     H_RUNE = hex_rgb("#c95872")  # subtle rose brim-stitch emissive accent
-    W_BAND_DK = hex_rgb("#250812")
-    W_BAND_MD = hex_rgb("#3c1020")
-    W_BAND_HI = hex_rgb("#591a30")
+    W_BAND_DK = hex_rgb("#3e0a1a")
+    W_BAND_MD = hex_rgb("#6e142e")
+    W_BAND_HI = hex_rgb("#9e2448")
 
     RAMP = (H_INK, H_DK, H_MID, H_SOFT, H_HI)
 
@@ -1105,17 +1105,17 @@ def build_witch_hat():
     uv_buckle = atlas.solid(4, 3, hex_rgb("#6e442c"), border=hex_rgb("#3e2214"), hi_top=hex_rgb("#8b5a3c"))
     uv_buckle_core = atlas.solid(2, 2, hex_rgb("#a81f3c"), emit=True)
 
-    # Smooth wide ROUND burgundy velvet brim (28.0u diameter, solid base underneath, collar tucked cleanly inside!)
-    brim_oct_0 = make_cube("brim_oct_0", [-1.6, 3.85, -1.6], [17.6, 4.42, 17.6],
+    # Smooth wide ROUND burgundy velvet brim (chunky silhouette from side/below like video 00:02-00:06!)
+    brim_oct_0 = make_cube("brim_oct_0", [-4.2, 3.65, -4.2], [20.2, 4.55, 20.2],
                            all_six_faces({"up": uv_brim_top, "down": uv_brim_bot,
                                           "north": uv_brim_edge, "south": uv_brim_edge,
                                           "east": uv_brim_edge, "west": uv_brim_edge}))
-    brim_oct_45 = make_cube("brim_oct_45", [-1.6, 3.92, -1.6], [17.6, 4.35, 17.6],
+    brim_oct_45 = make_cube("brim_oct_45", [-4.2, 3.72, -4.2], [20.2, 4.48, 20.2],
                             all_six_faces({"up": uv_brim_top, "down": uv_brim_bot,
                                            "north": uv_brim_edge, "south": uv_brim_edge,
                                            "east": uv_brim_edge, "west": uv_brim_edge}),
-                            origin=[8.0, 4.14, 8.0], rotation=[0, 45, 0])
-    brim_round = make_cube("brim_round_disc", [-6.0, 4.42, -6.0], [22.0, 4.72, 22.0],
+                            origin=[8.0, 4.10, 8.0], rotation=[0, 45, 0])
+    brim_round = make_cube("brim_round_disc", [-6.0, 4.45, -6.0], [22.0, 4.82, 22.0],
                            all_six_faces({"up": uv_disc_top, "down": uv_disc_bot}))
     # Tucked strictly inside [3.4..12.6] so zero square corner flange protrudes onto the round brim!
     collar_0 = make_cube("brim_collar_0", [3.4, 4.72, 3.4], [12.6, 5.20, 12.6],
@@ -1172,7 +1172,7 @@ def build_witch_hat():
     ]
 
     display = {
-        "head": {"rotation": [0, 0, 0], "translation": [0.0, 7.5, 0.0], "scale": [1.05, 1.05, 1.05]},
+        "head": {"rotation": [0, 0, 0], "translation": [0.0, 9.6, 0.0], "scale": [1.65, 1.65, 1.65]},
         "gui":  {"rotation": [25, 225, 0], "translation": [0.0, -2.0, 0.0], "scale": [0.62, 0.62, 0.62]},
         "ground": {"rotation": [0, 0, 0], "translation": [0.0, 2.0, 0.0], "scale": [0.55, 0.55, 0.55]},
         "fixed": {"rotation": [0, 0, 0], "translation": [0.0, -1.0, 0.0], "scale": [0.75, 0.75, 0.75]},

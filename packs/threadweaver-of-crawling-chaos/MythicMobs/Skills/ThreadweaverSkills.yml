@@ -131,6 +131,7 @@ TW_CrowHex_Cast:
     - mxParticle{particle=SQUID_INK;count=18;spread=0.55;speed=0.12} @self
     - mxParticle{particle=CRIMSON_SPORE;count=12;spread=0.45;speed=0.08} @self
     - delay 2
+    - mxVfx{model=tw_vfx_crow_hex;anim=launch_wave;duration=9;scale=1.25;forward=1.4;up=1.1;usePitch=true;glow=true;glowColor=#D7243A;fallbackParticle=SQUID_INK} @self
     - sound{sound=threadweaver:skill.crow_hex.slash;volume=0.95;pitch=1.04} @self
     - projectile{bulletType=MOB;mob=TW_FlyingCrow;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;i=2;syo=1.35;sfo=0.6;hitNonPlayers=true;hitPlayers=false;stopAtEntity=true;stopAtBlock=true;v=34;mr=28;hR=1.0;vR=1.0;onTick=TW_CrowHex_FlightTrail;onHit=TW_CrowHex_ApplyMark;doEndSkillOnHit=false;onEnd=TW_CrowHex_Miss} @forward{f=28;uel=true;lockpitch=false}
 
@@ -363,9 +364,34 @@ TW_Doomspike_ArmBase:
 TW_Doomspike_LaunchSingle:
   Skills:
     - mxMath{var=tw_doomspike_charges;scope=caster;type=int;expr=max(0, <caster.var.tw_doomspike_charges|0> - 1)} @self
+    - mxSkill{skill=TW_Doomspike_SyncReady} @self
     - mxVfx{model=tw_vfx_doomspike;anim=launch_burst;duration=14;scale=1.2;forward=1.2;up=1.35;usePitch=true;glow=true;glowColor=#C20835;fallbackParticle=FLAME} @self
     - sound{sound=threadweaver:skill.doomspike.slash;volume=1.0;pitch=1.05} @self
     - projectile{bulletType=MOB;mob=TW_FlyingSpike;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;syo=1.35;sfo=0.6;hitNonPlayers=true;hitPlayers=false;stopAtEntity=true;stopAtBlock=true;v=48;mr=30;hR=0.95;vR=0.95;onHit=TW_Doomspike_Hit} @forward{f=28;uel=true;lockpitch=false}
+
+TW_Doomspike_SyncReady:
+  Skills:
+    - mxSkill{skill=TW_Doomspike_Show2} @self
+    - mxSkill{skill=TW_Doomspike_Show1} @self
+    - mxSkill{skill=TW_Doomspike_Hide0} @self
+
+TW_Doomspike_Show2:
+  Conditions:
+    - mxExpr{expr=<caster.var.tw_doomspike_charges|0> == 2}
+  Skills:
+    - mxVfx{model=tw_vfx_doomspike;anim=ready_2;duration=140;scale=1.15;follow=true;up=1.35;slot=tw_doomspike_ready;glow=true;glowColor=#C20835;fallbackParticle=CRIMSON_SPORE} @self
+
+TW_Doomspike_Show1:
+  Conditions:
+    - mxExpr{expr=<caster.var.tw_doomspike_charges|0> == 1}
+  Skills:
+    - mxVfx{model=tw_vfx_doomspike;anim=ready_1;duration=140;scale=1.15;follow=true;up=1.35;slot=tw_doomspike_ready;glow=true;glowColor=#C20835;fallbackParticle=CRIMSON_SPORE} @self
+
+TW_Doomspike_Hide0:
+  Conditions:
+    - mxExpr{expr=<caster.var.tw_doomspike_charges|0> == 0}
+  Skills:
+    - mxVfx{model=tw_vfx_doomspike;anim=launch_burst;duration=14;scale=1.15;forward=1.0;up=1.35;usePitch=true;slot=tw_doomspike_ready;glow=true;glowColor=#C20835;fallbackParticle=FLAME} @self
 
 TW_Doomspike_Hit:
   Skills:
@@ -378,6 +404,7 @@ TW_Doomspike_Hit:
 TW_Doomspike_ClearCharges:
   Skills:
     - mxMath{var=tw_doomspike_charges;scope=caster;type=int;expr=0} @self
+    - mxVfx{model=tw_vfx_doomspike;anim=launch_burst;duration=1;scale=0.05;up=-50;slot=tw_doomspike_ready} @self
 
 TW_Doomspike_EmpoweredBarrage:
   Skills:

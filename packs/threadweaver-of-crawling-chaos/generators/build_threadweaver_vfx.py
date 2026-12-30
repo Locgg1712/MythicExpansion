@@ -474,6 +474,49 @@ def paint_thin_ring(size=96, color=GOLD_CREAM, rim=OFUDA_RIM, width=4):
     return img
 
 
+def paint_dashed_pull_ring(size=160):
+    """Bold 8-segment dashed crimson-red pull ring on the ground under Abyssal Crucible (video 01:10!)."""
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    pad = int(round(size * 0.06))
+    box_out = [pad - 2, pad - 2, size - pad + 1, size - pad + 1]
+    box_mid = [pad, pad, size - pad - 1, size - pad - 1]
+    box_hi = [pad + 2, pad + 2, size - pad - 3, size - pad - 3]
+    for i in range(8):
+        start = i * 45 + 6
+        end = start + 30
+        d.arc(box_out, start=start, end=end, fill=(*hex_rgb("#880624"), 235), width=9)
+        d.arc(box_mid, start=start, end=end, fill=(*hex_rgb("#ff1a45"), 255), width=6)
+        d.arc(box_hi, start=start + 3, end=end - 3, fill=(*hex_rgb("#ff7090"), 255), width=2)
+    return img
+
+
+def paint_spiky_firing_ring(size=128):
+    """Glowing jagged crimson circle halo with 8 outward star-thorns behind empowered wings (video 01:34!)."""
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    c = size * 0.5
+    r_in = size * 0.27
+    r_out = size * 0.34
+    d.ellipse([c - r_out - 2, c - r_out - 2, c + r_out + 2, c + r_out + 2], outline=(*hex_rgb("#7a0620"), 220), width=6)
+    d.ellipse([c - r_out, c - r_out, c + r_out, c + r_out], outline=(*hex_rgb("#ff1e4d"), 255), width=5)
+    d.ellipse([c - r_in, c - r_in, c + r_in, c + r_in], outline=(*hex_rgb("#ff8aa8"), 255), width=2)
+    for i in range(8):
+        ang = math.radians(i * 45.0)
+        tip_len = size * (0.48 if i % 2 == 0 else 0.42)
+        perp = math.radians(i * 45.0 + 90.0)
+        bw = size * 0.048
+        p1 = (c + math.cos(ang) * (r_in + 2) + math.cos(perp) * bw, c + math.sin(ang) * (r_in + 2) + math.sin(perp) * bw)
+        p2 = (c + math.cos(ang) * (r_in + 2) - math.cos(perp) * bw, c + math.sin(ang) * (r_in + 2) - math.sin(perp) * bw)
+        pt = (c + math.cos(ang) * tip_len, c + math.sin(ang) * tip_len)
+        d.polygon([p1, p2, pt], fill=(*hex_rgb("#ff1e4d"), 255), outline=(*hex_rgb("#7a0620"), 230))
+        pt_in = (c + math.cos(ang) * (tip_len - 5), c + math.sin(ang) * (tip_len - 5))
+        p1_in = (c + math.cos(ang) * (r_out - 1) + math.cos(perp) * (bw * 0.45), c + math.sin(ang) * (r_out - 1) + math.sin(perp) * (bw * 0.45))
+        p2_in = (c + math.cos(ang) * (r_out - 1) - math.cos(perp) * (bw * 0.45), c + math.sin(ang) * (r_out - 1) - math.sin(perp) * (bw * 0.45))
+        d.polygon([p1_in, p2_in, pt_in], fill=(*hex_rgb("#ff8aa8"), 255))
+    return img
+
+
 def paint_slash_crescent(w=128, h=40, c_body=None, c_dark=None, c_core=None):
     """RAZOR-SHARP pointed crimson anime slash ribbon with whip-thin needle tips & jagged blood barbs."""
     c_body = c_body or hex_rgb("#ff1e42")
@@ -694,13 +737,13 @@ def paint_outer_god_floor(size=256):
     VOID_DK_P = hex_rgb("#562745")
     DUSTY_ROSE = hex_rgb("#8d4e6b")
     CREAM_PINK = hex_rgb("#ebd2d8")
-    NEON_RIM = hex_rgb("#ff1e68")
-    NEON_HI = hex_rgb("#ff88b8")
+    NEON_RIM = hex_rgb("#ff2a85")
+    NEON_HI = hex_rgb("#ffc0dd")
     # Solid void swamp base
     d.ellipse([3, 3, size - 4, size - 4], fill=(*VOID_DK_P, 248), outline=(*INK_WINE, 255), width=5)
     # Thick glowing neon-pink outer rim
-    d.ellipse([7, 7, size - 8, size - 8], outline=(*NEON_RIM, 255), width=11)
-    d.ellipse([13, 13, size - 14, size - 14], outline=(*NEON_HI, 255), width=4)
+    d.ellipse([6, 6, size - 7, size - 7], outline=(*NEON_RIM, 255), width=13)
+    d.ellipse([12, 12, size - 13, size - 13], outline=(*NEON_HI, 255), width=5)
     d.ellipse([18, 18, size - 19, size - 19], fill=(*VOID_DK_P, 245))
     # Mottled swirling dusty-rose & pale cream-pink blotch arcs (pixel-art swamp look from image_6.png)
     for start, r_arc, w_arc, col in (
@@ -1271,10 +1314,11 @@ def paint_side_rune_vent(size=32):
 
 
 def paint_cauldron_eye_frame(size=48):
-    """Raised beveled silver-mauve square eye frame with dark crimson eye core (image_3.png!)."""
+    """Raised beveled bright-white/mauve square eye frame with dark crimson eye core (video 01:06!)."""
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    d.rectangle([2, 2, size - 3, size - 3], fill=(*hex_rgb("#e0d8dc"), 255), outline=(*hex_rgb("#5a4452"), 255), width=3)
+    d.rectangle([0, 0, size - 1, size - 1], fill=(*hex_rgb("#ffffff"), 255), outline=(*hex_rgb("#3e2438"), 255), width=2)
+    d.rectangle([3, 3, size - 4, size - 4], fill=(*hex_rgb("#e0d8dc"), 255), outline=(*hex_rgb("#5a4452"), 255), width=2)
     d.rectangle([7, 7, size - 8, size - 8], fill=(*hex_rgb("#7a6872"), 255))
     d.rectangle([10, 10, size - 11, size - 11], fill=(*hex_rgb("#ff2a55"), 255))
     d.rectangle([13, 13, size - 14, size - 14], fill=(*hex_rgb("#ffaa33"), 255))
@@ -1742,6 +1786,8 @@ def build_crow_hex():
     uv_eye = atlas.solid(4, 4, PURE_WHITE, emit=True)
     uv_tail = atlas.add(paint_crow_tail_fan(48, 64), emit_lum=155, emit_red=200)
     uv_star = atlas.add(paint_star_flare(48, hex_rgb("#ff4060"), PURE_WHITE), emit_lum=105, emit_red=195)
+    uv_det_eye = atlas.add(paint_eye_frame_plate(64, GOLD_BRT), emit_lum=115, emit_red=180)
+    uv_det_ring = atlas.add(paint_thin_ring(96, color=hex_rgb("#ff2454"), rim=hex_rgb("#7a0620"), width=4), emit_lum=115, emit_red=185)
 
     els = []
     # Sleek tapered crow body: torso -> neck -> crown -> hooked golden beak
@@ -1777,10 +1823,10 @@ def build_crow_hex():
     els.extend([chest, rump, tail_root, neck, head, crown, beak_u, beak_tip, eye_l, eye_r,
                 wl_sp1, wl_sp2, wr_sp1, wr_sp2, wl1, wl2, wr1, wr2, tail_l, tail_r])
 
-    # 4 sharp crimson ink-splash needles behind launching crow (used at start of detonate only!)
+    # 4 fierce sweeping crimson ink-splash waves behind launching crow (video 00:26.0!)
     sp_els = []
-    for si, (ox, oy, rz) in enumerate(((-5.2, 12.4, 20), (5.2, 12.4, -20), (-3.8, 7.6, -16), (3.8, 7.6, 16))):
-        sp = plane_y(f"launch_needle_{si}", ox - 1.1, 5.2, ox + 1.1, 18.8, oy, uv_needle,
+    for si, (ox, oy, rz) in enumerate(((-6.5, 13.0, 22), (6.5, 13.0, -22), (-4.5, 7.2, -18), (4.5, 7.2, 18))):
+        sp = plane_y(f"launch_needle_{si}", ox - 2.6, 2.0, ox + 2.6, 22.0, oy, uv_slash,
                      origin=[ox, oy, 11.5], rotation=[0, 90, rz], emit=15)
         els.append(sp)
         sp_els.append(sp["uuid"])
@@ -1814,7 +1860,9 @@ def build_crow_hex():
 
     core_z = plane_z("vfx_det_core_z", -4.4, 5.6, 4.4, 14.4, 0.0, uv_star, emit=15)
     core_x = plane_x("vfx_det_core_x", 5.6, -4.4, 14.4, 4.4, 0.0, uv_star, emit=15)
-    els.extend([core_z, core_x])
+    det_eye_core = cube("vfx_det_eye_core", [-5.4, 4.6, -5.4], [5.4, 15.4, 5.4], six_faces(default_uv=uv_det_eye), light_emission=15)
+    det_ring = plane_y("vfx_det_ground_ring", -18.0, -18.0, 18.0, 18.0, 0.4, uv_det_ring, emit=15)
+    els.extend([core_z, core_x, det_eye_core, det_ring])
 
     tree = [{"name": "root", "origin": [0, 10, 0], "children": [
         {"name": "crow_core", "origin": [0, 10, 0], "children": [
@@ -1831,7 +1879,12 @@ def build_crow_hex():
         ]},
         {"name": "launch_splash", "origin": [0, 10, 11.5], "children": sp_els},
         {"name": "hex_mark", "origin": [0, 14.7, 0], "children": [mark_f["uuid"], mark_s["uuid"]]},
-        {"name": "detonate_vortex", "origin": [0, 10, 0], "children": [core_z["uuid"], core_x["uuid"], *s_nodes, *st_nodes]},
+        {"name": "detonate_vortex", "origin": [0, 10, 0], "children": [
+            core_z["uuid"], core_x["uuid"],
+            {"name": "det_eye_pop", "origin": [0, 10.0, 0], "children": [det_eye_core["uuid"]]},
+            {"name": "det_ground_ring", "origin": [0, 0.4, 0], "children": [det_ring["uuid"]]},
+            *s_nodes, *st_nodes,
+        ]},
     ]}]
 
     hide = lambda ln: {"scale": [kf(0.0, [0, 0, 0], "step"), kf(ln, [0, 0, 0], "step")]}
@@ -1868,6 +1921,24 @@ def build_crow_hex():
                       kf(0.55, [0.55, 0.48, 0.55]), kf(0.65, [0.0, 0.0, 0.0])],
             "rotation": [kf(0.0, [0, 0, 0]), kf(0.20, [0, 110, 0]), kf(0.65, [0, 320, 0])],
         },
+        "det_eye_pop": {
+            "scale": [kf(0.0, [0.2, 0.2, 0.2]), kf(0.10, [1.25, 1.25, 1.25]),
+                      kf(0.30, [1.05, 1.05, 1.05]), kf(0.50, [0.0, 0.0, 0.0])],
+        },
+        "det_ground_ring": {
+            "scale": [kf(0.0, [0.2, 1.0, 0.2]), kf(0.20, [1.55, 1.0, 1.55]),
+                      kf(0.45, [1.75, 1.0, 1.75]), kf(0.65, [0.0, 1.0, 0.0])],
+        },
+    }
+    tr_launch_wave = {
+        "crow_core": hide(0.45),
+        "hex_mark": hide(0.45),
+        "detonate_vortex": hide(0.45),
+        "launch_splash": {
+            "position": [kf(0.0, [0, 0, 4.0]), kf(0.20, [0, 0, -6.0]), kf(0.45, [0, 0, -14.0])],
+            "scale": [kf(0.0, [0.5, 0.5, 0.5]), kf(0.15, [1.85, 1.45, 1.85]),
+                      kf(0.30, [1.55, 1.2, 1.55]), kf(0.45, [0.0, 0.0, 0.0])],
+        },
     }
     for i in range(6):
         t0 = q20((i % 3) * 0.05 + 0.05)
@@ -1885,6 +1956,7 @@ def build_crow_hex():
         ("flight", 0.50, "loop", tr_flight),
         ("hex_mark_loop", 1.00, "loop", tr_mark),
         ("detonate", 0.65, "once", tr_det),
+        ("launch_wave", 0.45, "once", tr_launch_wave),
     ])
 
 
@@ -1894,9 +1966,10 @@ def build_crow_hex():
 def make_flask_tex(atlas, c_top, c_bot, c_hi):
     fl_img = Image.new("RGBA", (16, 16), (0, 0, 0, 255))
     fd = ImageDraw.Draw(fl_img)
-    # Bold glowing white cel outline (f_00_46.png!)
+    # Bold glowing white cel outline + bright tinted inner glass frame (video 00:39, 00:46!)
     fd.rectangle([0, 0, 15, 15], fill=(255, 255, 255, 255))
-    fd.rectangle([1, 1, 14, 14], fill=(*c_bot, 255))
+    fd.rectangle([1, 1, 14, 14], fill=(*c_hi, 255))
+    fd.rectangle([2, 2, 13, 13], fill=(*c_bot, 255))
     for py in range(2, 14):
         col = lerp_rgb(c_top, c_bot, (py - 2) / 11.0)
         fd.line([(2, py), (13, py)], fill=(*col, 255))
@@ -1907,7 +1980,7 @@ def make_flask_tex(atlas, c_top, c_bot, c_hi):
 
 
 def build_flying_flasks():
-    # One centered bottle per projectile. Impact animations stay in the shared model.
+    # One centered chunky bottle per projectile. Impact animations stay in the shared model.
     atlas = VfxAtlas(64)
 
     uv_cork = atlas.solid(8, 8, hex_rgb("#a0522d"), border=INK_BRN)
@@ -1920,9 +1993,9 @@ def build_flying_flasks():
     }.items():
         liquid = make_flask_tex(atlas, *(hex_rgb(c) for c in colors))
         parts = [
-            cube("body", [-3,-3,-3], [3,3,3], six_faces(default_uv=liquid), light_emission=15),
-            cube("neck", [-1.5,3,-1.5], [1.5,4.8,1.5], six_faces(default_uv=uv_neck), light_emission=12),
-            cube("cork", [-1.7,4.8,-1.7], [1.7,6.4,1.7], six_faces(default_uv=uv_cork)),
+            cube("body", [-3.6, -3.6, -3.6], [3.6, 3.6, 3.6], six_faces(default_uv=liquid), light_emission=15),
+            cube("neck", [-1.8, 3.6, -1.8], [1.8, 5.4, 1.8], six_faces(default_uv=uv_neck), light_emission=12),
+            cube("cork", [-2.1, 5.4, -2.1], [2.1, 7.2, 2.1], six_faces(default_uv=uv_cork)),
         ]
         tree = [{"name": "root", "origin": [0,0,0], "children": [p["uuid"] for p in parts]}]
         spin = {"root": {"rotation": [kf(i * 0.15, [90*i,0,15], "linear") for i in range(5)]}}
@@ -1999,17 +2072,18 @@ def build_eldritch_elixirs():
     rb_mound_2 = cube("red_blood_mound_2", [-3.8, 1.4, -3.8], [3.8, 3.25, 3.8],
                       six_faces({"up": uv_red_pool}, default_uv=uv_red_wall_in),
                       origin=[0, 2.3, 0], rotation=[0, 22.5, 0], light_emission=15)
-    rb_cols = [rb_mound_1["uuid"], rb_mound_1b["uuid"], rb_mound_2["uuid"]]
-    els.extend([rb_mound_1, rb_mound_1b, rb_mound_2])
+    rb_top_pool = plane_y("red_blood_top_pool", -10.8, -10.8, 10.8, 10.8, 4.35, uv_red_pool, emit=15)
+    rb_cols = [rb_mound_1["uuid"], rb_mound_1b["uuid"], rb_mound_2["uuid"], rb_top_pool["uuid"]]
+    els.extend([rb_mound_1, rb_mound_1b, rb_mound_2, rb_top_pool])
     for i in range(8):
         yaw = i * 45.0
         rad = math.radians(yaw)
         lx, lz = math.sin(rad) * 11.4, math.cos(rad) * 11.4
-        w_out = cube(f"red_cyl_out_{i}", [lx - 4.7, 0.2, lz - 0.65], [lx + 4.7, 1.9, lz + 0.65],
-                     six_faces(default_uv=uv_red_wall_out), origin=[lx, 1.05, lz], rotation=[18, yaw, 0], light_emission=14)
+        w_out = cube(f"red_cyl_out_{i}", [lx - 4.7, 0.2, lz - 0.65], [lx + 4.7, 4.6, lz + 0.65],
+                     six_faces(default_uv=uv_red_wall_out), origin=[lx, 2.4, lz], rotation=[10, yaw, 0], light_emission=14)
         ix, iz = math.sin(rad) * 9.8, math.cos(rad) * 9.8
-        w_in = cube(f"red_cyl_in_{i}", [ix - 4.0, 0.2, iz - 0.42], [ix + 4.0, 1.4, iz + 0.42],
-                    six_faces(default_uv=uv_red_wall_in), origin=[ix, 0.8, iz], rotation=[18, yaw, 0], light_emission=15)
+        w_in = cube(f"red_cyl_in_{i}", [ix - 4.0, 0.2, iz - 0.42], [ix + 4.0, 4.2, iz + 0.42],
+                    six_faces(default_uv=uv_red_wall_in), origin=[ix, 2.2, iz], rotation=[10, yaw, 0], light_emission=15)
         els.extend([w_out, w_in])
         rb_cols.extend([w_out["uuid"], w_in["uuid"]])
     for i in range(4):
@@ -2025,8 +2099,8 @@ def build_eldritch_elixirs():
     # Burst 3: Orange Magma Shards arcing out over charred ember disc
     mag_disc = plane_y("magma_scorch_disc", -14.0, -14.0, 14.0, 14.0, 0.35, uv_magma_disc, emit=14)
     mag_specs = [
-        (0.3, 4.8, 2.2, 1.9), (1.4, 8.9, 6.2, 1.3), (2.3, 6.2, 3.8, 1.6),
-        (3.5, 10.2, 7.6, 1.2), (4.6, 5.5, 1.6, 2.0), (5.5, 8.4, 5.2, 1.5),
+        (0.3, 4.8, 2.2, 2.2), (1.4, 8.9, 6.2, 1.9), (2.3, 6.2, 3.8, 2.1),
+        (3.5, 10.2, 7.6, 1.8), (4.6, 5.5, 1.6, 2.4), (5.5, 8.4, 5.2, 2.0),
     ]
     mag_nodes = []
     for i, (ang, r_m, h_m, s_m) in enumerate(mag_specs):
@@ -2078,25 +2152,31 @@ def build_eldritch_elixirs():
         tr_ice[f"ice_{i}"] = {"scale": [kf(0.0, [0.15, 0.08, 0.15]), kf(t0, [0.35, 0.35, 0.35]),
                                         kf(q20(t0 + 0.10), [1.15, 1.25, 1.15]), kf(0.85, [0.35, 0.28, 0.35]), kf(1.00, [0, 0, 0])]}
 
-    # Cylindrical red-pink shockwave ring expands FAST then flattens & collapses!
+    # Cylindrical red-pink luminous blood basin holds full height through 0.65s then sinks!
     tr_red = {
         "flask_group": hide(0.90), "burst_ice": hide(0.90), "burst_magma": hide(0.90), "burst_void": hide(0.90),
         "burst_red": {
-            "scale": [kf(0.0, [0.35, 0.65, 0.35]), kf(0.15, [1.05, 1.15, 1.05]),
-                      kf(0.40, [1.45, 0.85, 1.45]), kf(0.70, [1.55, 0.28, 1.55]), kf(0.90, [1.60, 0.0, 1.60])],
+            "scale": [kf(0.0, [0.35, 0.45, 0.35]), kf(0.15, [1.10, 1.05, 1.10]),
+                      kf(0.65, [1.28, 1.0, 1.28]), kf(0.80, [1.34, 0.38, 1.34]), kf(0.90, [1.38, 0.0, 1.38])],
             "rotation": [kf(0.0, [0, 0, 0]), kf(0.90, [0, 90, 0])],
         },
     }
     tr_magma = {
         "flask_group": hide(0.90), "burst_ice": hide(0.90), "burst_red": hide(0.90), "burst_void": hide(0.90),
         "burst_magma": {"scale": [kf(0.0, [0.3, 0.3, 0.3]), kf(0.15, [1.18, 1.18, 1.18]),
-                                  kf(0.60, [1.02, 0.96, 1.02]), kf(0.80, [0.35, 0.25, 0.35]), kf(0.90, [0, 0, 0])]},
+                                  kf(0.65, [1.04, 0.98, 1.04]), kf(0.80, [0.42, 0.30, 0.42]), kf(0.90, [0, 0, 0])]},
     }
     for i, (ang, r_m, h_m, _) in enumerate(mag_specs):
+        ca, sa = math.cos(ang), math.sin(ang)
         tr_magma[f"magma_{i}"] = {
-            "position": [kf(0.0, [0, -h_m * 0.5, 0]), kf(0.25, [math.cos(ang) * 2.5, 5.2, math.sin(ang) * 2.5]),
-                         kf(0.60, [math.cos(ang) * 4.8, -h_m * 0.4, math.sin(ang) * 4.8]), kf(0.90, [math.cos(ang) * 5.2, -h_m * 0.6, math.sin(ang) * 5.2])],
-            "rotation": [kf(0.0, [0, 0, 0]), kf(0.90, [180, 90, 60])],
+            "position": [
+                kf(0.0, [0, -h_m * 0.5, 0]),
+                kf(0.25, [ca * 3.0, 6.2, sa * 3.0]),
+                kf(0.50, [ca * 5.2, -h_m * 0.45, sa * 5.2]),
+                kf(0.70, [ca * 6.4, 2.6, sa * 6.4]),
+                kf(0.90, [ca * 7.4, -h_m * 0.55, sa * 7.4]),
+            ],
+            "rotation": [kf(0.0, [0, 0, 0]), kf(0.50, [140, 60, 40]), kf(0.90, [260, 120, 90])],
         }
     tr_void = {
         "flask_group": hide(0.95), "burst_ice": hide(0.95), "burst_red": hide(0.95), "burst_magma": hide(0.95),
@@ -2139,27 +2219,27 @@ def build_doomspike():
     # 3 widely separated non-overlapping X & Y lanes (zero iso diagonal stacking!)
     arc_pos = ((15.5, 9.5, 0.0), (0.0, 26.5, 0.0), (-15.5, 18.0, 0.0))
     for i, (sx, sy, sz) in enumerate(arc_pos):
-        hd = plane_z(f"ds_head_{i}", sx - 5.2, sy - 5.2, sx + 5.2, sy + 5.2, sz - 1.9, uv_head, emit=15)
-        # Sleek square housing + solid 3D shaft core welded straight through guard (ZERO gap!)
-        hd_c = cube(f"ds_head_box_{i}", [sx - 2.3, sy - 2.3, sz - 2.4], [sx + 2.3, sy + 2.3, sz - 1.4],
+        hd = plane_z(f"ds_head_{i}", sx - 6.6, sy - 6.6, sx + 6.6, sy + 6.6, sz - 1.9, uv_head, emit=15)
+        # Beefed-up square crimson-gold eye housing + solid 3D shaft core (video 00:50-01:01!)
+        hd_c = cube(f"ds_head_box_{i}", [sx - 3.1, sy - 3.1, sz - 2.8], [sx + 3.1, sy + 3.1, sz - 1.2],
                     six_faces({"north": uv_head, "south": uv_head}, default_uv=uv_tip), light_emission=12)
-        shaft_c = cube(f"ds_shaft_core_{i}", [sx - 0.55, sy - 0.55, sz - 1.8], [sx + 0.55, sy + 0.55, sz + 11.5],
+        shaft_c = cube(f"ds_shaft_core_{i}", [sx - 0.7, sy - 0.7, sz - 1.8], [sx + 0.7, sy + 0.7, sz + 12.5],
                        six_faces(default_uv=uv_tip), light_emission=14)
         # Sleek 3-segment tapered diamond lance tip extending 14u forward!
-        tip_1 = cube(f"ds_tip_base_{i}", [sx - 1.35, sy - 1.35, sz - 7.0], [sx + 1.35, sy + 1.35, sz - 1.8],
+        tip_1 = cube(f"ds_tip_base_{i}", [sx - 1.45, sy - 1.45, sz - 7.0], [sx + 1.45, sy + 1.45, sz - 1.8],
                      six_faces(default_uv=uv_tip), origin=[sx, sy, sz - 4.4], rotation=[0, 0, 45], light_emission=15)
-        tip_2 = cube(f"ds_tip_mid_{i}", [sx - 0.85, sy - 0.85, sz - 11.8], [sx + 0.85, sy + 0.85, sz - 6.6],
+        tip_2 = cube(f"ds_tip_mid_{i}", [sx - 0.9, sy - 0.9, sz - 11.8], [sx + 0.9, sy + 0.9, sz - 6.6],
                      six_faces(default_uv=uv_tip), origin=[sx, sy, sz - 9.2], rotation=[0, 0, 45], light_emission=15)
-        tip_3 = cube(f"ds_tip_point_{i}", [sx - 0.35, sy - 0.35, sz - 16.0], [sx + 0.35, sy + 0.35, sz - 11.2],
+        tip_3 = cube(f"ds_tip_point_{i}", [sx - 0.4, sy - 0.4, sz - 16.0], [sx + 0.4, sy + 0.4, sz - 11.2],
                      six_faces(default_uv=uv_tip), origin=[sx, sy, sz - 13.6], rotation=[0, 0, 45], light_emission=15)
-        # Sleek crossed flame-ribbon tail stretching straight +Z with east/west UV properly matched!
-        tl_h = plane_y(f"ds_tail_h_{i}", sx - 2.8, sz - 1.2, sx + 2.8, sz + 22.8, sy, uv_tail_h, emit=15)
-        tl_v = plane_x(f"ds_tail_v_{i}", sy - 2.8, sz - 1.2, sy + 2.8, sz + 22.8, sx, uv_tail_ve, uv_w=uv_tail_vw, emit=15)
+        # Thicker crossed flame-ribbon tail stretching straight +Z with east/west UV properly matched!
+        tl_h = plane_y(f"ds_tail_h_{i}", sx - 3.9, sz - 1.2, sx + 3.9, sz + 25.5, sy, uv_tail_h, emit=15)
+        tl_v = plane_x(f"ds_tail_v_{i}", sy - 3.9, sz - 1.2, sy + 3.9, sz + 25.5, sx, uv_tail_ve, uv_w=uv_tail_vw, emit=15)
         # Hover flame wisps around floating spear head
-        fl_z = plane_z(f"ds_hover_fl_{i}", sx - 4.2, sy - 3.2, sx + 4.2, sy + 6.2, sz - 2.0, uv_flame, emit=15)
-        # Wavy wake ribbon strictly BEHIND crossguard (z = sz+1.2..sz+26.0, narrow ±2.4u so eye-guard stays 100% crisp!)
-        sl_h = plane_y(f"ds_wake_h_{i}", sx - 2.4, sz + 1.2, sx + 2.4, sz + 26.0, sy, uv_wake_h, emit=15)
-        sl_v = plane_x(f"ds_wake_v_{i}", sy - 2.4, sz + 1.2, sy + 2.4, sz + 26.0, sx, uv_wake_ve, uv_w=uv_wake_vw, emit=15)
+        fl_z = plane_z(f"ds_hover_fl_{i}", sx - 4.8, sy - 3.6, sx + 4.8, sy + 6.8, sz - 2.0, uv_flame, emit=15)
+        # Wavy wake ribbon strictly BEHIND crossguard
+        sl_h = plane_y(f"ds_wake_h_{i}", sx - 3.4, sz + 1.0, sx + 3.4, sz + 28.0, sy, uv_wake_h, emit=15)
+        sl_v = plane_x(f"ds_wake_v_{i}", sy - 3.4, sz + 1.0, sy + 3.4, sz + 28.0, sx, uv_wake_ve, uv_w=uv_wake_vw, emit=15)
         els.extend([hd, hd_c, shaft_c, tip_1, tip_2, tip_3, tl_h, tl_v, fl_z, sl_h, sl_v])
         spear_nodes.append({
             "name": f"spear_{i}", "origin": [sx, sy, sz],
@@ -2218,20 +2298,27 @@ def build_doomspike():
             "scale": [kf(0.0, [1.0, 1.0, 1.0]), kf(0.90, [1.0, 1.0, 1.0]), kf(1.00, [0.0, 0.0, 0.0])],
         }
 
-    # 3) ground_impale: spear plunges downward into ground with expanding orange-gold ring!
+    # 3) ground_impale: towering upright spear erupts straight up out of the ground (video 01:38-01:47!)
     tr_impale = {
         "spear_0": hide(0.80), "spear_2": hide(0.80),
         "hover_flame_1": hide(0.80), "wake_ribbon_1": hide(0.80),
         "spear_1": {
-            "rotation": [kf(0.0, [-80, 0, 0], "step"), kf(0.80, [-80, 0, 0], "step")],
-            "position": [kf(0.0, [0, 22, -4]), kf(0.15, [0, -10, -4]), kf(0.65, [0, -10, -4]), kf(0.80, [0, -20, -4])],
-            "scale": [kf(0.0, [0.9, 0.9, 0.9]), kf(0.15, [1.15, 1.15, 1.15]), kf(0.65, [1.0, 1.0, 1.0]), kf(0.80, [0, 0, 0])],
+            "rotation": [kf(0.0, [90, 0, 0], "step"), kf(0.80, [90, 0, 0], "step")],
+            "position": [kf(0.0, [0, -34, 0]), kf(0.15, [0, -19.5, 0]), kf(0.65, [0, -19.5, 0]), kf(0.80, [0, -38, 0])],
+            "scale": [kf(0.0, [0.9, 0.9, 0.9]), kf(0.15, [1.22, 1.22, 1.22]), kf(0.65, [1.1, 1.1, 1.1]), kf(0.80, [0, 0, 0])],
         },
         "impale_ring": {
-            "scale": [kf(0.0, [0, 0, 0], "step"), kf(0.15, [0.25, 1.0, 0.25]),
-                      kf(0.45, [1.45, 1.0, 1.45]), kf(0.80, [1.85, 1.0, 1.85])],
+            "scale": [kf(0.0, [0, 0, 0], "step"), kf(0.15, [0.35, 1.0, 0.35]),
+                      kf(0.45, [1.55, 1.0, 1.55]), kf(0.80, [1.95, 1.0, 1.95])],
         },
     }
+
+    # Countdown hover clips so fired spears disappear cleanly 3 -> 2 -> 1!
+    tr_ready_2 = dict(tr_ready)
+    tr_ready_2["spear_0"] = hide(1.00)
+    tr_ready_1 = dict(tr_ready)
+    tr_ready_1["spear_0"] = hide(1.00)
+    tr_ready_1["spear_1"] = hide(1.00)
 
     # Translation comes from MythicMobs. Only the central lance rolls in flight.
     lance = dict(spear_nodes[1])
@@ -2242,6 +2329,8 @@ def build_doomspike():
                      [("flight", 0.6, "loop", roll)])
     save_vfx_bbmodel("tw_vfx_doomspike", atlas, els, tree, [
         ("summon_ready", 1.00, "loop", tr_ready),
+        ("ready_2", 1.00, "loop", tr_ready_2),
+        ("ready_1", 1.00, "loop", tr_ready_1),
         ("launch_burst", 1.00, "once", tr_launch),
         ("ground_impale", 0.80, "once", tr_impale),
     ])
@@ -2259,11 +2348,13 @@ def build_circle_wings():
     uv_c_l = atlas.add(wing_c, emit_lum=150, emit_red=185)
     uv_c_r = atlas.add(wing_c.transpose(Image.Transpose.FLIP_LEFT_RIGHT), emit_lum=150, emit_red=185)
     uv_crest = atlas.add(paint_hex_mark(64), emit_lum=130, emit_red=185)
+    uv_fire_ring = atlas.add(paint_spiky_firing_ring(128), emit_lum=120, emit_red=185)
 
     els = []
     # Sleek compact diamond eye crest joining both scythe wings at the spine
     crest = plane_z("wing_back_crest", -4.5, 16.5, 4.5, 25.5, 4.3, uv_crest, emit=15)
-    els.append(crest)
+    fire_ring = plane_z("wing_fire_ring", -14.0, 7.0, 14.0, 35.0, 4.4, uv_fire_ring, origin=[0, 21.0, 4.4], emit=15)
+    els.extend([crest, fire_ring])
 
     wing_nodes = []
     specs = [
@@ -2290,12 +2381,28 @@ def build_circle_wings():
         })
 
     tree = [{"name": "root", "origin": [0, 21, 4.3], "children": [
-        {"name": "wing_hub", "origin": [0, 21, 4.3], "children": [crest["uuid"], *wing_nodes]}
+        {"name": "wing_hub", "origin": [0, 21, 4.3], "children": [
+            crest["uuid"],
+            {"name": "firing_ring", "origin": [0, 21.0, 4.4], "children": [fire_ring["uuid"]]},
+            *wing_nodes,
+        ]}
     ]}]
 
-    tr_unfold = {"wing_hub": {"scale": [kf(0.0, [0.1, 0.1, 0.1]), kf(0.25, [1.14, 1.14, 1.14]), kf(0.45, [1.0, 1.0, 1.0])]}}
-    tr_hover = {"wing_hub": {"position": [kf(0.0, [0, -1.8, 0]), kf(1.00, [0, 3.2, 0]), kf(2.00, [0, -1.8, 0])]}}
-    tr_fire = {"wing_hub": {"position": [kf(0.0, [0, 0, 0]), kf(0.10, [0, 0, 5.0], "step"), kf(0.50, [0, 0, 0])]}}
+    tr_unfold = {
+        "wing_hub": {"scale": [kf(0.0, [0.1, 0.1, 0.1]), kf(0.25, [1.14, 1.14, 1.14]), kf(0.45, [1.0, 1.0, 1.0])]},
+        "firing_ring": {"scale": [kf(0.0, [0.1, 0.1, 0.1]), kf(0.25, [1.25, 1.25, 1.25]), kf(0.45, [1.0, 1.0, 1.0])]},
+    }
+    tr_hover = {
+        "wing_hub": {"position": [kf(0.0, [0, -1.8, 0]), kf(1.00, [0, 3.2, 0]), kf(2.00, [0, -1.8, 0])]},
+        "firing_ring": {"rotation": [kf(0.0, [0, 0, 0], "linear"), kf(1.00, [0, 0, 180], "linear"), kf(2.00, [0, 0, 360], "linear")]},
+    }
+    tr_fire = {
+        "wing_hub": {"position": [kf(0.0, [0, 0, 0]), kf(0.10, [0, 0, 5.0], "step"), kf(0.50, [0, 0, 0])]},
+        "firing_ring": {
+            "scale": [kf(0.0, [1.0, 1.0, 1.0]), kf(0.10, [1.45, 1.45, 1.45]), kf(0.50, [1.0, 1.0, 1.0])],
+            "rotation": [kf(0.0, [0, 0, 0], "linear"), kf(0.50, [0, 0, 180], "linear")],
+        },
+    }
     for idx, (nm, *_) in enumerate(specs):
         ph = q20((idx % 4) * 0.05)
         sgn = -1 if nm.startswith("l_") else 1
@@ -2335,6 +2442,8 @@ def build_abyssal_crucible():
     uv_slash = atlas.add(paint_sweeping_arc_ribbon(128, 56), emit_lum=125, emit_red=185)
     uv_magma = atlas.add(paint_magma_chunk(24), emit_lum=125)
     uv_flash = atlas.add(paint_star_flare(48, GOLD_BRT, PURE_WHITE), emit_lum=110, emit_red=190)
+    uv_pull_dash = atlas.add(paint_dashed_pull_ring(160), emit_lum=115, emit_red=185)
+    uv_combo_eye = atlas.add(paint_eye_frame_plate(64, GOLD_BRT), emit_lum=115, emit_red=180)
 
     els = []
     # Sturdy dark-purple potion cauldron with horizontal metallic mauve bands & wide lip (image_3.png!)
@@ -2377,6 +2486,7 @@ def build_abyssal_crucible():
     rod = cube("glow_stirring_rod", [-1.1, 11.5, -1.1], [1.1, 29.0, 1.1], six_faces(default_uv=uv_rod),
                origin=[0, 12.5, 0], rotation=[22, 0, -16], light_emission=15)
     slam_ring = plane_y("ground_slam_ring", -13.0, -13.0, 13.0, 13.0, 0.35, uv_ring_w, emit=15)
+    pull_dash = plane_y("ground_pull_dash_ring", -36.0, -36.0, 36.0, 36.0, 0.30, uv_pull_dash, emit=15)
     # 4 tiny glowing lime-green rune beads perched along base ring (image_3.png polish!)
     lime_beads = []
     for bi in range(4):
@@ -2387,12 +2497,13 @@ def build_abyssal_crucible():
         els.append(bd)
         lime_beads.append(bd["uuid"])
     els.extend([*feet, base, band_mid, w_n, w_s, w_w, w_e, rim_n, rim_s, rim_w, rim_e,
-                eye_fr, clasp, lid_t, lid_b, vent_w, vent_e, vent_s, brew, rod, slam_ring])
+                eye_fr, clasp, lid_t, lid_b, vent_w, vent_e, vent_s, brew, rod, slam_ring, pull_dash])
 
     # Combo fire explosion 100% HIDDEN below brew surface (y=13.4) in static rest ortho views!
     uv_vplume = atlas.add(paint_vertical_blast_pillar(48, 96), emit_lum=120, emit_red=190)
     c_fl_z = plane_z("vfx_combo_flash_z", -5.5, 6.0, 5.5, 12.6, 0.0, uv_vplume, origin=[0, 9.3, 0], emit=15)
     c_fl_x = plane_x("vfx_combo_flash_x", 6.0, -5.5, 12.6, 5.5, 0.0, uv_vplume, origin=[0, 9.3, 0], emit=15)
+    combo_eye = cube("vfx_combo_eye_core", [-5.0, 6.0, -5.0], [5.0, 16.0, 5.0], six_faces(default_uv=uv_combo_eye), light_emission=15)
     d_sw = []
     for si in range(4):
         yaw = si * 90.0
@@ -2410,7 +2521,7 @@ def build_abyssal_crucible():
                   six_faces(default_uv=uv_magma), origin=[mx, yy, mz], rotation=[20, i * 40, 22], light_emission=15)
         els.append(mc)
         magma_bones.append({"name": f"combo_magma_{i}", "origin": [mx, yy, mz], "children": [mc["uuid"]]})
-    els.extend([c_fl_z, c_fl_x])
+    els.extend([c_fl_z, c_fl_x, combo_eye])
 
     tree = [{"name": "root", "origin": [0, 0, 0], "children": [
         {"name": "crucible_body", "origin": [0, 0, 0], "children": [
@@ -2425,8 +2536,10 @@ def build_abyssal_crucible():
             {"name": "stirring_rod", "origin": [0, 12.5, 0], "children": [rod["uuid"]]},
         ]},
         {"name": "ground_slam_ring", "origin": [0, 0.35, 0], "children": [slam_ring["uuid"], *lime_beads]},
+        {"name": "pull_dash_ring", "origin": [0, 0.30, 0], "children": [pull_dash["uuid"]]},
         {"name": "vfx_detonate_combo", "origin": [0, 10.0, 0], "children": [
             {"name": "combo_plume", "origin": [0, 9.3, 0], "children": [c_fl_z["uuid"], c_fl_x["uuid"]]},
+            {"name": "combo_eye_pop", "origin": [0, 11.0, 0], "children": [combo_eye["uuid"]]},
             {"name": "combo_swirl", "origin": [0, 9.6, 0], "children": d_sw},
             *magma_bones,
         ]},
@@ -2435,12 +2548,18 @@ def build_abyssal_crucible():
     hide = lambda ln: {"scale": [kf(0.0, [0, 0, 0], "step"), kf(ln, [0, 0, 0], "step")]}
     tr_summon = {
         "vfx_detonate_combo": hide(0.45),
+        "pull_dash_ring": {"scale": [kf(0.0, [0.0, 1, 0.0]), kf(0.45, [1.0, 1, 1.0])]},
         "crucible_body": {"scale": [kf(0.0, [0.4, 0.1, 0.4]), kf(0.20, [1.14, 0.88, 1.14]), kf(0.35, [0.97, 1.04, 0.97]), kf(0.45, [1, 1, 1])]},
         "ground_slam_ring": {"scale": [kf(0.0, [0.4, 1, 0.4]), kf(0.25, [1.28, 1, 1.28]), kf(0.45, [1.0, 1, 1.0])]},
     }
-    # 2.00s loop: continuous stirring x2 + clean non-clipping golden-seam blink (0.85-1.15s) + grounded slam (1.40->1.55s)!
+    # 2.00s loop: continuous stirring x2 + golden-seam blink + dashed red inward pull ring + grounded slam!
     tr_pull = {
         "vfx_detonate_combo": hide(2.00),
+        "pull_dash_ring": {
+            "scale": [kf(0.0, [1.12, 1, 1.12]), kf(0.85, [0.52, 1, 0.52]), kf(1.00, [1.12, 1, 1.12], "step"),
+                      kf(1.85, [0.52, 1, 0.52]), kf(2.00, [1.12, 1, 1.12], "step")],
+            "rotation": [kf(0.0, [0, 0, 0], "linear"), kf(1.00, [0, 180, 0], "linear"), kf(2.00, [0, 360, 0], "linear")],
+        },
         "stirring_rod": {
             "rotation": [kf(0.0, [8, 0, 0], "linear"), kf(0.50, [0, 180, 8], "linear"),
                          kf(1.00, [-8, 360, 0], "linear"), kf(1.50, [0, 540, -8], "linear"),
@@ -2468,6 +2587,11 @@ def build_abyssal_crucible():
         },
     }
     tr_det = {
+        "pull_dash_ring": hide(0.90),
+        "combo_eye_pop": {
+            "scale": [kf(0.0, [0.0, 0.0, 0.0]), kf(0.15, [1.45, 1.45, 1.45]),
+                      kf(0.40, [1.2, 1.2, 1.2]), kf(0.65, [0.0, 0.0, 0.0])],
+        },
         "crucible_body": {
             "scale": [kf(0.0, [1.0, 1.0, 1.0]), kf(0.10, [1.14, 0.88, 1.14]),
                       kf(0.20, [0.92, 1.12, 0.92]), kf(0.45, [1.05, 0.95, 1.05]),
@@ -2642,9 +2766,9 @@ def build_outer_god():
     uv_arc = atlas.add(paint_sweeping_arc_ribbon(96, 44, hex_rgb("#ff1e68"), INK_WINE, PURE_WHITE), emit_lum=125, emit_red=190)
 
     els = []
-    # 1. Concentric transformed void/swamp ground + thick neon-pink outer rim (cz = 0.0!)
+    # 1. Concentric transformed void/swamp ground + thick neon-pink outer rim (matches 17.85 blk Spell Circle!)
     cz = 0.0
-    floor = plane_y("outer_god_floor", -46.0, -46.0, 46.0, 46.0, 0.2, uv_floor, emit=10)
+    floor = plane_y("outer_god_floor", -56.0, -56.0, 56.0, 56.0, 0.2, uv_floor, emit=10)
     # 2. Concentric summoning circle anchored directly beneath Demon Deer at Y=0.55
     sub_circle = plane_y("summon_circle_under", -26.0, -26.0, 26.0, 26.0, 0.55, uv_summon, emit=15)
     els.extend([floor, sub_circle])
@@ -2751,10 +2875,10 @@ def build_outer_god():
     claw_r3 = cube("claw_r_3", [15.2, 15.8, -2.9], [16.4, 19.4, -1.5], six_faces(default_uv=uv_claw),
                    origin=[15.8, 42.5, -1.0], rotation=[0, 0, 0])
 
-    # Vertical trio of 3 bright pale-ivory crown rune orbs rising between antlers (1.35u, 1.05u, 0.80u!)
-    orb_0 = cube("crown_orb_0", [-1.35, 62.6, cz - 1.35], [1.35, 65.3, cz + 1.35], six_faces(default_uv=uv_crown_orb), light_emission=14)
-    orb_1 = cube("crown_orb_1", [-1.05, 67.2, cz - 1.05], [1.05, 69.3, cz + 1.05], six_faces(default_uv=uv_crown_orb), light_emission=15)
-    orb_2 = cube("crown_orb_2", [-0.80, 71.4, cz - 0.80], [0.80, 73.0, cz + 0.80], six_faces(default_uv=uv_crown_orb), light_emission=15)
+    # Vertical trio of 3 bright pale-ivory crown rune orbs rising between antlers (1.8u, 1.4u, 1.1u!)
+    orb_0 = cube("crown_orb_0", [-1.8, 62.2, cz - 1.8], [1.8, 65.8, cz + 1.8], six_faces(default_uv=uv_crown_orb), light_emission=14)
+    orb_1 = cube("crown_orb_1", [-1.4, 67.0, cz - 1.4], [1.4, 69.8, cz + 1.4], six_faces(default_uv=uv_crown_orb), light_emission=15)
+    orb_2 = cube("crown_orb_2", [-1.1, 71.2, cz - 1.1], [1.1, 73.4, cz + 1.1], six_faces(default_uv=uv_crown_orb), light_emission=15)
 
     els.extend([robe_bot, robe_mid, robe_top, drape_f, drape_b, plume_l, plume_r, plume_b_hi,
                 mantle_l, mantle_r, mantle_c, mantle_v, fur_l, fur_r, fur_b,

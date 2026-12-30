@@ -71,43 +71,43 @@ TW_SigilVolley_Cast:
 TW_SigilVolley_FireOne:
   Skills:
     - sound{sound=threadweaver:skill.sigil.slash;volume=0.72;pitch=1.08} @self
-    - projectile{bulletType=MOB;mob=TW_FlyingSigil;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;syo=1.35;sfo=0.7;hitNonPlayers=true;hitPlayers=false;hitArmorStands=false;stopAtEntity=true;stopAtBlock=true;v=44;mr=26;hR=0.75;vR=0.75;onHit=TW_SigilVolley_Hit;onHitBlock=TW_SigilVolley_Block} @forward{f=28;uel=true;lockpitch=false}
+    - mxProjectile{model=tw_flying_sigil;anim=flight;useEyeDirection=true;syo=-0.2;hitNonPlayers=true;hitPlayers=false;hitArmorStands=false;stopAtEntity=true;stopAtBlock=true;v=2.2;gravity=0;mr=26;hitRadius=0.75;hitAsTrigger=true;bounces=1;bounceVelocity=1;particle=none;onBounce=TW_SigilVolley_Block;onHit=TW_SigilVolley_Hit;onHitBlock=TW_SigilVolley_Block} @forward{f=28;uel=true;lockpitch=false}
 
 TW_SigilVolley_Hit:
   TargetConditions:
     - entitytype{t=ARMOR_STAND} false
     - isliving
   Skills:
-    - mxDamage{amount=8 + <caster.var.tw_thread|0> * 0.9;element=VOID;critChance=0.14;critMultiplier=1.55;tags=threadweaver,sigil} @target
-    - sound{sound=threadweaver:skill.sigil.impact;volume=0.8;pitch=1.02} @target
-    - mxParticle{particle=END_ROD;count=3;hSpread=0.35;vSpread=0.35;speed=0.01} @target
+    - mxDamage{amount=8 + <caster.var.tw_thread|0> * 0.9;element=VOID;critChance=0.14;critMultiplier=1.55;tags=threadweaver,sigil} @trigger
+    - sound{sound=threadweaver:skill.sigil.impact;volume=0.8;pitch=1.02} @trigger
+    - mxParticle{particle=END_ROD;count=3;hSpread=0.35;vSpread=0.35;speed=0.01} @trigger
     - mxSkill{skill=TW_Passive_GainThread} @self
-    - mxMath{var=tw_target_thread;scope=target;type=int;expr=min(6, <target.var.tw_target_thread|0> + 1)} @target
-    - mxVfx{model=tw_vfx_thread_halo;anim=stack_<target.var.tw_target_thread|1>;duration=120;scale=0.95;follow=true;viewerOnly=true;faceCaster=true;perTarget=true;slot=tw_passive;up=0.0;glow=false;fallbackParticle=WITCH} @target
-    - mxMath{var=tw_sigil_stacks;scope=target;type=int;expr=min(3, <target.var.tw_sigil_stacks|0> + 1)} @target
-    - mxVfx{model=tw_vfx_sigil_scroll;anim=tier_<target.var.tw_sigil_stacks|1>;duration=55;scale=1.0;follow=true;perTarget=true;slot=tw_sigil;up=0.0;glow=false;fallbackParticle=ENCHANT} @target
-    - mxAura{name=tw_sigil_orbit;duration=60;interval=15;maxStacks=3;onTickSkill=TW_SigilVolley_OrbitTick} @target
-    - skill{s=TW_SigilVolley_StackPop;sync=true} @target
-    - skill{s=TW_CrowHex_CheckDetonate;sync=true} @target
+    - mxMath{var=tw_target_thread;scope=target;type=int;expr=min(6, <target.var.tw_target_thread|0> + 1)} @trigger
+    - mxVfx{model=tw_vfx_thread_halo;anim=stack_<target.var.tw_target_thread|1>;duration=120;scale=1.2;follow=true;viewerOnly=true;faceCaster=true;perTarget=true;slot=tw_passive;up=-0.20;glow=false;fallbackParticle=WITCH} @trigger
+    - mxMath{var=tw_sigil_stacks;scope=target;type=int;expr=min(3, <target.var.tw_sigil_stacks|0> + 1)} @trigger
+    - mxVfx{model=tw_vfx_sigil_scroll;anim=tier_<target.var.tw_sigil_stacks|1>;duration=55;scale=1.2;follow=true;perTarget=true;slot=tw_sigil;up=0.0;glow=false;fallbackParticle=ENCHANT} @trigger
+    - mxAura{name=tw_sigil_orbit;duration=60;interval=15;maxStacks=3;onTickSkill=TW_SigilVolley_OrbitTick} @trigger
+    - skill{s=TW_SigilVolley_StackPop;sync=true} @trigger
+    - skill{s=TW_CrowHex_CheckDetonate;sync=true} @trigger
 
 TW_SigilVolley_StackPop:
   TargetConditions:
     - mxExpr{expr=<target.var.tw_sigil_stacks|0> >= 3}
   Skills:
-    - mxMath{var=tw_sigil_stacks;scope=target;type=int;expr=0} @target
-    - mxRemoveAura{name=tw_sigil_orbit} @target
-    - mxDamage{amount=12 + <caster.var.tw_thread|0> * 1.4;element=VOID;ignoreArmor=true;tags=threadweaver,sigil_pop} @target
-    - sound{sound=threadweaver:skill.sigil.shatter;volume=0.95;pitch=1.15} @target
-    - mxParticle{particle=END_ROD;count=8;hSpread=0.45;vSpread=0.45;speed=0.04} @target
+    - mxMath{var=tw_sigil_stacks;scope=target;type=int;expr=0} @trigger
+    - mxRemoveAura{name=tw_sigil_orbit} @trigger
+    - mxDamage{amount=12 + <caster.var.tw_thread|0> * 1.4;element=VOID;ignoreArmor=true;tags=threadweaver,sigil_pop} @trigger
+    - sound{sound=threadweaver:skill.sigil.shatter;volume=0.95;pitch=1.15} @trigger
+    - mxParticle{particle=END_ROD;count=8;hSpread=0.45;vSpread=0.45;speed=0.04} @trigger
 
 TW_SigilVolley_OrbitTick:
   Skills:
-    - mxParticle{particle=CRIT;count=3;hSpread=0.40;vSpread=0.40;speed=0.02} @target
+    - mxParticle{particle=CRIT;count=3;hSpread=0.40;vSpread=0.40;speed=0.02}
 
 TW_SigilVolley_Block:
   Skills:
-    - mxParticle{particle=CRIT;count=5;spread=0.25;speed=0.06} @origin
-    - sound{sound=threadweaver:skill.sigil.impact;volume=0.4;pitch=1.25} @origin
+    - mxParticle{particle=CRIT;count=5;spread=0.25;speed=0.06}
+    - sound{sound=threadweaver:skill.sigil.impact;volume=0.4;pitch=1.25}
 
 # ------------------------------------------------------------------------------
 # 2. RMB — Crow Hex (3-beat: crimson splash + crow flight -> delayed eye mark -> auto/combo vortex burst!)
@@ -119,7 +119,7 @@ TW_CrowHex_Cast:
     - mxParticle{particle=CRIMSON_SPORE;count=12;spread=0.45;speed=0.08} @self
     - mxParticle{particle=SMOKE;count=4;spread=0.35;speed=0.04} @self
     - delay 2
-    - mxVfx{model=tw_vfx_crow_hex;anim=launch_wave;duration=9;scale=1.2;forward=1.2;up=0.35;usePitch=true;glow=false;fallbackParticle=CRIMSON_SPORE} @self
+    - mxVfx{model=tw_vfx_crow_hex;anim=launch_wave;duration=9;scale=1.45;forward=1.2;up=0.35;usePitch=true;glow=false;fallbackParticle=CRIMSON_SPORE} @self
     - sound{sound=threadweaver:skill.crow_hex.slash;volume=0.95;pitch=1.04} @self
     - projectile{bulletType=MOB;mob=TW_FlyingCrow;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;syo=1.35;sfo=0.7;hitNonPlayers=true;hitPlayers=false;hitArmorStands=false;stopAtEntity=true;stopAtBlock=true;v=26;mr=28;hR=1.35;vR=1.35;onTick=TW_CrowHex_FlightTrail;onHit=TW_CrowHex_ApplyMark;doEndSkillOnHit=false;onEnd=TW_CrowHex_Miss} @forward{f=28;uel=true;lockpitch=false}
 
@@ -154,13 +154,13 @@ TW_CrowHex_CheckDetonate:
   TargetConditions:
     - mxHasAura{name=tw_hex_mark}
   Skills:
-    - mxRemoveAura{name=tw_hex_mark} @target
-    - mxVfx{slot=tw_hex_mark;perTarget=true;action=close} @target
-    - mxVfx{model=tw_vfx_crow_hex;anim=detonate;duration=20;scale=0.95;up=0.1;glow=false;fallbackParticle=EXPLOSION} @target
-    - sound{sound=threadweaver:skill.crow_hex.impact;volume=1.1;pitch=0.88} @target
-    - sound{sound=threadweaver:skill.crow_hex.shatter;volume=0.95;pitch=1.0} @target
-    - mxSkill{skill=TW_CrowHex_DetonateAoE;origin=TARGET} @target
-    - mxParticle{particle=CRIMSON_SPORE;count=22;spread=1.2;speed=0.12} @target
+    - mxRemoveAura{name=tw_hex_mark}
+    - mxVfx{slot=tw_hex_mark;perTarget=true;action=close}
+    - mxVfx{model=tw_vfx_crow_hex;anim=detonate;duration=20;scale=1.15;up=0.1;glow=false;fallbackParticle=EXPLOSION}
+    - sound{sound=threadweaver:skill.crow_hex.impact;volume=1.1;pitch=0.88}
+    - sound{sound=threadweaver:skill.crow_hex.shatter;volume=0.95;pitch=1.0}
+    - mxSkill{skill=TW_CrowHex_DetonateAoE;origin=TARGET}
+    - mxParticle{particle=CRIMSON_SPORE;count=22;spread=1.2;speed=0.12}
 
 TW_CrowHex_DetonateAoE:
   Skills:

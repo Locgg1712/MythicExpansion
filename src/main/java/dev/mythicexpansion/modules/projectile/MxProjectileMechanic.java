@@ -41,6 +41,7 @@ public final class MxProjectileMechanic implements SyncMechanic, ITargetedEntity
     private final ProjectileEngine projectileEngine;
     private final VariableResolver variableResolver;
 
+    private final boolean hitAsTrigger;
     private final String model;
     private final String animation;
     private final String velocityExpr;
@@ -94,6 +95,7 @@ public final class MxProjectileMechanic implements SyncMechanic, ITargetedEntity
     ) {
         this.projectileEngine = projectileEngine;
         this.variableResolver = variableResolver;
+        this.hitAsTrigger = config.getBoolean(new String[]{"hitAsTrigger"}, false);
         this.model = config.getString(new String[]{"model"}, "");
         this.animation = config.getString(new String[]{"anim"}, "");
         this.velocityExpr = config.getString(new String[]{"velocity", "v", "speed"}, "1.5");
@@ -269,9 +271,8 @@ public final class MxProjectileMechanic implements SyncMechanic, ITargetedEntity
                 maxTurnDegPerTick
         );
 
-        boolean launched = model == null || model.isBlank()
-                ? projectileEngine.launch(data, start, direction, targetEntity, projCfg)
-                : projectileEngine.launch(data, start, direction, targetEntity, projCfg, model, animation);
+        boolean launched = projectileEngine.launch(data, start, direction, targetEntity, projCfg,
+                model, animation, hitAsTrigger);
         return launched ? SkillResult.SUCCESS : SkillResult.ERROR;
     }
 

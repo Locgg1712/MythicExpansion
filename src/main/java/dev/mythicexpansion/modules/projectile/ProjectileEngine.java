@@ -54,6 +54,7 @@ public final class ProjectileEngine {
         final java.util.Map<UUID, Integer> lastHitTickByEntity = new java.util.HashMap<>();
 
         BetterModelBridge.VfxHandle model;
+        boolean hitAsTrigger;
 
         ActiveProjectile(SkillMetadata originMeta, ProjectileConfig config, Location start, Vector velocity, Entity initialTarget) {
             this.originMeta = originMeta.deepClone();
@@ -118,6 +119,11 @@ public final class ProjectileEngine {
 
     public boolean launch(SkillMetadata data, Location start, Vector direction, Entity initialTarget,
                           ProjectileConfig rawConfig, String model, String animation) {
+        return launch(data, start, direction, initialTarget, rawConfig, model, animation, false);
+    }
+
+    public boolean launch(SkillMetadata data, Location start, Vector direction, Entity initialTarget,
+                          ProjectileConfig rawConfig, String model, String animation, boolean hitAsTrigger) {
         if (start == null || start.getWorld() == null || direction == null) {
             return false;
         }
@@ -164,6 +170,7 @@ public final class ProjectileEngine {
                 ? new Vector(0, 0, clamped.velocity())
                 : direction.clone().normalize().multiply(clamped.velocity());
         ActiveProjectile projectile = new ActiveProjectile(data, clamped, start, vel, initialTarget);
+        projectile.hitAsTrigger = hitAsTrigger;
         if (models != null && models.isAvailable() && model != null && !model.isBlank()) {
             projectile.model = models.spawnVfx(new BetterModelBridge.VfxRequest(
                     model, animation, start.clone().setDirection(vel), null, clamped.maxLifetimeTicks(),
@@ -658,9 +665,16 @@ public final class ProjectileEngine {
             return;
         }
         AbstractEntity absTarget = target != null ? BukkitAdapter.adapt(target) : null;
+        // A ricochet may hit an entity outside the caster's line of sight.
+        SkillMetadata callback = proj.originMeta;
+        if (proj.hitAsTrigger && absTarget != null) {
+            callback = proj.originMeta.deepCloneNoTargets();
+            callback.setTrigger(absTarget);
+            callback.setOrigin(BukkitAdapter.adapt(loc));
+        }
         skillService.invokeSkill(
                 skillName,
-                proj.originMeta,
+                callback,
                 absTarget,
                 BukkitAdapter.adapt(loc),
                 Map.of("bounces_left", String.valueOf(proj.remainingBounces)),

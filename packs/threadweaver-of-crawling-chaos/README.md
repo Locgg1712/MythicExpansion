@@ -1,5 +1,7 @@
 # Outer Gods Classes — The Threadweaver of Crawling Chaos (Phase 1 + Phase 2 Pack)
 
+> Bản này cần MythicExpansion có hỗ trợ `mxProjectile{hitAsTrigger=true}`. Hãy cập nhật plugin cùng với cấu hình và tạo lại gói tài nguyên BetterModel qua MythicAssets. Nếu chỉ thay YAML, lá bài bật lại có thể áp hiệu ứng sai mục tiêu.
+
 Gói class RPG **MythicMobs Free + MythicExpansion + BetterModel** hoàn chỉnh (không phụ thuộc MythicMobs Premium, ModelEngine, MMOItems hay MythicLib), hỗ trợ đồng thời **Vanilla ResourcePack 1.21.4 (`pack_format: 46`)** và **ItemsAdder 4.0.13+ (modern `graphics.model`)**.
 
 ## Bản chỉnh hiệu ứng
@@ -73,7 +75,7 @@ Cập nhật cả 16 model BetterModel, hai file Skills và Mobs. Tạo lại re
 | Thao tác Input | Kỹ năng | Cooldown | Cơ chế & tương tác chéo |
 | --- | --- | ---: | --- |
 | **Passive** | **Thread of Crawling Chaos** | — | Tối đa `6` điểm `tw_thread`; vòng 6 mắt (`tw_vfx_thread_halo`) + đầu mắt bay phụ (`tw_vfx_athame_idle`). Hồi khi `Sigil Volley` trúng đích. |
-| **LMB** | **Sigil Volley** *(hoặc Doomspike)* | `0.45s` | Phóng 3 bùa Ofuda lệch pha `0t/2t/4t`, tích tầng `1–3` vòng quanh mục tiêu (đủ 3 tầng nổ `VOID` phụ), hồi `Thread`, kích nổ `Crow Hex`. Tự ưu tiên bắn **Empowered Doomspike** nếu đứng trong `Spell Circle` và còn `Thread`, hoặc bắn **Armed Doomspike** 1-2-3 nếu đã nạp giáo. |
+| **LMB** | **Sigil Volley** *(hoặc Doomspike)* | `0.45s` | Phóng 1 bùa Ofuda, phản xạ 1 lần khi chạm khối. Ba lá cách nhau 120° quay quanh mục tiêu ở mọi tầng, tích tầng `1–3` vòng quanh mục tiêu (đủ 3 tầng nổ `VOID` phụ), hồi `Thread`, kích nổ `Crow Hex`. Tự ưu tiên bắn **Empowered Doomspike** nếu đứng trong `Spell Circle` và còn `Thread`, hoặc bắn **Armed Doomspike** 1-2-3 nếu đã nạp giáo. |
 | **RMB** | **Crow Hex** | `5.0s` | 3 nhịp: tóe mực + phóng quạ (`flight`) → gắn ấn `tw_hex_mark` (`hex_mark_loop`, `80t`) → mọi kỹ năng Threadweaver khác đánh trúng đều kích nổ `detonate` gây sát thương `VOID` diện rộng theo `tw_thread`. |
 | **2× Shift** | **Eldritch Elixirs** | `7.0s` | Nhảy lùi (`mxDash`) và ném ngẫu nhiên 3 bình theo quỹ đạo parabol từ 4 loại (**Cyan Ice** làm chậm, **Red Blood** hồi máu, **Orange Magma** đốt cháy, **Void Hex** suy yếu & Wither). Ném trúng `TW_Crucible` sẽ **kích nổ vạc** (bình Magma gây nổ cực đại hơn!). |
 | **Shift + LMB** | **Doomspike** | `8.0s` | Triệu hồi 3 giáo lơ lửng (`summon_ready`, `tw_doomspike_charges = 3`), bấm LMB phóng lần lượt `1-2-3`. **Trong `Spell Circle`:** bung cánh gai sau lưng (`tw_vfx_circle_wings`) và bắn loạt 3 tia xuyên + cọc gai trồi từ đất (`ground_impale`). |

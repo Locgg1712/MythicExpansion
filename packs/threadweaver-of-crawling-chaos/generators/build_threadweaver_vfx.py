@@ -1689,25 +1689,16 @@ def build_sigil_scroll():
     uv_trail = atlas.add(paint_sigil_trail(24, 96), emit_lum=135, emit_red=190)
     uv_ring = atlas.add(paint_thin_ring(96, color=hex_rgb("#fff0d4"), rim=hex_rgb("#e89a68"), width=2), emit_lum=115, emit_red=185)
 
-    # 3 distinct vertical tiers of orbiting ofuda cards (tier_1 -> tier_2 -> tier_3!) matching yt_05
+    # One shared orbit. Only the light rings stack with the tier.
     els = []
-    orbit_tiers = []
-    tier_specs = [
-        (0, 11.0, 9.0, 0.0, 8),
-        (1, 16.0, 10.2, 60.0, -10),
-        (2, 6.2, 9.6, 120.0, 10),
-    ]
-    for ti, ty, R, ang_off, tilt in tier_specs:
-        t_els = []
-        for ci in range(2):
-            ang = math.radians(ang_off + ci * 180.0)
-            cx, cz = math.cos(ang) * R, math.sin(ang) * R
-            yaw = -math.degrees(ang) + 90.0
-            c_plane = plane_z(f"orbit_card_t{ti}_{ci}", cx - 2.1, ty - 3.6, cx + 2.1, ty + 3.6, cz, uv_card,
-                              origin=[cx, ty, cz], rotation=[tilt, yaw, 8 if ci == 0 else -8], emit=14)
-            els.append(c_plane)
-            t_els.append(c_plane["uuid"])
-        orbit_tiers.append({"name": f"orbit_tier_{ti}", "origin": [0, ty, 0], "children": t_els})
+    cards = []
+    for ci in range(3):
+        ang = math.radians(ci * 120.0)
+        cx, cz = math.cos(ang) * 10.2, math.sin(ang) * 10.2
+        card = plane_z(f"orbit_card_{ci}", cx - 2.1, 7.4, cx + 2.1, 14.6, cz, uv_card,
+                       origin=[cx, 11, cz], rotation=[0, 90 - ci * 120, 8], emit=14)
+        els.append(card)
+        cards.append(card["uuid"])
 
     # 3 crisp thin cream-gold spiral rings rising smoothly along target torso (yt_05!)
     ring_nodes = []
@@ -1717,21 +1708,15 @@ def build_sigil_scroll():
         ring_nodes.append({"name": f"spiral_ring_{i}", "origin": [0, yy, 0], "children": [re_["uuid"]]})
 
     tree = [{"name": "root", "origin": [0, 10, 0], "children": [
-        {"name": "orbit_cards", "origin": [0, 11, 0], "children": orbit_tiers},
+        {"name": "orbit_cards", "origin": [0, 11, 0], "children": cards},
         {"name": "spiral_rings", "origin": [0, 11, 0], "children": ring_nodes},
     ]}]
 
     def make_tier_anim(count):
-        tr = {}
-        for ti in range(3):
-            if ti < count:
-                sgn = 1 if ti % 2 == 0 else -1
-                tr[f"orbit_tier_{ti}"] = {
-                    "scale": [kf(0.0, [0.95, 0.95, 0.95]), kf(0.60, [1.05, 1.05, 1.05]), kf(1.20, [0.95, 0.95, 0.95])],
-                    "rotation": [kf(0.0, [0, 0, 0], "linear"), kf(0.60, [0, sgn * 180, 0], "linear"), kf(1.20, [0, sgn * 360, 0], "linear")],
-                }
-            else:
-                tr[f"orbit_tier_{ti}"] = {"scale": [kf(0.0, [0, 0, 0], "step"), kf(1.20, [0, 0, 0], "step")]}
+        tr = {"orbit_cards": {
+            "scale": [kf(0.0, [0.95]*3), kf(0.60, [1.05]*3), kf(1.20, [0.95]*3)],
+            "rotation": [kf(t, [0, angle, 0], "linear") for t, angle in ((0, 0), (0.6, 180), (1.2, 360))],
+        }}
         for i in range(3):
             if i < count:
                 dy = (i - 1) * 3.0

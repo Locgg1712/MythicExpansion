@@ -1713,6 +1713,11 @@ def build_sigil_scroll():
             "scale": [kf(0.0, [0.78, 1, 0.78]), kf(0.30, [1.06, 1, 1.06]), kf(0.90, [1.02, 1, 1.02]), kf(1.20, [0.78, 1, 0.78])],
         }
 
+    # The volley emits three independent projectiles, each carrying one card.
+    card = volley_nodes[1]
+    save_vfx_bbmodel("tw_flying_sigil", atlas,
+                     [e for e in els if e["uuid"] in card["children"]], [card],
+                     [("flight", 0.6, "loop", {"volley_card_1": tr_fly["volley_card_1"]})])
     save_vfx_bbmodel("tw_vfx_sigil_scroll", atlas, els, tree, [
         ("fly_loop", 0.60, "loop", tr_fly),
         ("impact_rings", 1.20, "loop", tr_imp),
@@ -1886,28 +1891,52 @@ def build_crow_hex():
 # ---------------------------------------------------------------------------
 # 4. tw_vfx_eldritch_elixirs (3 outlined bottles + cylindrical red shockwave ring!)
 # ---------------------------------------------------------------------------
-def build_eldritch_elixirs():
-    atlas = VfxAtlas(512)
+def make_flask_tex(atlas, c_top, c_bot, c_hi):
+    fl_img = Image.new("RGBA", (16, 16), (0, 0, 0, 255))
+    fd = ImageDraw.Draw(fl_img)
+    # Bold glowing white cel outline (f_00_46.png!)
+    fd.rectangle([0, 0, 15, 15], fill=(255, 255, 255, 255))
+    fd.rectangle([1, 1, 14, 14], fill=(*c_bot, 255))
+    for py in range(2, 14):
+        col = lerp_rgb(c_top, c_bot, (py - 2) / 11.0)
+        fd.line([(2, py), (13, py)], fill=(*col, 255))
+    fd.rectangle([2, 2, 13, 3], fill=(*c_hi, 255))
+    fd.rectangle([3, 4, 5, 7], fill=(255, 255, 255, 255))
+    fd.rectangle([4, 8, 4, 9], fill=(255, 255, 255, 255))
+    return atlas.add(fl_img, emit_lum=145, emit_red=185)
 
-    def make_flask_tex(c_top, c_bot, c_hi):
-        fl_img = Image.new("RGBA", (16, 16), (0, 0, 0, 255))
-        fd = ImageDraw.Draw(fl_img)
-        # Bold glowing white cel outline (f_00_46.png!)
-        fd.rectangle([0, 0, 15, 15], fill=(255, 255, 255, 255))
-        fd.rectangle([1, 1, 14, 14], fill=(*c_bot, 255))
-        for py in range(2, 14):
-            col = lerp_rgb(c_top, c_bot, (py - 2) / 11.0)
-            fd.line([(2, py), (13, py)], fill=(*col, 255))
-        fd.rectangle([2, 2, 13, 3], fill=(*c_hi, 255))
-        fd.rectangle([3, 4, 5, 7], fill=(255, 255, 255, 255))
-        fd.rectangle([4, 8, 4, 9], fill=(255, 255, 255, 255))
-        return atlas.add(fl_img, emit_lum=145, emit_red=185)
+
+def build_flying_flasks():
+    # One centered bottle per projectile. Impact animations stay in the shared model.
+    atlas = VfxAtlas(64)
 
     uv_cork = atlas.solid(8, 8, hex_rgb("#a0522d"), border=INK_BRN)
     uv_neck = atlas.solid(8, 6, hex_rgb("#ffffff"), border=hex_rgb("#b8b2c4"), emit=True)
-    uv_liq_cyan = make_flask_tex(hex_rgb("#68e0d8"), hex_rgb("#1c6870"), hex_rgb("#bafaf2"))
-    uv_liq_red = make_flask_tex(hex_rgb("#ff3868"), hex_rgb("#880624"), hex_rgb("#ff9ab8"))
-    uv_liq_org = make_flask_tex(hex_rgb("#ffaa33"), hex_rgb("#9c2d10"), hex_rgb("#ffe488"))
+    for kind, colors in {
+        "ice": ("#68e0d8", "#1c6870", "#bafaf2"),
+        "blood": ("#ff3868", "#880624", "#ff9ab8"),
+        "magma": ("#ffaa33", "#9c2d10", "#ffe488"),
+        "void": ("#ab66ff", "#411070", "#efd0ff"),
+    }.items():
+        liquid = make_flask_tex(atlas, *(hex_rgb(c) for c in colors))
+        parts = [
+            cube("body", [-3,-3,-3], [3,3,3], six_faces(default_uv=liquid), light_emission=15),
+            cube("neck", [-1.5,3,-1.5], [1.5,4.8,1.5], six_faces(default_uv=uv_neck), light_emission=12),
+            cube("cork", [-1.7,4.8,-1.7], [1.7,6.4,1.7], six_faces(default_uv=uv_cork)),
+        ]
+        tree = [{"name": "root", "origin": [0,0,0], "children": [p["uuid"] for p in parts]}]
+        spin = {"root": {"rotation": [kf(i * 0.15, [90*i,0,15], "linear") for i in range(5)]}}
+        save_vfx_bbmodel("tw_flask_" + kind, atlas, parts, tree, [("spin", 0.6, "loop", spin)])
+
+
+def build_eldritch_elixirs():
+    atlas = VfxAtlas(512)
+
+    uv_cork = atlas.solid(8, 8, hex_rgb("#a0522d"), border=INK_BRN)
+    uv_neck = atlas.solid(8, 6, hex_rgb("#ffffff"), border=hex_rgb("#b8b2c4"), emit=True)
+    uv_liq_cyan = make_flask_tex(atlas, hex_rgb("#68e0d8"), hex_rgb("#1c6870"), hex_rgb("#bafaf2"))
+    uv_liq_red = make_flask_tex(atlas, hex_rgb("#ff3868"), hex_rgb("#880624"), hex_rgb("#ff9ab8"))
+    uv_liq_org = make_flask_tex(atlas, hex_rgb("#ffaa33"), hex_rgb("#9c2d10"), hex_rgb("#ffe488"))
 
     uv_ice = atlas.add(paint_ice_crystal(32, 64), emit_lum=150)
     uv_frost = atlas.add(paint_ice_puddle(96), emit_lum=210)
@@ -2204,6 +2233,13 @@ def build_doomspike():
         },
     }
 
+    # Translation comes from MythicMobs. Only the central lance rolls in flight.
+    lance = dict(spear_nodes[1])
+    lance["children"] = [c for c in lance["children"] if isinstance(c, str)]
+    roll = {"spear_1": {"rotation": [kf(i * 0.2, [0,0,120*i], "linear") for i in range(4)]}}
+    save_vfx_bbmodel("tw_flying_spike", atlas,
+                     [e for e in els if e["uuid"] in lance["children"]], [lance],
+                     [("flight", 0.6, "loop", roll)])
     save_vfx_bbmodel("tw_vfx_doomspike", atlas, els, tree, [
         ("summon_ready", 1.00, "loop", tr_ready),
         ("launch_burst", 1.00, "once", tr_launch),
@@ -2850,6 +2886,7 @@ if __name__ == "__main__":
     build_thread_halo()
     build_sigil_scroll()
     build_crow_hex()
+    build_flying_flasks()
     build_eldritch_elixirs()
     build_doomspike()
     build_circle_wings()

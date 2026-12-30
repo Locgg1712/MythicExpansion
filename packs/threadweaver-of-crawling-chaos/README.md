@@ -2,7 +2,14 @@
 
 Gói class RPG **MythicMobs Free + MythicExpansion + BetterModel** hoàn chỉnh (không phụ thuộc MythicMobs Premium, ModelEngine, MMOItems hay MythicLib), hỗ trợ đồng thời **Vanilla ResourcePack 1.21.4 (`pack_format: 46`)** và **ItemsAdder 4.0.13+ (modern `graphics.model`)**.
 
-> **Lưu ý phạm vi kiểm chứng:** Toàn bộ hình học, animation, emissive map, audio Ogg Vorbis, YAML và ZIP đều được kiểm tra tĩnh/headless (`bbmodel_studio.py validate-pack`, `bbmodel-mcp`, Python schema check, chấm mù 2 giám khảo). Chưa chạy nạp thử trực tiếp trên client Minecraft / server Paper thật.
+## Bản chỉnh hiệu ứng
+
+Cập nhật cả 16 model BetterModel, hai file Skills và Mobs. Tạo lại resource pack BetterModel và tải lại trên client. Dùng MythicExpansion để nhận 2× Shift và giữ Shift. Chỉ cài một bộ trigger.
+
+- Kiểm tra bằng cách bắn Sigil Volley trúng địch để tích Thread trước. Mỗi lần dùng Crow Hex, Elixirs, Doomspike, Crucible hoặc Spell Circle tốn 1 Thread. Đây là mức thử nghiệm vì trang sản phẩm không ghi chi phí. Bản thử VFX riêng bỏ điều kiện này.
+- Nhấn Shift hai lần trong 350 ms. Bình rời tay sau 2, 4 và 6 tick, mỗi lần chọn ngẫu nhiên một trong bốn màu. Thử ném ngoài đồng, trước tường và vào vạc. Mỗi bình chỉ gọi một kỹ năng va chạm, vùng tác dụng có nhiều nhịp.
+- Giữ Shift 18 tick. Đi ra ngoài và kiểm tra vòng giữ nguyên tâm, rìa ở khoảng 6 block. Vòng mở 13 tick, duy trì 207 tick, khép 9 tick. Dùng Shift + chuột phải trong vòng để kiểm tra hai vành Outer God.
+- Cấu hình dùng projectile MOB của MythicMobs. Đã kiểm tra tĩnh, chưa chạy thử Paper và client. Dùng phiên bản MythicExpansion tương thích với server của bạn. Các báo cáo QA cũ mô tả bản trước khi sửa.
 
 ---
 
@@ -21,13 +28,13 @@ Gói class RPG **MythicMobs Free + MythicExpansion + BetterModel** hoàn chỉnh
 ### A. Plugin bắt buộc
 - Paper `1.21.4+`
 - **MythicMobs Free**
-- **MythicExpansion** (Weapon Engine + `mxVfx`, `mxDamage`, `mxBullet`, `mxProjectile`, `mxRaytrace`, `mxDash`, `mxAura`, `mxMath`, `mxExpr`, `mxCamera`)
-- **BetterModel** (để hiển thị 10 model VFX 3D; nếu thiếu, `mxVfx` tự fallback sang hạt particle)
+- **MythicExpansion** (Weapon Engine + `mxVfx`, `mxDamage`, `mxRaytrace`, `mxDash`, `mxAura`, `mxMath`, `mxExpr`, `mxCamera`)
+- **BetterModel** (để hiển thị 16 model VFX 3D; nếu thiếu, `mxVfx` tự fallback sang hạt particle)
 - *(Tùy chọn)* **ItemsAdder 4.0.13+** nếu không dùng Vanilla ResourcePack
 - *(Tùy chọn)* **MythicCrucible** — **chỉ cài 1 trong 2**: `MythicExpansion/weapons/threadweaver.yml` **HOẶC** `MythicCrucible/ThreadweaverCrucibleItems.yml` (không bật đồng thời để tránh double-trigger).
 
 ### B. Copy file
-1. **BetterModel:** copy `BetterModel/models/tw_vfx_*.bbmodel` (10 file) vào `plugins/BetterModel/models/` rồi chạy reload BetterModel.
+1. **BetterModel:** copy `BetterModel/models/tw_*.bbmodel` (16 file) vào `plugins/BetterModel/models/` rồi chạy reload BetterModel.
 2. **MythicMobs:**
    - `MythicMobs/Skills/ThreadweaverSkills.yml` → `plugins/MythicMobs/Skills/`
    - `MythicMobs/Items/ThreadweaverItems.yml` → `plugins/MythicMobs/Items/`
@@ -68,7 +75,7 @@ Gói class RPG **MythicMobs Free + MythicExpansion + BetterModel** hoàn chỉnh
 | **Passive** | **Thread of Crawling Chaos** | — | Tối đa `6` điểm `tw_thread`; vòng 6 mắt (`tw_vfx_thread_halo`) + đầu mắt bay phụ (`tw_vfx_athame_idle`). Hồi khi `Sigil Volley` trúng đích. |
 | **LMB** | **Sigil Volley** *(hoặc Doomspike)* | `0.45s` | Phóng 3 bùa Ofuda lệch pha `0t/2t/4t`, tích tầng `1–3` vòng quanh mục tiêu (đủ 3 tầng nổ `VOID` phụ), hồi `Thread`, kích nổ `Crow Hex`. Tự ưu tiên bắn **Empowered Doomspike** nếu đứng trong `Spell Circle` và còn `Thread`, hoặc bắn **Armed Doomspike** 1-2-3 nếu đã nạp giáo. |
 | **RMB** | **Crow Hex** | `5.0s` | 3 nhịp: tóe mực + phóng quạ (`flight`) → gắn ấn `tw_hex_mark` (`hex_mark_loop`, `80t`) → mọi kỹ năng Threadweaver khác đánh trúng đều kích nổ `detonate` gây sát thương `VOID` diện rộng theo `tw_thread`. |
-| **2× Shift** | **Eldritch Elixirs** | `7.0s` | Nhảy lùi (`mxDash`) và ném ngẫu nhiên 3/4 bình parabol (**Cyan Ice** làm chậm, **Red Blood** hồi máu, **Orange Magma** đốt cháy, **Void Hex** suy yếu & Wither). Ném trúng `TW_Crucible` sẽ **kích nổ vạc** (bình Magma gây nổ cực đại hơn!). |
+| **2× Shift** | **Eldritch Elixirs** | `7.0s` | Nhảy lùi (`mxDash`) và ném ngẫu nhiên 3 bình theo quỹ đạo parabol từ 4 loại (**Cyan Ice** làm chậm, **Red Blood** hồi máu, **Orange Magma** đốt cháy, **Void Hex** suy yếu & Wither). Ném trúng `TW_Crucible` sẽ **kích nổ vạc** (bình Magma gây nổ cực đại hơn!). |
 | **Shift + LMB** | **Doomspike** | `8.0s` | Triệu hồi 3 giáo lơ lửng (`summon_ready`, `tw_doomspike_charges = 3`), bấm LMB phóng lần lượt `1-2-3`. **Trong `Spell Circle`:** bung cánh gai sau lưng (`tw_vfx_circle_wings`) và bắn loạt 3 tia xuyên + cọc gai trồi từ đất (`ground_impale`). |
 | **Shift + RMB** | **Abyssal Crucible** | `14.0s` | Gọi vạc `TW_Crucible` hút quái vào tâm mỗi `10t`, đập đất định kỳ `20t`, nổ cực đại khi trúng bình thuốc. **Trong `Spell Circle`:** gọi combo tối thượng **Outer God** (`summon_unfold` → `ritual_channel` 80t kéo/trói → `final_slam_blast` đập tay nổ diện rộng `12m`). |
 | **Hold Shift** (`18t`) | **Spell Circle** | `16.0s` | Mở vòm ma trận đỏ (`unfold` → `active_loop` → `fade`), lưu tạm `(tw_circle_x, y, z)` trong `VariableStore` (không ghi bẩn `pins.yml`), chuyển stance `CIRCLE_EMPOWERED` trong `220t`. |
@@ -79,7 +86,7 @@ Gói class RPG **MythicMobs Free + MythicExpansion + BetterModel** hoàn chỉnh
 
 ## 5. Gỡ cài đặt
 
-1. Xóa 10 file `tw_vfx_*.bbmodel` khỏi `plugins/BetterModel/models/`.
+1. Xóa 16 file `tw_*.bbmodel` khỏi `plugins/BetterModel/models/`.
 2. Xóa `ThreadweaverSkills.yml`, `ThreadweaverItems.yml`, `ThreadweaverVfxMobs.yml` khỏi `plugins/MythicMobs/`.
 3. Xóa `threadweaver.yml` khỏi `plugins/MythicExpansion/weapons/` và `threadweaver_outer_god_arena.yml` khỏi `plugins/MythicExpansion/cinematics/`.
 4. Xóa `contents/threadweaver/` khỏi `plugins/ItemsAdder/` (hoặc gỡ `threadweaver-resourcepack.zip` khỏi `resourcepacks/`), rồi reload/tạo lại pack.

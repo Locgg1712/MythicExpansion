@@ -40,8 +40,7 @@ TW_SpellCircleAnchor:
     Marker: true
   Skills:
     - mxSkill{skill=TW_SpellCircle_AnchorInit} @self ~onSpawn
-    - mxSkill{skill=TW_SpellCircle_AnchorLoop} @self ~onTimer:38
-    - remove @self ~onTimer:225
+    - remove @self ~onTimer:230
 
 # Invisible anchor entity for Outer God ultimate ritual (tracks arena center during channel + blast).
 TW_OuterGodAnchor:
@@ -87,3 +86,94 @@ ThreadweaverAvatarBoss:
   Drops:
     - mxDrop{item=ThreadweaverAthame;amount="1";chance=0.25}
     - mxDrop{item=ThreadweaverWitchHat;amount="1";chance=0.35}
+
+TW_FlyingIce:
+  Type: ARMOR_STAND
+  Options:
+    Invisible: true
+    Marker: true
+    HasGravity: false
+    Invincible: true
+    Collidable: false
+    Silent: true
+  Skills:
+    - mxVfx{model=tw_flask_ice;anim=spin;follow=true;usePitch=true;duration=45;scale=1.35;up=0;glow=true;glowColor=#BAE8D6;fallbackParticle=SNOWFLAKE} @self ~onSpawn
+    - remove @self ~onTimer:46
+
+TW_FlyingBlood:
+  Type: ARMOR_STAND
+  Options:
+    Invisible: true
+    Marker: true
+    HasGravity: false
+    Invincible: true
+    Collidable: false
+    Silent: true
+  Skills:
+    - mxVfx{model=tw_flask_blood;anim=spin;follow=true;usePitch=true;duration=45;scale=1.35;up=0;glow=true;glowColor=#C31B2B;fallbackParticle=CRIMSON_SPORE} @self ~onSpawn
+    - remove @self ~onTimer:46
+
+TW_FlyingMagma:
+  Type: ARMOR_STAND
+  Options:
+    Invisible: true
+    Marker: true
+    HasGravity: false
+    Invincible: true
+    Collidable: false
+    Silent: true
+  Skills:
+    - mxVfx{model=tw_flask_magma;anim=spin;follow=true;usePitch=true;duration=45;scale=1.35;up=0;glow=true;glowColor=#ED7C2B;fallbackParticle=FLAME} @self ~onSpawn
+    - remove @self ~onTimer:46
+
+TW_FlyingVoid:
+  Type: ARMOR_STAND
+  Options:
+    Invisible: true
+    Marker: true
+    HasGravity: false
+    Invincible: true
+    Collidable: false
+    Silent: true
+  Skills:
+    - mxVfx{model=tw_flask_void;anim=spin;follow=true;usePitch=true;duration=45;scale=1.35;up=0;glow=true;glowColor=#9B5DE5;fallbackParticle=PORTAL} @self ~onSpawn
+    - remove @self ~onTimer:46
+
+TW_FlyingSigil:
+  Type: ARMOR_STAND
+  Options:
+    Invisible: true
+    Marker: true
+    HasGravity: false
+    Invincible: true
+    Collidable: false
+    Silent: true
+  Skills:
+    - mxVfx{model=tw_flying_sigil;anim=flight;follow=true;usePitch=true;duration=45;scale=1;up=-0.97;glow=true;glowColor=#F2C1A2;fallbackParticle=END_ROD} @self ~onSpawn
+    - remove @self ~onTimer:46
+
+TW_FlyingCrow:
+  Type: ARMOR_STAND
+  Options:
+    Invisible: true
+    Marker: true
+    HasGravity: false
+    Invincible: true
+    Collidable: false
+    Silent: true
+  Skills:
+    - mxVfx{model=tw_vfx_crow_hex;anim=flight;follow=true;usePitch=true;duration=45;scale=1;up=-0.625;glow=true;glowColor=#D7243A;fallbackParticle=SQUID_INK} @self ~onSpawn
+    - remove @self ~onTimer:46
+
+TW_FlyingSpike:
+  Type: ARMOR_STAND
+  Options:
+    Invisible: true
+    Marker: true
+    HasGravity: false
+    Invincible: true
+    Collidable: false
+    Silent: true
+  Skills:
+    - mxVfx{model=tw_flying_spike;anim=flight;follow=true;usePitch=true;duration=45;scale=1;up=-1.65;glow=true;glowColor=#C20835;fallbackParticle=FLAME} @self ~onSpawn
+    - remove @self ~onTimer:46

@@ -84,13 +84,8 @@ def make_item_selector(model_ref: str) -> dict:
 def export_java_models() -> tuple[Path, Path]:
     athame_json = MODELS / "tw_weapon_athame.json"
     hat_json = MODELS / "tw_cosmetic_witch_hat.json"
-    subprocess.run([
-        sys.executable, str(STUDIO), "export-java",
-        str(MODELS / "tw_weapon_athame.bbmodel"),
-        "--out", str(athame_json),
-        "--texture", "threadweaver:item/eye_seal_athame",
-        "--preset", "sword",
-    ], check=True)
+    # Use the same R02 geometry and hand transforms in all distributions.
+    shutil.copy2(DELIVERY_R02 / "resourcepack/assets/threadweaver/models/item/eye_seal_athame.json", athame_json)
     subprocess.run([
         sys.executable, str(STUDIO), "export-java",
         str(MODELS / "tw_cosmetic_witch_hat.bbmodel"),
@@ -222,7 +217,7 @@ def build_resourcepack_and_itemsadder(athame_json: Path, hat_json: Path) -> None
     print("[OK] Populated unified resourcepack/ and ItemsAdder/contents/threadweaver/ (10 items + 8 icons)")
 
 
-def build_item_delivery_r02(athame_json: Path) -> None:
+def build_item_delivery_r02() -> None:
     if DELIVERY_R02.exists():
         shutil.rmtree(DELIVERY_R02)
     subprocess.run([
@@ -273,9 +268,9 @@ def build_dist_zips() -> None:
 
 
 def main() -> None:
+    build_item_delivery_r02()
     athame_json, hat_json = export_java_models()
     build_resourcepack_and_itemsadder(athame_json, hat_json)
-    build_item_delivery_r02(athame_json)
     build_dist_zips()
 
 

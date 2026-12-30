@@ -1,0 +1,345 @@
+{
+  "validate": {
+    "tw_cosmetic_witch_hat.bbmodel": {
+      "file": "/home/antigravity/Locgg1712/MythicExpansion/packs/threadweaver-of-crawling-chaos/models/tw_cosmetic_witch_hat.bbmodel",
+      "cubes": 15,
+      "bones": 4,
+      "animations": 0,
+      "bettermodel_tags": [],
+      "errors": [],
+      "warnings": [
+        "7 cubes have a side < 1 unit (sub-pixel detail)",
+        "texel density inconsistent: 40/86 faces deviate >25% from median 1.88px/unit",
+        "texture 128px not in (16, 32, 64) for tier weapon"
+      ],
+      "exit_code": 0
+    },
+    "tw_vfx_abyssal_crucible.bbmodel": {
+      "file": "/home/antigravity/Locgg1712/MythicExpansion/packs/threadweaver-of-crawling-chaos/models/tw_vfx_abyssal_crucible.bbmodel",
+      "cubes": 42,
+      "bones": 18,
+      "animations": 3,
+      "bettermodel_tags": [
+        "vfx_detonate_combo"
+      ],
+      "errors": [],
+      "warnings": [],
+      "exit_code": 0
+    },
+    "tw_vfx_athame_idle.bbmodel": {
+      "file": "/home/antigravity/Locgg1712/MythicExpansion/packs/threadweaver-of-crawling-chaos/models/tw_vfx_athame_idle.bbmodel",
+      "cubes": 40,
+      "bones": 15,
+      "animations": 1,
+      "bettermodel_tags": [],
+      "errors": [],
+      "warnings": [],
+      "exit_code": 0
+    },
+    "tw_vfx_circle_wings.bbmodel": {
+      "file": "/home/antigravity/Locgg1712/MythicExpansion/packs/threadweaver-of-crawling-chaos/models/tw_vfx_circle_wings.bbmodel",
+      "cubes": 9,
+      "bones": 10,
+      "animations": 3,
+      "bettermodel_tags": [],
+      "errors": [],
+      "warnings": [],
+      "exit_code": 0
+    },
+    "tw_vfx_crow_hex.bbmodel": {
+      "file": "/home/antigravity/Locgg1712/MythicExpansion/packs/threadweaver-of-crawling-chaos/models/tw_vfx_crow_hex.bbmodel",
+      "cubes": 38,
+      "bones": 19,
+      "animations": 3,
+      "bettermodel_tags": [
+        "vfx_det_slash_0",
+        "vfx_det_slash_1",
+        "vfx_det_slash_2",
+        "vfx_det_slash_3",
+        "vfx_det_slash_4",
+        "vfx_det_slash_5",
+        "vfx_det_star_0",
+        "vfx_det_star_1",
+        "vfx_det_star_2",
+        "vfx_det_star_3"
+      ],
+      "errors": [],
+      "warnings": [],
+      "exit_code": 0
+    },
+    "tw_vfx_doomspike.bbmodel": {
+      "file": "/home/antigravity/Locgg1712/MythicExpansion/packs/threadweaver-of-crawling-chaos/models/tw_vfx_doomspike.bbmodel",
+      "cubes": 34,
+      "bones": 11,
+      "animations": 3,
+      "bettermodel_tags": [],
+      "errors": [],
+      "warnings": [],
+      "exit_code": 0
+    },
+    "tw_vfx_eldritch_elixirs.bbmodel": {
+      "file": "/home/antigravity/Locgg1712/MythicExpansion/packs/threadweaver-of-crawling-chaos/models/tw_vfx_eldritch_elixirs.bbmodel",
+      "cubes": 65,
+      "bones": 22,
+      "animations": 5,
+      "bettermodel_tags": [],
+      "errors": [],
+      "warnings": [],
+      "exit_code": 0
+    },
+    "tw_vfx_outer_god.bbmodel": {
+      "file": "/home/antigravity/Locgg1712/MythicExpansion/packs/threadweaver-of-crawling-chaos/models/tw_vfx_outer_god.bbmodel",
+      "cubes": 57,
+      "bones": 15,
+      "animations": 3,
+      "bettermodel_tags": [],
+      "errors": [],
+      "warnings": [],
+      "exit_code": 0
+    },
+    "tw_vfx_sigil_scroll.bbmodel": {
+      "file": "/home/antigravity/Locgg1712/MythicExpansion/packs/threadweaver-of-crawling-chaos/models/tw_vfx_sigil_scroll.bbmodel",
+      "cubes": 18,
+      "bones": 13,
+      "animations": 2,
+      "bettermodel_tags": [],
+      "errors": [],
+      "warnings": [],
+      "exit_code": 0
+    },
+    "tw_vfx_spell_circle.bbmodel": {
+      "file": "/home/antigravity/Locgg1712/MythicExpansion/packs/threadweaver-of-crawling-chaos/models/tw_vfx_spell_circle.bbmodel",
+      "cubes": 37,
+      "bones": 8,
+      "animations": 3,
+      "bettermodel_tags": [],
+      "errors": [],
+      "warnings": [],
+      "exit_code": 0
+    },
+    "tw_vfx_thread_halo.bbmodel": {
+      "file": "/home/antigravity/Locgg1712/MythicExpansion/packs/threadweaver-of-crawling-chaos/models/tw_vfx_thread_halo.bbmodel",
+      "cubes": 26,
+      "bones": 9,
+      "animations": 2,
+      "bettermodel_tags": [],
+      "errors": [],
+      "warnings": [],
+      "exit_code": 0
+    },
+    "tw_weapon_athame.bbmodel": {
+      "file": "/home/antigravity/Locgg1712/MythicExpansion/packs/threadweaver-of-crawling-chaos/models/tw_weapon_athame.bbmodel",
+      "cubes": 39,
+      "bones": 9,
+      "animations": 0,
+      "bettermodel_tags": [],
+      "errors": [],
+      "warnings": [
+        "texel density inconsistent: 132/200 faces deviate >25% from median 3.56px/unit"
+      ],
+      "exit_code": 0
+    }
+  },
+  "motion_qa": {
+    "tw_vfx_abyssal_crucible:summon": {
+      "exit_code": 0,
+      "output": "{\n  \"clip\": \"summon\",\n  \"samples\": 10,\n  \"ground_check\": true,\n  \"lowest_y\": 0.0,\n  \"review\": [],\n  \"limitations\": \"AABB, no alpha test. Uniform Catmull-Rom approximation. Check reported ticks in engine.\"\n}"
+    },
+    "tw_vfx_abyssal_crucible:pull_loop": {
+      "exit_code": 2,
+      "output": "{\n  \"clip\": \"pull_loop\",\n  \"samples\": 41,\n  \"ground_check\": true,\n  \"lowest_y\": -0.1481,\n  \"review\": [\n    {\n      \"tick\": 27,\n      \"seconds\": 1.35,\n      \"min_y\": 0.32,\n      \"below_ground\": false,\n      \"separate_groups\": [\n        [\n          \"ring_lime_bead_0\",\n          \"ground_slam_ring\",\n   "
+    },
+    "tw_vfx_abyssal_crucible:elixir_detonate": {
+      "exit_code": 2,
+      "output": "{\n  \"clip\": \"elixir_detonate\",\n  \"samples\": 19,\n  \"ground_check\": true,\n  \"lowest_y\": -0.7157,\n  \"review\": [\n    {\n      \"tick\": 2,\n      \"seconds\": 0.1,\n      \"min_y\": -0.7157,\n      \"below_ground\": true,\n      \"separate_groups\": []\n    },\n    {\n      \"tick\": 4,\n      \"seconds\": 0.2,\n      \"min_y\":"
+    },
+    "tw_vfx_athame_idle:idle_blink_drip": {
+      "exit_code": 2,
+      "output": "{\n  \"clip\": \"idle_blink_drip\",\n  \"samples\": 41,\n  \"ground_check\": false,\n  \"lowest_y\": -1.9574,\n  \"review\": [\n    {\n      \"tick\": 0,\n      \"seconds\": 0.0,\n      \"min_y\": -1.0475,\n      \"below_ground\": false,\n      \"separate_groups\": [\n        [\n          \"blood_drop_1\",\n          \"blood_tail_1\"\n    "
+    },
+    "tw_vfx_circle_wings:unfold": {
+      "exit_code": 0,
+      "output": "{\n  \"clip\": \"unfold\",\n  \"samples\": 10,\n  \"ground_check\": false,\n  \"lowest_y\": -22.1455,\n  \"review\": [],\n  \"limitations\": \"AABB, no alpha test. Uniform Catmull-Rom approximation. Check reported ticks in engine.\"\n}"
+    },
+    "tw_vfx_circle_wings:hover_loop": {
+      "exit_code": 0,
+      "output": "{\n  \"clip\": \"hover_loop\",\n  \"samples\": 41,\n  \"ground_check\": false,\n  \"lowest_y\": -23.1863,\n  \"review\": [],\n  \"limitations\": \"AABB, no alpha test. Uniform Catmull-Rom approximation. Check reported ticks in engine.\"\n}"
+    },
+    "tw_vfx_circle_wings:fire_pulse": {
+      "exit_code": 0,
+      "output": "{\n  \"clip\": \"fire_pulse\",\n  \"samples\": 11,\n  \"ground_check\": false,\n  \"lowest_y\": -15.5399,\n  \"review\": [],\n  \"limitations\": \"AABB, no alpha test. Uniform Catmull-Rom approximation. Check reported ticks in engine.\"\n}"
+    },
+    "tw_vfx_crow_hex:flight": {
+      "exit_code": 2,
+      "output": "{\n  \"clip\": \"flight\",\n  \"samples\": 11,\n  \"ground_check\": false,\n  \"lowest_y\": 5.7128,\n  \"review\": [\n    {\n      \"tick\": 0,\n      \"seconds\": 0.0,\n      \"min_y\": 8.2,\n      \"below_ground\": false,\n      \"separate_groups\": [\n        [\n          \"launch_needle_0\",\n          \"launch_needle_3\",\n          \""
+    },
+    "tw_vfx_crow_hex:hex_mark_loop": {
+      "exit_code": 2,
+      "output": "{\n  \"clip\": \"hex_mark_loop\",\n  \"samples\": 21,\n  \"ground_check\": false,\n  \"lowest_y\": 10.0,\n  \"review\": [\n    {\n      \"tick\": 0,\n      \"seconds\": 0.0,\n      \"min_y\": 10.0,\n      \"below_ground\": false,\n      \"separate_groups\": [\n        [\n          \"launch_needle_0\",\n          \"launch_needle_3\",\n     "
+    },
+    "tw_vfx_crow_hex:detonate": {
+      "exit_code": 2,
+      "output": "{\n  \"clip\": \"detonate\",\n  \"samples\": 14,\n  \"ground_check\": false,\n  \"lowest_y\": 8.29,\n  \"review\": [\n    {\n      \"tick\": 0,\n      \"seconds\": 0.0,\n      \"min_y\": 8.29,\n      \"below_ground\": false,\n      \"separate_groups\": [\n        [\n          \"launch_needle_0\",\n          \"launch_needle_3\",\n          "
+    },
+    "tw_vfx_doomspike:summon_ready": {
+      "exit_code": 2,
+      "output": "{\n  \"clip\": \"summon_ready\",\n  \"samples\": 21,\n  \"ground_check\": false,\n  \"lowest_y\": 0.35,\n  \"review\": [\n    {\n      \"tick\": 0,\n      \"seconds\": 0.0,\n      \"min_y\": 0.35,\n      \"below_ground\": false,\n      \"separate_groups\": [\n        [\n          \"ds_head_1\",\n          \"ds_hover_fl_1\",\n          \"ds_"
+    },
+    "tw_vfx_doomspike:launch_burst": {
+      "exit_code": 2,
+      "output": "{\n  \"clip\": \"launch_burst\",\n  \"samples\": 21,\n  \"ground_check\": false,\n  \"lowest_y\": 0.35,\n  \"review\": [\n    {\n      \"tick\": 0,\n      \"seconds\": 0.0,\n      \"min_y\": 0.35,\n      \"below_ground\": false,\n      \"separate_groups\": [\n        [\n          \"ds_head_1\",\n          \"ds_hover_fl_1\",\n          \"ds_"
+    },
+    "tw_vfx_doomspike:ground_impale": {
+      "exit_code": 2,
+      "output": "{\n  \"clip\": \"ground_impale\",\n  \"samples\": 17,\n  \"ground_check\": false,\n  \"lowest_y\": -3.9334,\n  \"review\": [\n    {\n      \"tick\": 0,\n      \"seconds\": 0.0,\n      \"min_y\": 0.35,\n      \"below_ground\": false,\n      \"separate_groups\": [\n        [\n          \"ds_head_1\",\n          \"ds_hover_fl_1\",\n          "
+    },
+    "tw_vfx_eldritch_elixirs:throw_spin": {
+      "exit_code": 2,
+      "output": "{\n  \"clip\": \"throw_spin\",\n  \"samples\": 13,\n  \"ground_check\": false,\n  \"lowest_y\": 0.3,\n  \"review\": [\n    {\n      \"tick\": 0,\n      \"seconds\": 0.0,\n      \"min_y\": 0.3,\n      \"below_ground\": false,\n      \"separate_groups\": [\n        [\n          \"red_blood_mound_1\",\n          \"red_blood_pool\",\n         "
+    },
+    "tw_vfx_eldritch_elixirs:burst_cyan_ice": {
+      "exit_code": 2,
+      "output": "{\n  \"clip\": \"burst_cyan_ice\",\n  \"samples\": 21,\n  \"ground_check\": false,\n  \"lowest_y\": -2.1017,\n  \"review\": [\n    {\n      \"tick\": 0,\n      \"seconds\": 0.0,\n      \"min_y\": 0.3,\n      \"below_ground\": false,\n      \"separate_groups\": [\n        [\n          \"ice_base_0\",\n          \"ice_frost_patch\",\n       "
+    },
+    "tw_vfx_eldritch_elixirs:burst_red_blood": {
+      "exit_code": 2,
+      "output": "{\n  \"clip\": \"burst_red_blood\",\n  \"samples\": 19,\n  \"ground_check\": false,\n  \"lowest_y\": 0.0019,\n  \"review\": [\n    {\n      \"tick\": 0,\n      \"seconds\": 0.0,\n      \"min_y\": 0.1315,\n      \"below_ground\": false,\n      \"separate_groups\": [\n        [\n          \"flask_red_body\",\n          \"flask_orange_cork\""
+    },
+    "tw_vfx_eldritch_elixirs:burst_orange_magma": {
+      "exit_code": 2,
+      "output": "{\n  \"clip\": \"burst_orange_magma\",\n  \"samples\": 19,\n  \"ground_check\": false,\n  \"lowest_y\": -1.6335,\n  \"review\": [\n    {\n      \"tick\": 0,\n      \"seconds\": 0.0,\n      \"min_y\": 0.0699,\n      \"below_ground\": false,\n      \"separate_groups\": [\n        [\n          \"red_blood_mound_1\",\n          \"red_blood_p"
+    },
+    "tw_vfx_eldritch_elixirs:burst_void_hex": {
+      "exit_code": 2,
+      "output": "{\n  \"clip\": \"burst_void_hex\",\n  \"samples\": 20,\n  \"ground_check\": false,\n  \"lowest_y\": -0.894,\n  \"review\": [\n    {\n      \"tick\": 0,\n      \"seconds\": 0.0,\n      \"min_y\": 0.3,\n      \"below_ground\": false,\n      \"separate_groups\": [\n        [\n          \"red_blood_mound_1\",\n          \"red_blood_pool\",\n  "
+    },
+    "tw_vfx_outer_god:summon_unfold": {
+      "exit_code": 2,
+      "output": "{\n  \"clip\": \"summon_unfold\",\n  \"samples\": 23,\n  \"ground_check\": true,\n  \"lowest_y\": 0.0,\n  \"review\": [\n    {\n      \"tick\": 0,\n      \"seconds\": 0.0,\n      \"min_y\": 0.0,\n      \"below_ground\": false,\n      \"separate_groups\": [\n        [\n          \"crown_orb_0\",\n          \"crown_orb_2\",\n          \"crown"
+    },
+    "tw_vfx_outer_god:ritual_channel": {
+      "exit_code": 2,
+      "output": "{\n  \"clip\": \"ritual_channel\",\n  \"samples\": 41,\n  \"ground_check\": true,\n  \"lowest_y\": 0.0,\n  \"review\": [\n    {\n      \"tick\": 0,\n      \"seconds\": 0.0,\n      \"min_y\": 0.0,\n      \"below_ground\": false,\n      \"separate_groups\": [\n        [\n          \"crown_orb_0\"\n        ],\n        [\n          \"crown_orb"
+    },
+    "tw_vfx_outer_god:final_slam_blast": {
+      "exit_code": 2,
+      "output": "{\n  \"clip\": \"final_slam_blast\",\n  \"samples\": 23,\n  \"ground_check\": true,\n  \"lowest_y\": -1.8869,\n  \"review\": [\n    {\n      \"tick\": 0,\n      \"seconds\": 0.0,\n      \"min_y\": 0.0,\n      \"below_ground\": false,\n      \"separate_groups\": [\n        [\n          \"crown_orb_0\"\n        ],\n        [\n          \"cro"
+    },
+    "tw_vfx_sigil_scroll:fly_loop": {
+      "exit_code": 2,
+      "output": "{\n  \"clip\": \"fly_loop\",\n  \"samples\": 13,\n  \"ground_check\": false,\n  \"lowest_y\": 4.6479,\n  \"review\": [\n    {\n      \"tick\": 0,\n      \"seconds\": 0.0,\n      \"min_y\": 5.2672,\n      \"below_ground\": false,\n      \"separate_groups\": [\n        [\n          \"volley_card_0\",\n          \"volley_trail_0\"\n        ],"
+    },
+    "tw_vfx_sigil_scroll:impact_rings": {
+      "exit_code": 2,
+      "output": "{\n  \"clip\": \"impact_rings\",\n  \"samples\": 25,\n  \"ground_check\": false,\n  \"lowest_y\": -0.03,\n  \"review\": [\n    {\n      \"tick\": 0,\n      \"seconds\": 0.0,\n      \"min_y\": 8.37,\n      \"below_ground\": false,\n      \"separate_groups\": [\n        [\n          \"spiral_ring_0\"\n        ],\n        [\n          \"spira"
+    },
+    "tw_vfx_spell_circle:unfold": {
+      "exit_code": 2,
+      "output": "{\n  \"clip\": \"unfold\",\n  \"samples\": 14,\n  \"ground_check\": true,\n  \"lowest_y\": 0.17,\n  \"review\": [\n    {\n      \"tick\": 0,\n      \"seconds\": 0.0,\n      \"min_y\": 0.17,\n      \"below_ground\": false,\n      \"separate_groups\": [\n        [\n          \"circle_inner_disc\"\n        ]\n      ]\n    },\n    {\n      \"tic"
+    },
+    "tw_vfx_spell_circle:active_loop": {
+      "exit_code": 2,
+      "output": "{\n  \"clip\": \"active_loop\",\n  \"samples\": 41,\n  \"ground_check\": true,\n  \"lowest_y\": 0.17,\n  \"review\": [\n    {\n      \"tick\": 0,\n      \"seconds\": 0.0,\n      \"min_y\": 0.17,\n      \"below_ground\": false,\n      \"separate_groups\": [\n        [\n          \"circle_inner_disc\"\n        ]\n      ]\n    },\n    {\n     "
+    },
+    "tw_vfx_spell_circle:fade": {
+      "exit_code": 2,
+      "output": "{\n  \"clip\": \"fade\",\n  \"samples\": 10,\n  \"ground_check\": true,\n  \"lowest_y\": 0.17,\n  \"review\": [\n    {\n      \"tick\": 0,\n      \"seconds\": 0.0,\n      \"min_y\": 0.17,\n      \"below_ground\": false,\n      \"separate_groups\": [\n        [\n          \"circle_inner_disc\"\n        ]\n      ]\n    },\n    {\n      \"tick\""
+    },
+    "tw_vfx_thread_halo:orbit_loop": {
+      "exit_code": 0,
+      "output": "{\n  \"clip\": \"orbit_loop\",\n  \"samples\": 41,\n  \"ground_check\": false,\n  \"lowest_y\": 0.32,\n  \"review\": [],\n  \"limitations\": \"AABB, no alpha test. Uniform Catmull-Rom approximation. Check reported ticks in engine.\"\n}"
+    },
+    "tw_vfx_thread_halo:charge_pulse": {
+      "exit_code": 0,
+      "output": "{\n  \"clip\": \"charge_pulse\",\n  \"samples\": 11,\n  \"ground_check\": false,\n  \"lowest_y\": 0.32,\n  \"review\": [],\n  \"limitations\": \"AABB, no alpha test. Uniform Catmull-Rom approximation. Check reported ticks in engine.\"\n}"
+    }
+  },
+  "bbmodel_mcp": {
+    "tw_cosmetic_witch_hat.bbmodel": {
+      "validate_isError": false,
+      "validate_text": "{\n  \"revision\": \"a0e1e4c0fb48d327\",\n  \"format\": \"java_block\",\n  \"summary\": {\n    \"errors\": 0,\n    \"warnings\": 1,\n    \"passed\": true\n  },\n  \"gates\": [\n    {\n      \"id\": \"outliner\",\n      \"label\": \"Outliner references resolve and UUIDs are unique\",\n      \"severity\": \"error\",\n      \"ran\": true,\n      \"violations\": []\n    },\n    {\n      \"id\": \"unlisted_nodes\",\n      \"label\": \"Every group and element is placed in the outliner\",\n      \"severity\": \"warning\",\n      \"ran\": true,\n      \"violations\": []\n  ",
+      "anim_isError": null,
+      "anim_text": null
+    },
+    "tw_vfx_abyssal_crucible.bbmodel": {
+      "validate_isError": false,
+      "validate_text": "{\n  \"revision\": \"54272e90fcd50cf5\",\n  \"format\": \"free\",\n  \"summary\": {\n    \"errors\": 0,\n    \"warnings\": 58,\n    \"passed\": true\n  },\n  \"gates\": [\n    {\n      \"id\": \"outliner\",\n      \"label\": \"Outliner references resolve and UUIDs are unique\",\n      \"severity\": \"error\",\n      \"ran\": true,\n      \"violations\": []\n    },\n    {\n      \"id\": \"unlisted_nodes\",\n      \"label\": \"Every group and element is placed in the outliner\",\n      \"severity\": \"warning\",\n      \"ran\": true,\n      \"violations\": []\n    },\n",
+      "anim_isError": false,
+      "anim_text": "{\n  \"revision\": \"54272e90fcd50cf5\",\n  \"checked\": [\n    \"summon\",\n    \"pull_loop\",\n    \"elixir_detonate\"\n  ],\n  \"summary\": {\n    \"errors\": 0,\n    \"warnings\": 1,\n    \"passed\": true\n  },\n  \"gates\": [\n    {\n      \"id\": \"animated_bones_exist\",\n      \"label\": \"Animators target groups that exist\",\n      \"severity\": \"error\",\n      \"ran\": true,\n      \"violations\": []\n    },\n    {\n      \"id\": \"keyframe_timi"
+    },
+    "tw_vfx_athame_idle.bbmodel": {
+      "validate_isError": false,
+      "validate_text": "{\n  \"revision\": \"5d38d9a06c736e60\",\n  \"format\": \"free\",\n  \"summary\": {\n    \"errors\": 0,\n    \"warnings\": 30,\n    \"passed\": true\n  },\n  \"gates\": [\n    {\n      \"id\": \"outliner\",\n      \"label\": \"Outliner references resolve and UUIDs are unique\",\n      \"severity\": \"error\",\n      \"ran\": true,\n      \"violations\": []\n    },\n    {\n      \"id\": \"unlisted_nodes\",\n      \"label\": \"Every group and element is placed in the outliner\",\n      \"severity\": \"warning\",\n      \"ran\": true,\n      \"violations\": []\n    },\n",
+      "anim_isError": false,
+      "anim_text": "{\n  \"revision\": \"5d38d9a06c736e60\",\n  \"checked\": [\n    \"idle_blink_drip\"\n  ],\n  \"summary\": {\n    \"errors\": 0,\n    \"warnings\": 1,\n    \"passed\": true\n  },\n  \"gates\": [\n    {\n      \"id\": \"animated_bones_exist\",\n      \"label\": \"Animators target groups that exist\",\n      \"severity\": \"error\",\n      \"ran\": true,\n      \"violations\": []\n    },\n    {\n      \"id\": \"keyframe_timing\",\n      \"label\": \"Keyframes "
+    },
+    "tw_vfx_circle_wings.bbmodel": {
+      "validate_isError": false,
+      "validate_text": "{\n  \"revision\": \"e13e53760e6ecdea\",\n  \"format\": \"free\",\n  \"summary\": {\n    \"errors\": 0,\n    \"warnings\": 25,\n    \"passed\": true\n  },\n  \"gates\": [\n    {\n      \"id\": \"outliner\",\n      \"label\": \"Outliner references resolve and UUIDs are unique\",\n      \"severity\": \"error\",\n      \"ran\": true,\n      \"violations\": []\n    },\n    {\n      \"id\": \"unlisted_nodes\",\n      \"label\": \"Every group and element is placed in the outliner\",\n      \"severity\": \"warning\",\n      \"ran\": true,\n      \"violations\": []\n    },\n",
+      "anim_isError": false,
+      "anim_text": "{\n  \"revision\": \"e13e53760e6ecdea\",\n  \"checked\": [\n    \"unfold\",\n    \"hover_loop\",\n    \"fire_pulse\"\n  ],\n  \"summary\": {\n    \"errors\": 0,\n    \"warnings\": 4,\n    \"passed\": true\n  },\n  \"gates\": [\n    {\n      \"id\": \"animated_bones_exist\",\n      \"label\": \"Animators target groups that exist\",\n      \"severity\": \"error\",\n      \"ran\": true,\n      \"violations\": []\n    },\n    {\n      \"id\": \"keyframe_timing\","
+    },
+    "tw_vfx_crow_hex.bbmodel": {
+      "validate_isError": false,
+      "validate_text": "{\n  \"revision\": \"9eea495bbbcf291c\",\n  \"format\": \"free\",\n  \"summary\": {\n    \"errors\": 0,\n    \"warnings\": 138,\n    \"passed\": true\n  },\n  \"gates\": [\n    {\n      \"id\": \"outliner\",\n      \"label\": \"Outliner references resolve and UUIDs are unique\",\n      \"severity\": \"error\",\n      \"ran\": true,\n      \"violations\": []\n    },\n    {\n      \"id\": \"unlisted_nodes\",\n      \"label\": \"Every group and element is placed in the outliner\",\n      \"severity\": \"warning\",\n      \"ran\": true,\n      \"violations\": []\n    },",
+      "anim_isError": false,
+      "anim_text": "{\n  \"revision\": \"9eea495bbbcf291c\",\n  \"checked\": [\n    \"flight\",\n    \"hex_mark_loop\",\n    \"detonate\"\n  ],\n  \"summary\": {\n    \"errors\": 0,\n    \"warnings\": 2,\n    \"passed\": true\n  },\n  \"gates\": [\n    {\n      \"id\": \"animated_bones_exist\",\n      \"label\": \"Animators target groups that exist\",\n      \"severity\": \"error\",\n      \"ran\": true,\n      \"violations\": []\n    },\n    {\n      \"id\": \"keyframe_timing\""
+    },
+    "tw_vfx_doomspike.bbmodel": {
+      "validate_isError": false,
+      "validate_text": "{\n  \"revision\": \"9e00d5504b302d07\",\n  \"format\": \"free\",\n  \"summary\": {\n    \"errors\": 0,\n    \"warnings\": 22,\n    \"passed\": true\n  },\n  \"gates\": [\n    {\n      \"id\": \"outliner\",\n      \"label\": \"Outliner references resolve and UUIDs are unique\",\n      \"severity\": \"error\",\n      \"ran\": true,\n      \"violations\": []\n    },\n    {\n      \"id\": \"unlisted_nodes\",\n      \"label\": \"Every group and element is placed in the outliner\",\n      \"severity\": \"warning\",\n      \"ran\": true,\n      \"violations\": []\n    },\n",
+      "anim_isError": false,
+      "anim_text": "{\n  \"revision\": \"9e00d5504b302d07\",\n  \"checked\": [\n    \"summon_ready\",\n    \"launch_burst\",\n    \"ground_impale\"\n  ],\n  \"summary\": {\n    \"errors\": 0,\n    \"warnings\": 1,\n    \"passed\": true\n  },\n  \"gates\": [\n    {\n      \"id\": \"animated_bones_exist\",\n      \"label\": \"Animators target groups that exist\",\n      \"severity\": \"error\",\n      \"ran\": true,\n      \"violations\": []\n    },\n    {\n      \"id\": \"keyfra"
+    },
+    "tw_vfx_eldritch_elixirs.bbmodel": {
+      "validate_isError": false,
+      "validate_text": "{\n  \"revision\": \"2cde43650db13583\",\n  \"format\": \"free\",\n  \"summary\": {\n    \"errors\": 0,\n    \"warnings\": 88,\n    \"passed\": true\n  },\n  \"gates\": [\n    {\n      \"id\": \"outliner\",\n      \"label\": \"Outliner references resolve and UUIDs are unique\",\n      \"severity\": \"error\",\n      \"ran\": true,\n      \"violations\": []\n    },\n    {\n      \"id\": \"unlisted_nodes\",\n      \"label\": \"Every group and element is placed in the outliner\",\n      \"severity\": \"warning\",\n      \"ran\": true,\n      \"violations\": []\n    },\n",
+      "anim_isError": false,
+      "anim_text": "{\n  \"revision\": \"2cde43650db13583\",\n  \"checked\": [\n    \"throw_spin\",\n    \"burst_cyan_ice\",\n    \"burst_red_blood\",\n    \"burst_orange_magma\",\n    \"burst_void_hex\"\n  ],\n  \"summary\": {\n    \"errors\": 0,\n    \"warnings\": 3,\n    \"passed\": true\n  },\n  \"gates\": [\n    {\n      \"id\": \"animated_bones_exist\",\n      \"label\": \"Animators target groups that exist\",\n      \"severity\": \"error\",\n      \"ran\": true,\n     "
+    },
+    "tw_vfx_outer_god.bbmodel": {
+      "validate_isError": false,
+      "validate_text": "{\n  \"revision\": \"6de6869496ad426b\",\n  \"format\": \"free\",\n  \"summary\": {\n    \"errors\": 0,\n    \"warnings\": 126,\n    \"passed\": true\n  },\n  \"gates\": [\n    {\n      \"id\": \"outliner\",\n      \"label\": \"Outliner references resolve and UUIDs are unique\",\n      \"severity\": \"error\",\n      \"ran\": true,\n      \"violations\": []\n    },\n    {\n      \"id\": \"unlisted_nodes\",\n      \"label\": \"Every group and element is placed in the outliner\",\n      \"severity\": \"warning\",\n      \"ran\": true,\n      \"violations\": []\n    },",
+      "anim_isError": false,
+      "anim_text": "{\n  \"revision\": \"6de6869496ad426b\",\n  \"checked\": [\n    \"summon_unfold\",\n    \"ritual_channel\",\n    \"final_slam_blast\"\n  ],\n  \"summary\": {\n    \"errors\": 0,\n    \"warnings\": 1,\n    \"passed\": true\n  },\n  \"gates\": [\n    {\n      \"id\": \"animated_bones_exist\",\n      \"label\": \"Animators target groups that exist\",\n      \"severity\": \"error\",\n      \"ran\": true,\n      \"violations\": []\n    },\n    {\n      \"id\": \""
+    },
+    "tw_vfx_sigil_scroll.bbmodel": {
+      "validate_isError": false,
+      "validate_text": "{\n  \"revision\": \"dd24937ef18403e7\",\n  \"format\": \"free\",\n  \"summary\": {\n    \"errors\": 0,\n    \"warnings\": 18,\n    \"passed\": true\n  },\n  \"gates\": [\n    {\n      \"id\": \"outliner\",\n      \"label\": \"Outliner references resolve and UUIDs are unique\",\n      \"severity\": \"error\",\n      \"ran\": true,\n      \"violations\": []\n    },\n    {\n      \"id\": \"unlisted_nodes\",\n      \"label\": \"Every group and element is placed in the outliner\",\n      \"severity\": \"warning\",\n      \"ran\": true,\n      \"violations\": []\n    },\n",
+      "anim_isError": false,
+      "anim_text": "{\n  \"revision\": \"dd24937ef18403e7\",\n  \"checked\": [\n    \"fly_loop\",\n    \"impact_rings\"\n  ],\n  \"summary\": {\n    \"errors\": 0,\n    \"warnings\": 1,\n    \"passed\": true\n  },\n  \"gates\": [\n    {\n      \"id\": \"animated_bones_exist\",\n      \"label\": \"Animators target groups that exist\",\n      \"severity\": \"error\",\n      \"ran\": true,\n      \"violations\": []\n    },\n    {\n      \"id\": \"keyframe_timing\",\n      \"label\""
+    },
+    "tw_vfx_spell_circle.bbmodel": {
+      "validate_isError": false,
+      "validate_text": "{\n  \"revision\": \"ad3a8c54b715c651\",\n  \"format\": \"free\",\n  \"summary\": {\n    \"errors\": 0,\n    \"warnings\": 27,\n    \"passed\": true\n  },\n  \"gates\": [\n    {\n      \"id\": \"outliner\",\n      \"label\": \"Outliner references resolve and UUIDs are unique\",\n      \"severity\": \"error\",\n      \"ran\": true,\n      \"violations\": []\n    },\n    {\n      \"id\": \"unlisted_nodes\",\n      \"label\": \"Every group and element is placed in the outliner\",\n      \"severity\": \"warning\",\n      \"ran\": true,\n      \"violations\": []\n    },\n",
+      "anim_isError": false,
+      "anim_text": "{\n  \"revision\": \"ad3a8c54b715c651\",\n  \"checked\": [\n    \"unfold\",\n    \"active_loop\",\n    \"fade\"\n  ],\n  \"summary\": {\n    \"errors\": 0,\n    \"warnings\": 0,\n    \"passed\": true\n  },\n  \"gates\": [\n    {\n      \"id\": \"animated_bones_exist\",\n      \"label\": \"Animators target groups that exist\",\n      \"severity\": \"error\",\n      \"ran\": true,\n      \"violations\": []\n    },\n    {\n      \"id\": \"keyframe_timing\",\n    "
+    },
+    "tw_vfx_thread_halo.bbmodel": {
+      "validate_isError": false,
+      "validate_text": "{\n  \"revision\": \"ff74af2a3c39b6d7\",\n  \"format\": \"free\",\n  \"summary\": {\n    \"errors\": 0,\n    \"warnings\": 17,\n    \"passed\": true\n  },\n  \"gates\": [\n    {\n      \"id\": \"outliner\",\n      \"label\": \"Outliner references resolve and UUIDs are unique\",\n      \"severity\": \"error\",\n      \"ran\": true,\n      \"violations\": []\n    },\n    {\n      \"id\": \"unlisted_nodes\",\n      \"label\": \"Every group and element is placed in the outliner\",\n      \"severity\": \"warning\",\n      \"ran\": true,\n      \"violations\": []\n    },\n",
+      "anim_isError": false,
+      "anim_text": "{\n  \"revision\": \"ff74af2a3c39b6d7\",\n  \"checked\": [\n    \"orbit_loop\",\n    \"charge_pulse\"\n  ],\n  \"summary\": {\n    \"errors\": 0,\n    \"warnings\": 2,\n    \"passed\": true\n  },\n  \"gates\": [\n    {\n      \"id\": \"animated_bones_exist\",\n      \"label\": \"Animators target groups that exist\",\n      \"severity\": \"error\",\n      \"ran\": true,\n      \"violations\": []\n    },\n    {\n      \"id\": \"keyframe_timing\",\n      \"labe"
+    },
+    "tw_weapon_athame.bbmodel": {
+      "validate_isError": false,
+      "validate_text": "{\n  \"revision\": \"2cf8e9657895f756\",\n  \"format\": \"java_block\",\n  \"summary\": {\n    \"errors\": 0,\n    \"warnings\": 31,\n    \"passed\": true\n  },\n  \"gates\": [\n    {\n      \"id\": \"outliner\",\n      \"label\": \"Outliner references resolve and UUIDs are unique\",\n      \"severity\": \"error\",\n      \"ran\": true,\n      \"violations\": []\n    },\n    {\n      \"id\": \"unlisted_nodes\",\n      \"label\": \"Every group and element is placed in the outliner\",\n      \"severity\": \"warning\",\n      \"ran\": true,\n      \"violations\": []\n ",
+      "anim_isError": null,
+      "anim_text": null
+    }
+  },
+  "sha256": {
+    "tw_cosmetic_witch_hat.bbmodel": "a0e1e4c0fb48d3274155499b236991703e00964eaf981e6bebe7040e5d635b19",
+    "tw_vfx_abyssal_crucible.bbmodel": "54272e90fcd50cf557a9fa19abfcf8c6f3b83ffa2fcf5556c7869f7f01baae7a",
+    "tw_vfx_athame_idle.bbmodel": "5d38d9a06c736e60a0cf494d657803db0252341cad652783b82b277e8be1dd1c",
+    "tw_vfx_circle_wings.bbmodel": "e13e53760e6ecdea9a900f0eae40428c8dba1ffbeab657b9a64b3652f6b5f617",
+    "tw_vfx_crow_hex.bbmodel": "9eea495bbbcf291c2bebb10d634e0e887d7f2e30bf2121fbe5c91e479d3ff7eb",
+    "tw_vfx_doomspike.bbmodel": "9e00d5504b302d071cf2c91593db277a7c5fe09ce7f58291e9b86366b36e445b",
+    "tw_vfx_eldritch_elixirs.bbmodel": "2cde43650db13583bdbde68fd5cfe7a310723c687eb039d83911cd44a83047e1",
+    "tw_vfx_outer_god.bbmodel": "6de6869496ad426bea3ed2b795c38e4e2e5e61d3f156dce25c51845c5c89133f",
+    "tw_vfx_sigil_scroll.bbmodel": "dd24937ef18403e76e55d49a95431238214382d462aed2857c2fc0cad86fd320",
+    "tw_vfx_spell_circle.bbmodel": "ad3a8c54b715c65189416888c2fbcadc925aaecefcf09a012a00b95d217f154e",
+    "tw_vfx_thread_halo.bbmodel": "ff74af2a3c39b6d7268544dc5924d7b208fc5bb87faee12a62104d6b79cb7fbf",
+    "tw_weapon_athame.bbmodel": "2cf8e9657895f756ca0f91a02c9e11c23433ed2cea01da46376c94a16817ad21"
+  }
+}

@@ -1,0 +1,113 @@
+# MythicExpansion RPG Class Weapon Definitions — Threadweaver of Crawling Chaos
+# Install to: plugins/MythicExpansion/weapons/threadweaver.yml
+# Zero dependency on MythicMobs Premium, ModelEngine, MMOItems, or MythicLib.
+
+weapons:
+  ThreadweaverAthame:
+    displayName: "&c&lEye-Seal Athame &7[&5Threadweaver&7]"
+    fallbackMaterial: NETHERITE_SWORD
+    mythicItems:
+      - ThreadweaverAthame
+      - EyeSealAthame
+    itemsAdderItems:
+      - threadweaver:eye_seal_athame
+    forms:
+      - BASE
+      - CIRCLE_EMPOWERED
+    defaultForm: BASE
+    formVariable: tw_stance
+    formItemModels:
+      BASE: threadweaver:eye_seal_athame
+      CIRCLE_EMPOWERED: threadweaver:eye_seal_athame
+    formItemsAdderIds:
+      BASE: threadweaver:eye_seal_athame
+      CIRCLE_EMPOWERED: threadweaver:eye_seal_athame
+    doubleShiftWindowMillis: 350
+    holdShiftTicks: 18
+    noCooldown: false
+    actionBar: true
+    triggers:
+      LEFT_CLICK:
+        skill: TW_LMB_Router
+        cooldown: 0.45
+        displayName: "Sigil Volley / Doomspike"
+        cancelInteract: true
+      RIGHT_CLICK:
+        skill: TW_CrowHex_Cast
+        cooldown: 5.0
+        displayName: "Crow Hex"
+        cancelInteract: true
+      DOUBLE_SHIFT:
+        skill: TW_EldritchElixirs_Cast
+        cooldown: 7.0
+        displayName: "Eldritch Elixirs"
+        cancelInteract: false
+      SHIFT_LEFT_CLICK:
+        skill: TW_Doomspike_Cast
+        cooldown: 8.0
+        displayName: "Doomspike"
+        cancelInteract: true
+      SHIFT_RIGHT_CLICK:
+        skill: TW_AbyssalCrucible_Router
+        cooldown: 14.0
+        displayName: "Abyssal Crucible / Outer God"
+        cancelInteract: true
+      HOLD_SHIFT:
+        skill: TW_SpellCircle_Cast
+        cooldown: 16.0
+        displayName: "Spell Circle"
+        cancelInteract: false
+
+  ThreadweaverAthame_NoCool:
+    displayName: "&c&lEye-Seal Athame &8(&eNo Cooldown Test&8)"
+    fallbackMaterial: NETHERITE_SWORD
+    mythicItems:
+      - ThreadweaverAthame_NoCool
+    itemsAdderItems:
+      - threadweaver:eye_seal_athame_nocool
+    forms:
+      - BASE
+      - CIRCLE_EMPOWERED
+    defaultForm: BASE
+    formVariable: tw_stance
+    formItemModels:
+      BASE: threadweaver:eye_seal_athame
+      CIRCLE_EMPOWERED: threadweaver:eye_seal_athame
+    formItemsAdderIds:
+      BASE: threadweaver:eye_seal_athame
+      CIRCLE_EMPOWERED: threadweaver:eye_seal_athame
+    doubleShiftWindowMillis: 350
+    holdShiftTicks: 18
+    noCooldown: true
+    actionBar: true
+    triggers:
+      LEFT_CLICK:
+        skill: TW_LMB_Router
+        cooldown: 0.0
+        displayName: "Sigil Volley / Doomspike"
+        cancelInteract: true
+      RIGHT_CLICK:
+        skill: TW_CrowHex_Cast
+        cooldown: 0.0
+        displayName: "Crow Hex"
+        cancelInteract: true
+      DOUBLE_SHIFT:
+        skill: TW_EldritchElixirs_Cast
+        cooldown: 0.0
+        displayName: "Eldritch Elixirs"
+        cancelInteract: false
+      SHIFT_LEFT_CLICK:
+        skill: TW_Doomspike_Cast
+        cooldown: 0.0
+        displayName: "Doomspike"
+        cancelInteract: true
+      SHIFT_RIGHT_CLICK:
+        skill: TW_AbyssalCrucible_Router
+        cooldown: 0.0
+        displayName: "Abyssal Crucible / Outer God"
+        cancelInteract: true
+      HOLD_SHIFT:
+        skill: TW_SpellCircle_Cast
+        cooldown: 0.0
+        displayName: "Spell Circle"
+        cancelInteract: false

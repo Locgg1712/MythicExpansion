@@ -1,0 +1,75 @@
+# MythicMobs Free Items — Threadweaver of Crawling Chaos
+# Install to: plugins/MythicMobs/Items/ThreadweaverItems.yml
+# Compatible with Vanilla ResourcePack 1.21.4+ (ItemModel) AND ItemsAdder 4.x.
+
+ThreadweaverAthame:
+  Id: NETHERITE_SWORD
+  Display: '&c&lEye-Seal Athame &7[&5Threadweaver&7]'
+  Lore:
+    - '&7Dao nghi lễ mắt vuông mang cánh tiểu quỷ dệt sợi hỗn mang.'
+    - '&8'
+    - '&d✦ Thread of Crawling Chaos &8(Passive)&7: Tối đa 6 mắt quỹ đạo'
+    - '&c✦ Sigil Volley &8(LMB)&7: Ném 3 lá bùa Ofuda, tích tầng 1-3 & hồi Thread'
+    - '&4✦ Crow Hex &8(RMB)&7: Quạ hắc vũ gắn ấn trễ; mọi chiêu khác kích nổ'
+    - '&b✦ Eldritch Elixirs &8(2x Shift)&7: Nhảy lùi ném 3/4 bình (Băng/Máu/Lửa/Hư không)'
+    - '&6✦ Doomspike &8(Shift+LMB)&7: Triệu hồi 3 giáo; LMB phóng từng mũi 1-2-3'
+    - '&5✦ Abyssal Crucible &8(Shift+RMB)&7: Vạc hút quái; combo bình thuốc nổ cực đại'
+    - '&d✦ Spell Circle &8(Hold Shift)&7: Mở vòm ma trận cường hóa:'
+    - '&8  • &cCircle + Doomspike&7: Mọc cánh gai sau lưng & mưa giáo'
+    - '&8  • &5Circle + Crucible&7: Triệu hồi Outer God đập tay hủy diệt'
+  Options:
+    ItemModel: threadweaver:eye_seal_athame
+    Unbreakable: true
+    HideFlags: true
+  Attributes:
+    MainHand:
+      Damage: 9
+      AttackSpeed: -2.0
+  MythicExpansion:
+    Attributes:
+      MainHand:
+        MovementSpeed: "0.03 MULTIPLY"
+
+ThreadweaverAthame_NoCool:
+  Id: NETHERITE_SWORD
+  Display: '&c&lEye-Seal Athame &8(&eNo Cooldown Test&8)'
+  Lore:
+    - '&ePhiên bản thử nghiệm không hồi chiêu cho toàn bộ kỹ năng & combo.'
+    - '&7Hỗ trợ đầy đủ 6 thao tác input + 2 combo tối thượng trong Spell Circle.'
+  Options:
+    ItemModel: threadweaver:eye_seal_athame
+    Unbreakable: true
+    HideFlags: true
+  Attributes:
+    MainHand:
+      Damage: 11
+      AttackSpeed: -1.8
+
+EyeSealAthame:
+  Id: NETHERITE_SWORD
+  Display: '&c&lEye-Seal Athame'
+  Lore:
+    - '&7Alias chuẩn cho Eye-Seal Athame của class Threadweaver.'
+  Options:
+    ItemModel: threadweaver:eye_seal_athame
+    Unbreakable: true
+    HideFlags: true
+  Attributes:
+    MainHand:
+      Damage: 9
+      AttackSpeed: -2.0
+
+ThreadweaverWitchHat:
+  Id: CARVED_PUMPKIN
+  Display: '&5&lThreadweaver Witch Hat &7[&dCosmetic&7]'
+  Lore:
+    - '&7Mũ phù thủy nhung đỏ rượu vang rộng vành của Outer Gods.'
+    - '&8Đội ở ô mũ (Helmet Slot) để hoàn thiện tạo hình Threadweaver.'
+  Options:
+    ItemModel: threadweaver:witch_hat
+    Unbreakable: true
+    HideFlags: true
+  Attributes:
+    Head:
+      Armor: 3
+      ArmorToughness: 1

@@ -1,0 +1,89 @@
+# MythicMobs Free Mobs — Threadweaver of Crawling Chaos VFX Anchors & Bonus Showcase Boss
+# Install to: plugins/MythicMobs/Mobs/ThreadweaverVfxMobs.yml
+
+# Invisible anchor entity for Abyssal Crucible (pulls enemies inward, slams periodically,
+# and detonates violently when struck by any Eldritch Elixir).
+TW_Crucible:
+  Type: ARMOR_STAND
+  Display: '&5Abyssal Crucible'
+  Health: 1000
+  Options:
+    Invisible: true
+    Invincible: true
+    HasGravity: false
+    HasAI: false
+    Silent: true
+    PreventOtherDrops: true
+    Despawn: true
+    Collidable: false
+    Marker: true
+  Skills:
+    - mxSkill{skill=TW_Crucible_Setup} @self ~onSpawn
+    - mxSkill{skill=TW_Crucible_PullTick} @self ~onTimer:10
+    - mxSkill{skill=TW_Crucible_GroundSlam} @self ~onTimer:20
+    - mxSkill{skill=TW_Crucible_Despawn} @self ~onTimer:110
+
+# Invisible anchor entity for Spell Circle dome (holds the BetterModel circle loop in place).
+TW_SpellCircleAnchor:
+  Type: ARMOR_STAND
+  Display: '&cSpell Circle'
+  Health: 1000
+  Options:
+    Invisible: true
+    Invincible: true
+    HasGravity: false
+    HasAI: false
+    Silent: true
+    PreventOtherDrops: true
+    Despawn: true
+    Collidable: false
+    Marker: true
+  Skills:
+    - mxSkill{skill=TW_SpellCircle_AnchorInit} @self ~onSpawn
+    - mxSkill{skill=TW_SpellCircle_AnchorLoop} @self ~onTimer:38
+    - remove @self ~onTimer:225
+
+# Invisible anchor entity for Outer God ultimate ritual (tracks arena center during channel + blast).
+TW_OuterGodAnchor:
+  Type: ARMOR_STAND
+  Display: '&5&lOuter God'
+  Health: 2000
+  Options:
+    Invisible: true
+    Invincible: true
+    HasGravity: false
+    HasAI: false
+    Silent: true
+    PreventOtherDrops: true
+    Despawn: true
+    Collidable: false
+    Marker: true
+  Skills:
+    - mxSkill{skill=TW_OuterGod_AnchorSequence} @self ~onSpawn
+    - remove @self ~onTimer:135
+
+# Bonus Showcase Boss wearing the Threadweaver Witch Hat & wielding the Eye-Seal Athame.
+ThreadweaverAvatarBoss:
+  Type: WITHER_SKELETON
+  Display: '&5&lThreadweaver Avatar &8[&cOuter God Herald&8]'
+  Health: 520
+  Damage: 12
+  Equipment:
+    - ThreadweaverWitchHat HEAD
+    - ThreadweaverAthame HAND
+  Options:
+    MovementSpeed: 0.28
+    KnockbackResistance: 0.65
+    PreventOtherDrops: true
+    FollowRange: 30
+  Skills:
+    - mxVfx{model=tw_vfx_thread_halo;anim=orbit_loop;duration=40;scale=1.0;follow=true;glow=true;glowColor=#E03052;fallbackParticle=PORTAL} @self ~onTimer:38
+    - mxSkill{skill=TW_SigilVolley_Cast} @target ~onTimer:55
+    - mxSkill{skill=TW_CrowHex_Cast} @target ~onTimer:110
+    - mxSkill{skill=TW_EldritchElixirs_Cast} @target ~onTimer:165
+    - mxBossPhase{phase=PHASE_2;threshold=0.5} @self ~onDamaged <50%
+    - mxSkill{skill=TW_SpellCircle_Cast} @self ~onDamaged =50%
+    - mxSkill{skill=TW_Doomspike_EmpoweredBarrage} @target ~onTimer:195
+  Drops:
+    - mxDrop{item=ThreadweaverAthame;amount="1";chance=0.25}
+    - mxDrop{item=ThreadweaverWitchHat;amount="1";chance=0.35}

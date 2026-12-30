@@ -1,0 +1,520 @@
+# ==============================================================================
+# Outer Gods Classes: The Threadweaver of Crawling Chaos
+# Complete Phase 2 Skill Pack — MythicMobs Free + MythicExpansion + BetterModel
+# Install to: plugins/MythicMobs/Skills/ThreadweaverSkills.yml
+#
+# Zero dependency on MythicMobs Premium, ModelEngine, MMOItems, or MythicLib.
+# Every skill name and mxVfx{model=...;anim=...} reference is a static literal
+# matching BetterModel/models/tw_vfx_*.bbmodel clips verbatim.
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 0. PASSIVE — Thread of Crawling Chaos (Diegetic 6-Eye Halo + Floating Eye Hub)
+#    Landing Sigil Volley restores Thread (0..6). Empowered Spell Circle casts
+#    consume Thread while boosting damage & bonus detonations.
+# ------------------------------------------------------------------------------
+TW_Passive_GainThread:
+  Skills:
+    - mxMath{var=tw_thread;scope=caster;type=int;expr="min(6, <caster.var.tw_thread|0> + 1)"} @self
+    - mxVfx{model=tw_vfx_thread_halo;anim=charge_pulse;duration=10;scale=1.0;follow=true;up=1.2;glow=true;glowColor=#E03052;fallbackParticle=PORTAL} @self
+    - mxAura{name=tw_thread_passive_aura;duration=240;interval=40;onTickSkill=TW_Passive_HaloTick} @self
+    - mxSound{sound=threadweaver:skill.sigil.shatter;volume=0.45;pitch=1.25} @self
+
+TW_Passive_SpendThread:
+  Skills:
+    - mxMath{var=tw_thread;scope=caster;type=int;expr="max(0, <caster.var.tw_thread|0> - 1)"} @self
+    - mxParticle{particle=CRIMSON_SPORE;count=10;spread=0.6;speed=0.05} @self
+
+TW_Passive_HaloTick:
+  Skills:
+    - mxVfx{model=tw_vfx_thread_halo;anim=orbit_loop;duration=40;scale=0.95;follow=true;up=1.2;glow=true;glowColor=#E03052;fallbackParticle=WITCH} @self
+    - mxVfx{model=tw_vfx_athame_idle;anim=idle_blink_drip;duration=40;scale=0.55;follow=true;side=0.55;up=0.9;glow=true;glowColor=#FF4D6A;fallbackParticle=CRIMSON_SPORE} @self
+    - mxParticle{particle=CRIMSON_SPORE;count=6;spread=0.45;speed=0.02} @self
+
+# ------------------------------------------------------------------------------
+# 0B. LMB ROUTER (Priority: Circle-Empowered Doomspike -> Armed Doomspike -> Sigil)
+#     Falls back gracefully to Sigil Volley if Thread == 0 inside Spell Circle.
+# ------------------------------------------------------------------------------
+TW_LMB_Router:
+  Skills:
+    - mxMath{var=tw_lmb_handled;scope=caster;type=int;expr="0"} @self
+    - mxSkill{skill=TW_LMB_TryEmpoweredDoomspike} @self
+    - mxSkill{skill=TW_LMB_TryArmedDoomspike} @self
+    - mxSkill{skill=TW_LMB_FallbackSigil} @self
+
+TW_LMB_TryEmpoweredDoomspike:
+  Conditions:
+    - mxHasAura{name=tw_spell_circle_active}
+    - mxExpr{expr="(<caster.x> - <caster.var.tw_circle_x|0>)^2 + (<caster.z> - <caster.var.tw_circle_z|0>)^2 <= 36"}
+    - mxExpr{expr="<caster.var.tw_thread|0> >= 1"}
+  Skills:
+    - mxMath{var=tw_lmb_handled;scope=caster;type=int;expr="1"} @self
+    - mxSkill{skill=TW_Passive_SpendThread} @self
+    - mxSkill{skill=TW_Doomspike_EmpoweredBarrage} @self
+
+TW_LMB_TryArmedDoomspike:
+  Conditions:
+    - mxExpr{expr="<caster.var.tw_lmb_handled|0> == 0"}
+    - mxExpr{expr="<caster.var.tw_doomspike_charges|0> >= 1"}
+  Skills:
+    - mxMath{var=tw_lmb_handled;scope=caster;type=int;expr="1"} @self
+    - mxSkill{skill=TW_Doomspike_LaunchSingle} @self
+
+TW_LMB_FallbackSigil:
+  Conditions:
+    - mxExpr{expr="<caster.var.tw_lmb_handled|0> == 0"}
+  Skills:
+    - mxSkill{skill=TW_SigilVolley_Cast} @self
+
+# ------------------------------------------------------------------------------
+# 1. LMB — Sigil Volley (3 staggered Ofuda scrolls, 1-3 tier orbit rings + Thread)
+#    20 TPS clock: 0t cast/card1 -> 2t card2 -> 4t card3 (Wave Cascade)
+# ------------------------------------------------------------------------------
+TW_SigilVolley_Cast:
+  Skills:
+    - mxSound{sound=threadweaver:skill.sigil.windup;volume=0.65;pitch=1.05} @self
+    - mxVfx{model=tw_vfx_sigil_scroll;anim=fly_loop;duration=12;scale=0.85;forward=1.1;up=1.2;usePitch=true;glow=true;glowColor=#F2C1A2;fallbackParticle=END_ROD} @self
+    - mxSkill{skill=TW_SigilVolley_FireOne} @self
+    - delay 2
+    - mxSkill{skill=TW_SigilVolley_FireOne} @self
+    - delay 2
+    - mxSkill{skill=TW_SigilVolley_FireOne} @self
+
+TW_SigilVolley_FireOne:
+  Skills:
+    - mxSound{sound=threadweaver:skill.sigil.slash;volume=0.72;pitch=1.08} @self
+    - mxBullet{display=ITEM;material=PAPER;speed=2.2;gravity=0.0;maxDistance=26;maxTicks=28;hitRadius=0.75;scale=0.7;betterModel=tw_vfx_sigil_scroll;hitConditions="isLiving AND !isCaster";onHitSkill=TW_SigilVolley_Hit;onHitBlockSkill=TW_SigilVolley_Block} @targetLocation
+
+TW_SigilVolley_Hit:
+  Skills:
+    - mxDamage{amount="7 + <caster.var.tw_thread|0> * 0.8";element=VOID;critChance=0.14;critMultiplier=1.55;tags=threadweaver,sigil} @target
+    - mxSound{sound=threadweaver:skill.sigil.impact;volume=0.8;pitch=1.02} @target
+    - mxParticle{particle=WAX_ON;count=8;spread=0.35;speed=0.08} @target
+    - mxSkill{skill=TW_Passive_GainThread} @self
+    - mxMath{var=tw_sigil_stacks;scope=target;type=int;expr="min(3, <target.var.tw_sigil_stacks|0> + 1)"} @target
+    - mxVfx{model=tw_vfx_sigil_scroll;anim=impact_rings;duration=24;scale="0.72 + <target.var.tw_sigil_stacks|1> * 0.2";follow=true;up=0.45;glow=true;glowColor=#F2C1A2;fallbackParticle=ENCHANT} @target
+    - mxAura{name=tw_sigil_orbit;duration=60;interval=15;maxStacks=3;onTickSkill=TW_SigilVolley_OrbitTick} @target
+    - mxSkill{skill=TW_SigilVolley_StackPop} @target
+    - mxSkill{skill=TW_CrowHex_CheckDetonate} @target
+
+TW_SigilVolley_StackPop:
+  TargetConditions:
+    - mxExpr{expr="<target.var.tw_sigil_stacks|0> >= 3"}
+  Skills:
+    - mxMath{var=tw_sigil_stacks;scope=target;type=int;expr="0"} @target
+    - mxRemoveAura{name=tw_sigil_orbit} @target
+    - mxDamage{amount="12 + <caster.var.tw_thread|0> * 1.4";element=VOID;ignoreArmor=true;tags=threadweaver,sigil_pop} @target
+    - mxSound{sound=threadweaver:skill.sigil.shatter;volume=0.95;pitch=1.15} @target
+    - mxParticle{particle=END_ROD;count=18;spread=0.65;speed=0.14} @target
+
+TW_SigilVolley_OrbitTick:
+  Skills:
+    - mxParticle{particle=WAX_ON;count=5;spread=0.55;speed=0.03} @target
+
+TW_SigilVolley_Block:
+  Skills:
+    - mxParticle{particle=CRIT;count=6;spread=0.25;speed=0.06} @origin
+    - mxSound{sound=threadweaver:skill.sigil.impact;volume=0.4;pitch=1.25} @origin
+
+# ------------------------------------------------------------------------------
+# 2. RMB — Crow Hex (3-beat: ink splash + crow flight -> delayed mark -> vortex burst)
+#    20 TPS clock: 0t ink splash -> 2t launch crow -> hit applies 80t mark -> any skill pops!
+# ------------------------------------------------------------------------------
+TW_CrowHex_Cast:
+  Skills:
+    - mxSound{sound=threadweaver:skill.crow_hex.windup;volume=0.85;pitch=1.0} @self
+    - mxParticle{particle=SQUID_INK;count=18;spread=0.55;speed=0.12} @self
+    - mxParticle{particle=CRIMSON_SPORE;count=12;spread=0.45;speed=0.08} @self
+    - delay 2
+    - mxSound{sound=threadweaver:skill.crow_hex.slash;volume=0.95;pitch=1.04} @self
+    - mxVfx{model=tw_vfx_crow_hex;anim=flight;duration=16;scale=1.05;forward=1.2;up=1.25;usePitch=true;glow=true;glowColor=#D7243A;fallbackParticle=SQUID_INK} @self
+    - mxBullet{display=ITEM;material=FEATHER;speed=2.35;gravity=0.0;maxDistance=28;maxTicks=30;hitRadius=0.9;scale=0.85;betterModel=tw_vfx_crow_hex;hitConditions="isLiving AND !isCaster";onHitSkill=TW_CrowHex_ApplyMark;onHitBlockSkill=TW_CrowHex_Miss;onEndSkill=TW_CrowHex_Miss} @targetLocation
+
+TW_CrowHex_ApplyMark:
+  Skills:
+    - mxDamage{amount="11 + <caster.var.tw_thread|0> * 1.0";element=VOID;tags=threadweaver,crow_hex} @target
+    - mxSound{sound=threadweaver:skill.crow_hex.impact;volume=0.9;pitch=1.05} @target
+    - mxAura{name=tw_hex_mark;duration=80;interval=20;onStartSkill=TW_CrowHex_MarkVisual;onTickSkill=TW_CrowHex_MarkVisual;onEndSkill=TW_CrowHex_MarkExpire} @target
+    - mxParticle{particle=SQUID_INK;count=14;spread=0.4;speed=0.06} @target
+
+TW_CrowHex_MarkVisual:
+  Skills:
+    - mxVfx{model=tw_vfx_crow_hex;anim=hex_mark_loop;duration=20;scale=0.95;follow=true;up=1.35;glow=true;glowColor=#D7243A;fallbackParticle=CRIMSON_SPORE} @target
+
+TW_CrowHex_MarkExpire:
+  Skills:
+    - mxParticle{particle=SMOKE;count=8;spread=0.35;speed=0.04} @target
+
+TW_CrowHex_CheckDetonate:
+  TargetConditions:
+    - mxHasAura{name=tw_hex_mark}
+  Skills:
+    - mxRemoveAura{name=tw_hex_mark} @target
+    - mxVfx{model=tw_vfx_crow_hex;anim=detonate;duration=13;scale=1.35;up=0.7;glow=true;glowColor=#D7243A;fallbackParticle=EXPLOSION} @target
+    - mxSound{sound=threadweaver:skill.crow_hex.impact;volume=1.1;pitch=0.88} @target
+    - mxSound{sound=threadweaver:skill.crow_hex.shatter;volume=0.95;pitch=1.0} @target
+    - mxDamage{amount="19 + <caster.var.tw_thread|0> * 2.5";element=VOID;ignoreArmor=true;critChance=0.25;critMultiplier=1.7;tags=threadweaver,hex_detonate} @mxEntitiesInRadius{r=4.2;cond="isLiving AND !isCaster"}
+    - mxParticle{particle=CRIMSON_SPORE;count=26;spread=1.3;speed=0.14} @target
+
+TW_CrowHex_Miss:
+  Skills:
+    - mxParticle{particle=SQUID_INK;count=10;spread=0.35;speed=0.08} @origin
+    - mxSound{sound=threadweaver:skill.crow_hex.shatter;volume=0.45;pitch=0.8} @origin
+
+# ------------------------------------------------------------------------------
+# 3. DOUBLE SHIFT — Eldritch Elixirs (Backdash + 3 random parabolic flasks of 4)
+#    Types: Cyan Ice (Slow), Red Blood (Heal), Orange Magma (Burn), Void Hex (Wither/Weak)
+#    Combo: hitting TW_Crucible triggers violent Abyssal Crucible detonation!
+# ------------------------------------------------------------------------------
+TW_EldritchElixirs_Cast:
+  Skills:
+    - mxDash{forward=-1.35;up=0.58;maxSpeed=2.8;resetFall=true;mode=SET;facing=HORIZONTAL} @self
+    - mxSound{sound=threadweaver:skill.elixir.windup;volume=0.9;pitch=1.05} @self
+    - mxParticle{particle=CRIMSON_SPORE;count=20;spread=0.85;speed=0.1} @self
+    - delay 2
+    - randomskill{skills=TW_Elixir_Throw_Ice,TW_Elixir_Throw_Blood,TW_Elixir_Throw_Magma,TW_Elixir_Throw_Void} @targetLocation
+    - delay 2
+    - randomskill{skills=TW_Elixir_Throw_Ice,TW_Elixir_Throw_Blood,TW_Elixir_Throw_Magma,TW_Elixir_Throw_Void} @targetLocation
+    - delay 2
+    - randomskill{skills=TW_Elixir_Throw_Ice,TW_Elixir_Throw_Blood,TW_Elixir_Throw_Magma,TW_Elixir_Throw_Void} @targetLocation
+
+TW_Elixir_Throw_Ice:
+  Skills:
+    - mxSound{sound=threadweaver:skill.elixir.slash;volume=0.8;pitch=1.18} @self
+    - mxVfx{model=tw_vfx_eldritch_elixirs;anim=throw_spin;duration=12;scale=0.85;forward=0.8;up=1.2;usePitch=true;glow=true;glowColor=#BAE8D6;fallbackParticle=SNOWFLAKE} @self
+    - mxProjectile{velocity=1.45;gravity=0.055;maxRange=24;duration=50;radius=0.85;horizontalNoise=0.12;particle=SNOWFLAKE;onHitSkill=TW_Elixir_Impact_Ice;onHitBlockSkill=TW_Elixir_Impact_Ice;onEndSkill=TW_Elixir_Impact_Ice} @targetLocation
+
+TW_Elixir_Throw_Blood:
+  Skills:
+    - mxSound{sound=threadweaver:skill.elixir.slash;volume=0.8;pitch=0.95} @self
+    - mxVfx{model=tw_vfx_eldritch_elixirs;anim=throw_spin;duration=12;scale=0.85;forward=0.8;up=1.2;usePitch=true;glow=true;glowColor=#C31B2B;fallbackParticle=CRIMSON_SPORE} @self
+    - mxProjectile{velocity=1.45;gravity=0.055;maxRange=24;duration=50;radius=0.85;horizontalNoise=0.12;particle=CRIMSON_SPORE;onHitSkill=TW_Elixir_Impact_Blood;onHitBlockSkill=TW_Elixir_Impact_Blood;onEndSkill=TW_Elixir_Impact_Blood} @targetLocation
+
+TW_Elixir_Throw_Magma:
+  Skills:
+    - mxSound{sound=threadweaver:skill.elixir.slash;volume=0.8;pitch=0.88} @self
+    - mxVfx{model=tw_vfx_eldritch_elixirs;anim=throw_spin;duration=12;scale=0.85;forward=0.8;up=1.2;usePitch=true;glow=true;glowColor=#ED7C2B;fallbackParticle=FLAME} @self
+    - mxProjectile{velocity=1.45;gravity=0.055;maxRange=24;duration=50;radius=0.85;horizontalNoise=0.12;particle=FLAME;onHitSkill=TW_Elixir_Impact_Magma;onHitBlockSkill=TW_Elixir_Impact_Magma;onEndSkill=TW_Elixir_Impact_Magma} @targetLocation
+
+TW_Elixir_Throw_Void:
+  Skills:
+    - mxSound{sound=threadweaver:skill.elixir.slash;volume=0.8;pitch=0.82} @self
+    - mxVfx{model=tw_vfx_eldritch_elixirs;anim=throw_spin;duration=12;scale=0.85;forward=0.8;up=1.2;usePitch=true;glow=true;glowColor=#9B5DE5;fallbackParticle=PORTAL} @self
+    - mxProjectile{velocity=1.45;gravity=0.055;maxRange=24;duration=50;radius=0.85;horizontalNoise=0.12;particle=PORTAL;onHitSkill=TW_Elixir_Impact_Void;onHitBlockSkill=TW_Elixir_Impact_Void;onEndSkill=TW_Elixir_Impact_Void} @targetLocation
+
+TW_Elixir_Impact_Ice:
+  Skills:
+    - mxVfx{model=tw_vfx_eldritch_elixirs;anim=burst_cyan_ice;duration=20;scale=1.15;glow=true;glowColor=#BAE8D6;fallbackParticle=SNOWFLAKE} @origin
+    - mxSound{sound=threadweaver:skill.elixir.glass_shatter;volume=0.95;pitch=1.15} @origin
+    - mxSkill{skill=TW_Elixir_ZoneTick_Ice} @origin
+    - mxSkill{skill=TW_Crucible_CheckElixirCombo} @mxEntitiesInRadius{r=5.5;cond="isMythicMob"}
+    - delay 15
+    - mxSkill{skill=TW_Elixir_ZoneTick_Ice} @origin
+    - delay 15
+    - mxSkill{skill=TW_Elixir_ZoneTick_Ice} @origin
+
+TW_Elixir_ZoneTick_Ice:
+  Skills:
+    - mxParticle{particle=SNOWFLAKE;count=18;spread=1.8;speed=0.05} @origin
+    - mxDamage{amount="6 + <caster.var.tw_thread|0> * 0.6";element=ICE;tags=threadweaver,elixir_ice} @mxEntitiesInRadius{r=3.8;cond="isLiving AND !isCaster"}
+    - mxPotion{type=SLOWNESS;duration=40;level=2} @mxEntitiesInRadius{r=3.8;cond="isLiving AND !isCaster"}
+    - mxSkill{skill=TW_CrowHex_CheckDetonate} @mxEntitiesInRadius{r=3.8;cond="isLiving AND !isCaster"}
+
+TW_Elixir_Impact_Blood:
+  Skills:
+    - mxVfx{model=tw_vfx_eldritch_elixirs;anim=burst_red_blood;duration=18;scale=1.15;glow=true;glowColor=#C31B2B;fallbackParticle=CRIMSON_SPORE} @origin
+    - mxSound{sound=threadweaver:skill.elixir.glass_shatter;volume=0.95;pitch=0.92} @origin
+    - mxSkill{skill=TW_Elixir_ZoneTick_Blood} @origin
+    - mxSkill{skill=TW_Crucible_CheckElixirCombo} @mxEntitiesInRadius{r=5.5;cond="isMythicMob"}
+    - delay 15
+    - mxSkill{skill=TW_Elixir_ZoneTick_Blood} @origin
+    - delay 15
+    - mxSkill{skill=TW_Elixir_ZoneTick_Blood} @origin
+
+TW_Elixir_ZoneTick_Blood:
+  Skills:
+    - mxParticle{particle=CRIMSON_SPORE;count=18;spread=1.8;speed=0.06} @origin
+    - mxDamage{amount="7 + <caster.var.tw_thread|0> * 0.7";element=VOID;tags=threadweaver,elixir_blood} @mxEntitiesInRadius{r=3.8;cond="isLiving AND !isCaster"}
+    - mxHeal{amount="1.5"} @self
+    - mxSkill{skill=TW_CrowHex_CheckDetonate} @mxEntitiesInRadius{r=3.8;cond="isLiving AND !isCaster"}
+
+TW_Elixir_Impact_Magma:
+  Skills:
+    - mxVfx{model=tw_vfx_eldritch_elixirs;anim=burst_orange_magma;duration=18;scale=1.2;glow=true;glowColor=#ED7C2B;fallbackParticle=LAVA} @origin
+    - mxSound{sound=threadweaver:skill.elixir.glass_shatter;volume=0.95;pitch=0.86} @origin
+    - mxSkill{skill=TW_Elixir_ZoneTick_Magma} @origin
+    - mxSkill{skill=TW_Crucible_CheckMagmaCombo} @mxEntitiesInRadius{r=5.5;cond="isMythicMob"}
+    - delay 15
+    - mxSkill{skill=TW_Elixir_ZoneTick_Magma} @origin
+    - delay 15
+    - mxSkill{skill=TW_Elixir_ZoneTick_Magma} @origin
+
+TW_Elixir_ZoneTick_Magma:
+  Skills:
+    - mxParticle{particle=FLAME;count=20;spread=1.8;speed=0.08} @origin
+    - mxDamage{amount="9 + <caster.var.tw_thread|0> * 0.8";element=FIRE;tags=threadweaver,elixir_magma} @mxEntitiesInRadius{r=3.8;cond="isLiving AND !isCaster"}
+    - mxSkill{skill=TW_CrowHex_CheckDetonate} @mxEntitiesInRadius{r=3.8;cond="isLiving AND !isCaster"}
+
+TW_Elixir_Impact_Void:
+  Skills:
+    - mxVfx{model=tw_vfx_eldritch_elixirs;anim=burst_void_hex;duration=19;scale=1.18;glow=true;glowColor=#9B5DE5;fallbackParticle=PORTAL} @origin
+    - mxSound{sound=threadweaver:skill.elixir.glass_shatter;volume=0.95;pitch=0.78} @origin
+    - mxSkill{skill=TW_Elixir_ZoneTick_Void} @origin
+    - mxSkill{skill=TW_Crucible_CheckElixirCombo} @mxEntitiesInRadius{r=5.5;cond="isMythicMob"}
+    - delay 15
+    - mxSkill{skill=TW_Elixir_ZoneTick_Void} @origin
+    - delay 15
+    - mxSkill{skill=TW_Elixir_ZoneTick_Void} @origin
+
+TW_Elixir_ZoneTick_Void:
+  Skills:
+    - mxParticle{particle=WITCH;count=18;spread=1.8;speed=0.06} @origin
+    - mxDamage{amount="7 + <caster.var.tw_thread|0> * 0.9";element=VOID;tags=threadweaver,elixir_void} @mxEntitiesInRadius{r=3.8;cond="isLiving AND !isCaster"}
+    - mxPotion{type=WEAKNESS;duration=50;level=1} @mxEntitiesInRadius{r=3.8;cond="isLiving AND !isCaster"}
+    - mxPotion{type=WITHER;duration=40;level=1} @mxEntitiesInRadius{r=3.8;cond="isLiving AND !isCaster"}
+    - mxSkill{skill=TW_CrowHex_CheckDetonate} @mxEntitiesInRadius{r=3.8;cond="isLiving AND !isCaster"}
+
+# ------------------------------------------------------------------------------
+# 4. SHIFT + LMB — Doomspike (3 floating spears -> LMB fires 1-2-3)
+#    SPELL CIRCLE COMBO: unfolds giant back wings + barrage + ground impale!
+# ------------------------------------------------------------------------------
+TW_Doomspike_Cast:
+  Skills:
+    - mxMath{var=tw_ds_empowered;scope=caster;type=int;expr="0"} @self
+    - mxSkill{skill=TW_Doomspike_TryEmpoweredCast} @self
+    - mxSkill{skill=TW_Doomspike_ArmBase} @self
+
+TW_Doomspike_TryEmpoweredCast:
+  Conditions:
+    - mxHasAura{name=tw_spell_circle_active}
+    - mxExpr{expr="(<caster.x> - <caster.var.tw_circle_x|0>)^2 + (<caster.z> - <caster.var.tw_circle_z|0>)^2 <= 36"}
+  Skills:
+    - mxMath{var=tw_ds_empowered;scope=caster;type=int;expr="1"} @self
+    - mxVfx{model=tw_vfx_circle_wings;anim=unfold;duration=10;scale=1.2;follow=true;up=0.9;glow=true;glowColor=#C20835;fallbackParticle=CRIMSON_SPORE} @self
+    - mxAura{name=tw_circle_wings_aura;duration=80;interval=40;onTickSkill=TW_CircleWings_HoverTick} @self
+    - mxSkill{skill=TW_Doomspike_EmpoweredBarrage} @self
+
+TW_CircleWings_HoverTick:
+  Skills:
+    - mxVfx{model=tw_vfx_circle_wings;anim=hover_loop;duration=40;scale=1.2;follow=true;up=0.9;glow=true;glowColor=#C20835;fallbackParticle=CRIMSON_SPORE} @self
+
+TW_Doomspike_ArmBase:
+  Conditions:
+    - mxExpr{expr="<caster.var.tw_ds_empowered|0> == 0"}
+  Skills:
+    - mxMath{var=tw_doomspike_charges;scope=caster;type=int;expr="3"} @self
+    - mxAura{name=tw_doomspike_armed;duration=160;interval=20;onEndSkill=TW_Doomspike_ClearCharges} @self
+    - mxVfx{model=tw_vfx_doomspike;anim=summon_ready;duration=140;scale=1.0;follow=true;up=1.35;glow=true;glowColor=#C20835;fallbackParticle=CRIMSON_SPORE} @self
+    - mxSound{sound=threadweaver:skill.doomspike.windup;volume=0.95;pitch=1.0} @self
+    - mxParticle{particle=CRIMSON_SPORE;count=16;spread=0.8;speed=0.06} @self
+
+TW_Doomspike_LaunchSingle:
+  Skills:
+    - mxMath{var=tw_doomspike_charges;scope=caster;type=int;expr="max(0, <caster.var.tw_doomspike_charges|0> - 1)"} @self
+    - mxSound{sound=threadweaver:skill.doomspike.slash;volume=1.0;pitch=1.05} @self
+    - mxVfx{model=tw_vfx_doomspike;anim=launch_burst;duration=20;scale=1.05;forward=1.1;up=1.3;usePitch=true;glow=true;glowColor=#C20835;fallbackParticle=FLAME} @self
+    - mxBullet{display=ITEM;material=TRIDENT;speed=2.75;gravity=0.0;maxDistance=30;maxTicks=28;hitRadius=0.95;scale=0.9;betterModel=tw_vfx_doomspike;hitConditions="isLiving AND !isCaster";onHitSkill=TW_Doomspike_Hit} @targetLocation
+
+TW_Doomspike_Hit:
+  Skills:
+    - mxDamage{amount="18 + <caster.var.tw_thread|0> * 1.5";element=VOID;ignoreArmor=true;critChance=0.22;critMultiplier=1.75;tags=threadweaver,doomspike} @target
+    - mxVelocity{mode=ADD;x=0;y=0.35;z=0} @target
+    - mxSound{sound=threadweaver:skill.doomspike.impact;volume=1.0;pitch=0.95} @target
+    - mxParticle{particle=CRIT;count=16;spread=0.45;speed=0.14} @target
+    - mxSkill{skill=TW_CrowHex_CheckDetonate} @target
+
+TW_Doomspike_ClearCharges:
+  Skills:
+    - mxMath{var=tw_doomspike_charges;scope=caster;type=int;expr="0"} @self
+
+TW_Doomspike_EmpoweredBarrage:
+  Skills:
+    - mxVfx{model=tw_vfx_circle_wings;anim=fire_pulse;duration=10;scale=1.3;follow=true;up=0.95;glow=true;glowColor=#FF4D6A;fallbackParticle=FLAME} @self
+    - mxSound{sound=threadweaver:skill.doomspike.windup;volume=0.85;pitch=1.18} @self
+    - mxSkill{skill=TW_Doomspike_EmpoweredShot} @self
+    - delay 3
+    - mxSkill{skill=TW_Doomspike_EmpoweredShot} @self
+    - delay 3
+    - mxSkill{skill=TW_Doomspike_EmpoweredShot} @self
+
+TW_Doomspike_EmpoweredShot:
+  Skills:
+    - mxSound{sound=threadweaver:skill.doomspike.slash;volume=0.95;pitch=1.1} @self
+    - mxVfx{model=tw_vfx_doomspike;anim=launch_burst;duration=16;scale=1.1;forward=1.2;up=1.35;usePitch=true;glow=true;glowColor=#D7243A;fallbackParticle=CRIMSON_SPORE} @self
+    - mxRaytrace{range=28;rayWidth=0.9;penetrate=true;maxTargets=5;damage="16 + <caster.var.tw_thread|0> * 1.4";element=VOID;particle=CRIMSON_SPORE;hitConditions="isLiving AND !isCaster";onHitSkill=TW_Doomspike_GroundImpale} @targetLocation
+
+TW_Doomspike_GroundImpale:
+  Skills:
+    - mxVfx{model=tw_vfx_doomspike;anim=ground_impale;duration=16;scale=1.15;glow=true;glowColor=#C20835;fallbackParticle=CRIMSON_SPORE} @target
+    - mxSound{sound=threadweaver:skill.doomspike.impact;volume=0.9;pitch=0.9} @target
+    - mxDamage{amount="12 + <caster.var.tw_thread|0> * 1.0";element=VOID;ignoreArmor=true;tags=threadweaver,doomspike_impale} @target
+    - mxSkill{skill=TW_CrowHex_CheckDetonate} @target
+
+# ------------------------------------------------------------------------------
+# 5. SHIFT + RMB — Abyssal Crucible (outside Circle) / Outer God (inside Circle)
+#    Crucible pulls nearby enemies, slams ground every 20t, and explodes violently
+#    when struck by any Eldritch Elixir (bonus fire shockwave on Magma Elixir!).
+# ------------------------------------------------------------------------------
+TW_AbyssalCrucible_Router:
+  Skills:
+    - mxMath{var=tw_rmb_handled;scope=caster;type=int;expr="0"} @self
+    - mxSkill{skill=TW_AbyssalCrucible_TryOuterGod} @self
+    - mxSkill{skill=TW_Crucible_Summon} @self
+
+TW_AbyssalCrucible_TryOuterGod:
+  Conditions:
+    - mxHasAura{name=tw_spell_circle_active}
+    - mxExpr{expr="(<caster.x> - <caster.var.tw_circle_x|0>)^2 + (<caster.z> - <caster.var.tw_circle_z|0>)^2 <= 36"}
+  Skills:
+    - mxMath{var=tw_rmb_handled;scope=caster;type=int;expr="1"} @self
+    - mxSkill{skill=TW_OuterGod_Cast} @self
+
+TW_Crucible_Summon:
+  Conditions:
+    - mxExpr{expr="<caster.var.tw_rmb_handled|0> == 0"}
+  Skills:
+    - mxSound{sound=threadweaver:skill.crucible.windup;volume=1.0;pitch=0.95} @self
+    - summon{type=TW_Crucible;amount=1;radius=0} @forward{f=4.5;y=0}
+
+TW_Crucible_Setup:
+  Skills:
+    - mxAura{name=tw_crucible_marker;duration=108;interval=20} @self
+    - mxVfx{model=tw_vfx_abyssal_crucible;anim=summon;duration=9;scale=1.1;glow=true;glowColor=#A87A7C;fallbackParticle=PORTAL} @self
+    - delay 9
+    - mxVfx{model=tw_vfx_abyssal_crucible;anim=pull_loop;duration=40;scale=1.1;glow=true;glowColor=#A87A7C;fallbackParticle=WITCH} @self
+    - delay 40
+    - mxVfx{model=tw_vfx_abyssal_crucible;anim=pull_loop;duration=40;scale=1.1;glow=true;glowColor=#A87A7C;fallbackParticle=WITCH} @self
+
+TW_Crucible_PullTick:
+  Skills:
+    - pull{v=5} @mxEntitiesInRadius{r=8.5;cond="isLiving AND !isCaster AND !isMythicMob"}
+    - mxParticle{particle=WITCH;count=14;spread=2.2;speed=0.05} @self
+
+TW_Crucible_GroundSlam:
+  Skills:
+    - mxSound{sound=threadweaver:skill.crucible.impact;volume=0.85;pitch=0.88} @self
+    - mxParticle{particle=CRIMSON_SPORE;count=22;spread=2.5;speed=0.08} @self
+    - mxDamage{amount="8";element=VOID;tags=threadweaver,crucible_slam} @mxEntitiesInRadius{r=6.5;cond="isLiving AND !isCaster AND !isMythicMob"}
+    - mxPotion{type=SLOWNESS;duration=25;level=1} @mxEntitiesInRadius{r=6.5;cond="isLiving AND !isCaster AND !isMythicMob"}
+
+TW_Crucible_CheckElixirCombo:
+  TargetConditions:
+    - mxHasAura{name=tw_crucible_marker}
+  Skills:
+    - mxRemoveAura{name=tw_crucible_marker} @target
+    - mxVfx{model=tw_vfx_abyssal_crucible;anim=elixir_detonate;duration=18;scale=1.4;glow=true;glowColor=#ED7C2B;fallbackParticle=EXPLOSION} @target
+    - mxSound{sound=threadweaver:skill.crucible.combo_detonate;volume=1.15;pitch=1.0} @target
+    - mxParticle{particle=LAVA;count=36;spread=2.4;speed=0.18} @target
+    - mxDamage{amount="32 + <caster.var.tw_thread|0> * 2.5";element=FIRE;ignoreArmor=true;critChance=0.3;critMultiplier=1.75;tags=threadweaver,crucible_combo} @mxEntitiesInRadius{r=7.5;cond="isLiving AND !isCaster"}
+    - mxSkill{skill=TW_CrowHex_CheckDetonate} @mxEntitiesInRadius{r=7.5;cond="isLiving AND !isCaster"}
+    - delay 18
+    - remove @target
+
+TW_Crucible_CheckMagmaCombo:
+  TargetConditions:
+    - mxHasAura{name=tw_crucible_marker}
+  Skills:
+    - mxRemoveAura{name=tw_crucible_marker} @target
+    - mxVfx{model=tw_vfx_abyssal_crucible;anim=elixir_detonate;duration=18;scale=1.6;glow=true;glowColor=#FF7B29;fallbackParticle=EXPLOSION} @target
+    - mxSound{sound=threadweaver:skill.crucible.combo_detonate;volume=1.25;pitch=0.92} @target
+    - mxParticle{particle=FLAME;count=48;spread=2.8;speed=0.22} @target
+    - mxParticle{particle=LAVA;count=28;spread=2.2;speed=0.18} @target
+    - mxDamage{amount="46 + <caster.var.tw_thread|0> * 3.5";element=FIRE;ignoreArmor=true;critChance=0.38;critMultiplier=1.85;tags=threadweaver,crucible_magma_combo} @mxEntitiesInRadius{r=8.5;cond="isLiving AND !isCaster"}
+    - mxSkill{skill=TW_CrowHex_CheckDetonate} @mxEntitiesInRadius{r=8.5;cond="isLiving AND !isCaster"}
+    - delay 18
+    - remove @target
+
+TW_Crucible_Despawn:
+  Skills:
+    - mxRemoveAura{name=tw_crucible_marker} @self
+    - mxParticle{particle=SMOKE;count=14;spread=0.8;speed=0.05} @self
+    - remove @self
+
+# ------------------------------------------------------------------------------
+# 6. HOLD SHIFT — Spell Circle (Empowers Doomspike & Abyssal Crucible!)
+#    Saves temporary (tw_circle_x, y, z) in VariableStore (no pins.yml pollution).
+# ------------------------------------------------------------------------------
+TW_SpellCircle_Cast:
+  Skills:
+    - mxMath{var=tw_circle_x;scope=caster;type=double;expr="<caster.x>"} @self
+    - mxMath{var=tw_circle_y;scope=caster;type=double;expr="<caster.y>"} @self
+    - mxMath{var=tw_circle_z;scope=caster;type=double;expr="<caster.z>"} @self
+    - mxForm{mode=SET;form=CIRCLE_EMPOWERED;var=tw_stance;updateItemModel=false;notify=true} @self
+    - mxAura{name=tw_spell_circle_active;duration=220;interval=20;onTickSkill=TW_SpellCircle_LoopTick;onEndSkill=TW_SpellCircle_Fade} @self
+    - mxSound{sound=threadweaver:skill.spell_circle.windup;volume=0.95;pitch=1.0} @self
+    - summon{type=TW_SpellCircleAnchor;amount=1;radius=0} @self
+
+TW_SpellCircle_AnchorInit:
+  Skills:
+    - mxVfx{model=tw_vfx_spell_circle;anim=unfold;duration=13;scale=1.15;glow=true;glowColor=#C20835;fallbackParticle=END_ROD} @self
+    - delay 13
+    - mxVfx{model=tw_vfx_spell_circle;anim=active_loop;duration=40;scale=1.15;glow=true;glowColor=#C20835;fallbackParticle=CRIMSON_SPORE} @self
+
+TW_SpellCircle_AnchorLoop:
+  Skills:
+    - mxVfx{model=tw_vfx_spell_circle;anim=active_loop;duration=40;scale=1.15;glow=true;glowColor=#C20835;fallbackParticle=CRIMSON_SPORE} @self
+
+TW_SpellCircle_LoopTick:
+  Skills:
+    - mxParticle{particle=FLAME;count=8;spread=2.8;speed=0.02} @self
+
+TW_SpellCircle_Fade:
+  Skills:
+    - mxVfx{model=tw_vfx_spell_circle;anim=fade;duration=9;scale=1.15;glow=true;glowColor=#8A0A28;fallbackParticle=SMOKE} @self
+    - mxForm{mode=SET;form=BASE;var=tw_stance;updateItemModel=false;notify=false} @self
+    - mxSound{sound=threadweaver:skill.spell_circle.shatter;volume=0.6;pitch=0.85} @self
+
+# ------------------------------------------------------------------------------
+# 7. ULTIMATE COMBO — Spell Circle + Abyssal Crucible -> OUTER GOD
+#    Transforms ground into Void Marsh -> summons Outer God (unfold 22t) ->
+#    twin orbital rune rings snare & pull (80t) -> clap final_slam_blast (22t)!
+# ------------------------------------------------------------------------------
+TW_OuterGod_Cast:
+  Skills:
+    - mxRemoveAura{name=tw_spell_circle_active} @self
+    - mxForm{mode=SET;form=BASE;var=tw_stance;updateItemModel=false;notify=false} @self
+    - mxSound{sound=threadweaver:skill.outer_god.windup;volume=1.1;pitch=0.9} @self
+    - summon{type=TW_OuterGodAnchor;amount=1;radius=0} @self
+
+TW_OuterGod_AnchorSequence:
+  Skills:
+    - mxVfx{model=tw_vfx_outer_god;anim=summon_unfold;duration=22;scale=1.25;glow=true;glowColor=#C9828B;fallbackParticle=PORTAL} @self
+    - mxParticle{particle=SQUID_INK;count=32;spread=4.5;speed=0.08} @self
+    - delay 22
+    - mxVfx{model=tw_vfx_outer_god;anim=ritual_channel;duration=40;scale=1.25;glow=true;glowColor=#EEB8B8;fallbackParticle=PORTAL} @self
+    - mxSkill{skill=TW_OuterGod_RitualPulse} @self
+    - delay 20
+    - mxSkill{skill=TW_OuterGod_RitualPulse} @self
+    - delay 20
+    - mxVfx{model=tw_vfx_outer_god;anim=ritual_channel;duration=40;scale=1.25;glow=true;glowColor=#EEB8B8;fallbackParticle=WITCH} @self
+    - mxSkill{skill=TW_OuterGod_RitualPulse} @self
+    - delay 20
+    - mxSkill{skill=TW_OuterGod_RitualPulse} @self
+    - delay 20
+    - mxVfx{model=tw_vfx_outer_god;anim=final_slam_blast;duration=22;scale=1.35;glow=true;glowColor=#FF9AB0;fallbackParticle=EXPLOSION} @self
+    - delay 7
+    - mxSkill{skill=TW_OuterGod_FinalBlast} @self
+
+TW_OuterGod_RitualPulse:
+  Skills:
+    - pull{v=6} @mxEntitiesInRadius{r=10.5;cond="isLiving AND !isCaster AND !isMythicMob"}
+    - mxPotion{type=SLOWNESS;duration=28;level=4} @mxEntitiesInRadius{r=10.5;cond="isLiving AND !isCaster AND !isMythicMob"}
+    - mxDamage{amount="6";element=VOID;tags=threadweaver,outer_god_tick} @mxEntitiesInRadius{r=10.5;cond="isLiving AND !isCaster AND !isMythicMob"}
+    - mxParticle{particle=SQUID_INK;count=24;spread=4.2;speed=0.05} @self
+    - mxParticle{particle=WITCH;count=20;spread=3.6;speed=0.06} @self
+    - mxSound{sound=threadweaver:skill.outer_god.slash;volume=0.8;pitch=0.78} @self
+
+TW_OuterGod_FinalBlast:
+  Skills:
+    - mxSound{sound=threadweaver:skill.outer_god.cataclysm_slam;volume=1.35;pitch=1.0} @self
+    - mxSound{sound=threadweaver:skill.outer_god.impact;volume=1.1;pitch=0.82} @self
+    - mxDamage{amount="68 + <caster.var.tw_thread|0> * 4.5";element=VOID;ignoreArmor=true;critChance=0.45;critMultiplier=1.9;tags=threadweaver,outer_god_slam} @mxEntitiesInRadius{r=12.0;cond="isLiving AND !isCaster AND !isMythicMob"}
+    - mxSkill{skill=TW_CrowHex_CheckDetonate} @mxEntitiesInRadius{r=12.0;cond="isLiving AND !isCaster AND !isMythicMob"}
+    - mxParticle{particle=END_ROD;count=56;spread=5.0;speed=0.25} @self
+    - mxParticle{particle=CRIMSON_SPORE;count=64;spread=5.5;speed=0.2} @self
+
+# Optional showcase arena camera spline (do NOT bind to open-world combat casts!)
+TW_OuterGod_ShowcaseCamera:
+  Skills:
+    - mxCamera{path=threadweaver_outer_god_arena} @self
+    - mxSkill{skill=TW_OuterGod_Cast} @self

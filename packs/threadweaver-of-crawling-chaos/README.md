@@ -1,0 +1,85 @@
+# Outer Gods Classes — The Threadweaver of Crawling Chaos (Phase 1 + Phase 2 Pack)
+
+Gói class RPG **MythicMobs Free + MythicExpansion + BetterModel** hoàn chỉnh (không phụ thuộc MythicMobs Premium, ModelEngine, MMOItems hay MythicLib), hỗ trợ đồng thời **Vanilla ResourcePack 1.21.4 (`pack_format: 46`)** và **ItemsAdder 4.0.13+ (modern `graphics.model`)**.
+
+> **Lưu ý phạm vi kiểm chứng:** Toàn bộ hình học, animation, emissive map, audio Ogg Vorbis, YAML và ZIP đều được kiểm tra tĩnh/headless (`bbmodel_studio.py validate-pack`, `bbmodel-mcp`, Python schema check, chấm mù 2 giám khảo). Chưa chạy nạp thử trực tiếp trên client Minecraft / server Paper thật.
+
+---
+
+## 1. Cấu trúc bàn giao
+
+- **`dist/threadweaver-resourcepack.zip`** — Resource pack Vanilla 1.21.4 (`pack.mcmeta` ở gốc): gồm `eye_seal_athame` (texture động `.mcmeta` 8 frame chớp mắt + chảy máu), `witch_hat`, **8 icon 32×32**, và **38 file âm thanh Ogg Vorbis** (`sounds.json`).
+- **`dist/threadweaver-itemsadder.zip`** — Gói ItemsAdder 4.x (`contents/threadweaver/`): gồm `eye_seal_athame`, `eye_seal_athame_nocool`, `witch_hat`, và 8 icon.
+- **`dist/threadweaver-classpack-full.zip`** — Trọn bộ server pack (`BetterModel/`, `MythicExpansion/`, `MythicMobs/`, `MythicCrucible/`, `ItemsAdder/`, `resourcepack/`, `README.md`).
+- **`item_delivery_r02/`** — Gói giao riêng cây dao `Eye-Seal Athame` bản R21 (cánh tiểu quỷ + `.mcmeta` 8 frame).
+- **Tài liệu QA:** [`PHASE1_QA_REPORT.md`](PHASE1_QA_REPORT.md) và [`PHASE2_QA_REPORT.md`](PHASE2_QA_REPORT.md).
+
+---
+
+## 2. Cài đặt
+
+### A. Plugin bắt buộc
+- Paper `1.21.4+`
+- **MythicMobs Free**
+- **MythicExpansion** (Weapon Engine + `mxVfx`, `mxDamage`, `mxBullet`, `mxProjectile`, `mxRaytrace`, `mxDash`, `mxAura`, `mxMath`, `mxExpr`, `mxCamera`)
+- **BetterModel** (để hiển thị 10 model VFX 3D; nếu thiếu, `mxVfx` tự fallback sang hạt particle)
+- *(Tùy chọn)* **ItemsAdder 4.0.13+** nếu không dùng Vanilla ResourcePack
+- *(Tùy chọn)* **MythicCrucible** — **chỉ cài 1 trong 2**: `MythicExpansion/weapons/threadweaver.yml` **HOẶC** `MythicCrucible/ThreadweaverCrucibleItems.yml` (không bật đồng thời để tránh double-trigger).
+
+### B. Copy file
+1. **BetterModel:** copy `BetterModel/models/tw_vfx_*.bbmodel` (10 file) vào `plugins/BetterModel/models/` rồi chạy reload BetterModel.
+2. **MythicMobs:**
+   - `MythicMobs/Skills/ThreadweaverSkills.yml` → `plugins/MythicMobs/Skills/`
+   - `MythicMobs/Items/ThreadweaverItems.yml` → `plugins/MythicMobs/Items/`
+   - `MythicMobs/Mobs/ThreadweaverVfxMobs.yml` → `plugins/MythicMobs/Mobs/`
+   - Chạy `/mm reload`.
+3. **MythicExpansion:**
+   - `MythicExpansion/weapons/threadweaver.yml` → `plugins/MythicExpansion/weapons/`
+   - *(Tùy chọn showcase arena)* `MythicExpansion/cinematics/threadweaver_outer_god_arena.yml` → `plugins/MythicExpansion/cinematics/` (chỉnh `world` và `x/y/z` theo tọa độ đấu trường của bạn).
+   - Chạy reload MythicExpansion.
+4. **Hình ảnh & Âm thanh (chọn 1 nhánh):**
+   - **Vanilla 1.21.4:** đặt `dist/threadweaver-resourcepack.zip` vào `resourcepacks/` (hoặc host làm server resource pack).
+   - **ItemsAdder 4.x:** giải nén `dist/threadweaver-itemsadder.zip` vào `plugins/ItemsAdder/`, chạy `/iazip` (tùy chọn chép thêm `assets/threadweaver/sounds/` & `sounds.json` nếu muốn dùng SFX Ogg custom trong pack ItemsAdder).
+
+---
+
+## 3. Lệnh thử nghiệm
+
+- **Vanilla item model (1.21.4):**
+  - `/give @s minecraft:netherite_sword[minecraft:item_model="threadweaver:eye_seal_athame"]`
+  - `/give @s minecraft:carved_pumpkin[minecraft:item_model="threadweaver:witch_hat"]`
+  - `/give @s minecraft:paper[minecraft:item_model="threadweaver:icon_sigil_volley"]` *(tương tự cho `icon_eye_seal_athame`, `icon_thread_passive`, `icon_crow_hex`, `icon_eldritch_elixirs`, `icon_doomspike`, `icon_abyssal_crucible`, `icon_spell_circle`)*
+- **MythicMobs Free:**
+  - `/mm items give <player> ThreadweaverAthame`
+  - `/mm items give <player> ThreadweaverAthame_NoCool` *(bản test không hồi chiêu)*
+  - `/mm items give <player> ThreadweaverWitchHat`
+  - `/mm mobs spawn ThreadweaverAvatarBoss` *(boss trình diễn đội mũ phù thủy + cầm dao)*
+- **ItemsAdder:**
+  - `/iagive <player> threadweaver:eye_seal_athame`
+  - `/iagive <player> threadweaver:eye_seal_athame_nocool`
+  - `/iagive <player> threadweaver:witch_hat`
+
+---
+
+## 4. Bảng chiêu thức & Combo
+
+| Thao tác Input | Kỹ năng | Cooldown | Cơ chế & tương tác chéo |
+| --- | --- | ---: | --- |
+| **Passive** | **Thread of Crawling Chaos** | — | Tối đa `6` điểm `tw_thread`; vòng 6 mắt (`tw_vfx_thread_halo`) + đầu mắt bay phụ (`tw_vfx_athame_idle`). Hồi khi `Sigil Volley` trúng đích. |
+| **LMB** | **Sigil Volley** *(hoặc Doomspike)* | `0.45s` | Phóng 3 bùa Ofuda lệch pha `0t/2t/4t`, tích tầng `1–3` vòng quanh mục tiêu (đủ 3 tầng nổ `VOID` phụ), hồi `Thread`, kích nổ `Crow Hex`. Tự ưu tiên bắn **Empowered Doomspike** nếu đứng trong `Spell Circle` và còn `Thread`, hoặc bắn **Armed Doomspike** 1-2-3 nếu đã nạp giáo. |
+| **RMB** | **Crow Hex** | `5.0s` | 3 nhịp: tóe mực + phóng quạ (`flight`) → gắn ấn `tw_hex_mark` (`hex_mark_loop`, `80t`) → mọi kỹ năng Threadweaver khác đánh trúng đều kích nổ `detonate` gây sát thương `VOID` diện rộng theo `tw_thread`. |
+| **2× Shift** | **Eldritch Elixirs** | `7.0s` | Nhảy lùi (`mxDash`) và ném ngẫu nhiên 3/4 bình parabol (**Cyan Ice** làm chậm, **Red Blood** hồi máu, **Orange Magma** đốt cháy, **Void Hex** suy yếu & Wither). Ném trúng `TW_Crucible` sẽ **kích nổ vạc** (bình Magma gây nổ cực đại hơn!). |
+| **Shift + LMB** | **Doomspike** | `8.0s` | Triệu hồi 3 giáo lơ lửng (`summon_ready`, `tw_doomspike_charges = 3`), bấm LMB phóng lần lượt `1-2-3`. **Trong `Spell Circle`:** bung cánh gai sau lưng (`tw_vfx_circle_wings`) và bắn loạt 3 tia xuyên + cọc gai trồi từ đất (`ground_impale`). |
+| **Shift + RMB** | **Abyssal Crucible** | `14.0s` | Gọi vạc `TW_Crucible` hút quái vào tâm mỗi `10t`, đập đất định kỳ `20t`, nổ cực đại khi trúng bình thuốc. **Trong `Spell Circle`:** gọi combo tối thượng **Outer God** (`summon_unfold` → `ritual_channel` 80t kéo/trói → `final_slam_blast` đập tay nổ diện rộng `12m`). |
+| **Hold Shift** (`18t`) | **Spell Circle** | `16.0s` | Mở vòm ma trận đỏ (`unfold` → `active_loop` → `fade`), lưu tạm `(tw_circle_x, y, z)` trong `VariableStore` (không ghi bẩn `pins.yml`), chuyển stance `CIRCLE_EMPOWERED` trong `220t`. |
+
+> **Lưu ý về `mxCamera`:** `CinematicEngine` dùng tọa độ thế giới cố định và chế độ `SPECTATOR`, nên `mxCamera{path=threadweaver_outer_god_arena}` **không** được gắn mặc định vào chiêu đánh thế giới mở. Chỉ gọi qua skill showcase đấu trường `TW_OuterGod_ShowcaseCamera`.
+
+---
+
+## 5. Gỡ cài đặt
+
+1. Xóa 10 file `tw_vfx_*.bbmodel` khỏi `plugins/BetterModel/models/`.
+2. Xóa `ThreadweaverSkills.yml`, `ThreadweaverItems.yml`, `ThreadweaverVfxMobs.yml` khỏi `plugins/MythicMobs/`.
+3. Xóa `threadweaver.yml` khỏi `plugins/MythicExpansion/weapons/` và `threadweaver_outer_god_arena.yml` khỏi `plugins/MythicExpansion/cinematics/`.
+4. Xóa `contents/threadweaver/` khỏi `plugins/ItemsAdder/` (hoặc gỡ `threadweaver-resourcepack.zip` khỏi `resourcepacks/`), rồi reload/tạo lại pack.

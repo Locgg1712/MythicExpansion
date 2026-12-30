@@ -40,7 +40,7 @@ sys.path.insert(0, str(SKILL_SCRIPTS))
 import bbmodel_studio as bbs  # noqa: E402
 
 VFX_SHEET_SPECS = [
-    ("tw_vfx_athame_idle",      "idle_blink_drip",   "0.00,0.45,1.00,1.45,1.75"),
+    ("tw_vfx_athame_idle",      "idle_blink_drip",   "0.00,0.50,1.35,1.45,1.75"),
     ("tw_vfx_thread_halo",      "orbit_loop",        "0.00,0.50,1.00,1.50,1.95"),
     ("tw_vfx_sigil_scroll",     "impact_rings",      "0.00,0.20,0.45,0.75,1.05"),
     ("tw_vfx_crow_hex",         "detonate",          "0.00,0.10,0.20,0.40,0.55"),
@@ -726,7 +726,7 @@ def main():
     subprocess.run(["python3", str(STUDIO), "contact-sheet", str(MODELS / "tw_weapon_athame.bbmodel"),
                     "--out", str(RENDERS / "tw_weapon_athame_sheet.png"), "--size", "320"], check=True)
     subprocess.run(["python3", str(STUDIO), "display-sheet", str(MODELS / "tw_weapon_athame.bbmodel"),
-                    "--out", str(RENDERS / "tw_weapon_athame_display_qa.png"), "--preset", "spear_melee"], check=True)
+                    "--out", str(RENDERS / "tw_weapon_athame_display_qa.png"), "--preset", "sword"], check=True)
     # 4-panel Java animated texture (.mcmeta) eye-blink & flowing-blood preview
     anim_strip_path = MODELS / "tw_weapon_athame_anim.png"
     if anim_strip_path.exists():

@@ -130,3 +130,29 @@
 | `tw_vfx_abyssal_crucible` | R10 | 8.8 / 8.7 | 9.0 / 8.5 | **8.8 / 8.5** | **PASS (0 BLOCKER)** |
 | `tw_vfx_spell_circle` | R10 | 8.8 / 8.6 | 9.0 / 8.5 | **8.8 / 8.5** | **PASS (0 BLOCKER)** |
 | Skill Icons (8, 16px/32px) | R10 | 9.0 / 8.8 | 9.0 / 8.5 | **9.0 / 8.5** | **PASS (0 BLOCKER)** |
+
+---
+
+## 5. Round 21 Revision — Imp / Demon Bat-Wing Redesign ("Cánh Tiểu Quỷ")
+
+Per user feedback that the R19 rear wings did not clearly read as imp/demon wings, `paint_rear_demon_wing` was redesigned (`20×20` px) with a sweeping diagonal bronze leading arm, upward elbow thumb-claw horn, soaring outer wingtip spike, and **3 continuous webbed concave crescent bat-wing bays** (eliminating paddle filler cubes and vertical comb slits). Mirrored 1:1 into `tw_vfx_athame_idle.bbmodel` with recessed 2-row bright golden slit eyelids (`1.45s`) and `±12°` secondary wing flutter. Display QA preset fixed from `spear_melee` to `sword`.
+
+### 5.1 Updated SHA-256 Manifest (R21 Locked)
+
+| File | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `models/tw_weapon_athame.bbmodel` | 50,152 | `d69b47d270b133e0e28fe4b5507dc7462c778a8240a5227e2510d60e0592bc87` |
+| `models/tw_weapon_athame.json` | 43,339 | `4929ca59021b96fee030f18b103b61e21cc2f6c4b6dfa55ae33f40f1638b5b56` |
+| `models/tw_cosmetic_witch_hat.bbmodel` | 21,733 | `0748da9c7a34fcd53178df31ff6b0635fae252663a052d509e2daf5e43fc3085` |
+| `models/tw_cosmetic_witch_hat.json` | 19,644 | `5ec5f59b8a9f4a5c1bf47d626e2b1bb5260b3612d3410169f88dc7aedd24a0d7` |
+| `models/tw_vfx_athame_idle.bbmodel` | 80,664 | `8ca445a22947ebf76f83bda9eb3155cb265f0001574e263f61310e1a3f0a2b1b` |
+
+### 5.2 Pass 3 (R21) Independent 2-Judge Blind Visual QA
+
+| Asset | Locked Round | Judge A (R / A) | Judge B (R / A) | `min(A, B)` (R / A) | Blockers | Silent-Playback | Verdict |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `tw_weapon_athame` | R21 | 8.0 / 9.0 | 8.0 / 8.0 | **8.0 / 8.0** | **0** | **PASS / PASS** | **PASS** |
+| `tw_vfx_athame_idle` | R21 | 8.0 / 9.0 | 8.0 / 8.0 | **8.0 / 8.0** | **0** | **PASS / PASS** | **PASS** |
+
+*Non-blocking polish notes for future refinement:* `.mcmeta` `Frame 4` half-closed eye shows two side specks before joining into the crisp `Frame 5` golden slit; `1P` right/bottom margin slightly tight in static simulation (`CLEAR 0.0%` crosshair); idle wing flutter subtle at 3/4 iso.
+

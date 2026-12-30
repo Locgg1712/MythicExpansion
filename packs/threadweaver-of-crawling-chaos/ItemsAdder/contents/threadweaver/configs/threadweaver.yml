@@ -1,0 +1,76 @@
+info:
+  namespace: threadweaver
+items:
+  eye_seal_athame:
+    name: '&c&lEye-Seal Athame &7[&5Threadweaver&7]'
+    material: NETHERITE_SWORD
+    permission: threadweaver.use
+    lore:
+      - '&7Dao nghi le mat vuong canh tieu quy det soi hon mang.'
+      - '&cLMB:&7 Sigil Volley &8| &4RMB:&7 Crow Hex'
+      - '&b2x Shift:&7 Eldritch Elixirs &8| &6Shift+LMB:&7 Doomspike'
+      - '&5Shift+RMB:&7 Abyssal Crucible &8| &dHold Shift:&7 Spell Circle'
+    durability:
+      unbreakable: true
+    graphics:
+      model: item/eye_seal_athame
+  eye_seal_athame_nocool:
+    name: '&c&lEye-Seal Athame &8(&eNo Cooldown Test&8)'
+    material: NETHERITE_SWORD
+    permission: threadweaver.admin
+    lore:
+      - '&ePhien ban thu nghiem khong hoi chieu.'
+    durability:
+      unbreakable: true
+    graphics:
+      model: item/eye_seal_athame
+  witch_hat:
+    name: '&5&lThreadweaver Witch Hat &7[&dCosmetic&7]'
+    material: CARVED_PUMPKIN
+    permission: threadweaver.cosmetic
+    lore:
+      - '&7Mu phu thuy nhung do ruou vang rong vanh.'
+    durability:
+      unbreakable: true
+    graphics:
+      model: item/witch_hat
+  icon_eye_seal_athame:
+    name: '&dEye-Seal Athame Icon'
+    material: PAPER
+    graphics:
+      model: item/icon_eye_seal_athame
+  icon_thread_passive:
+    name: '&dThread of Crawling Chaos Icon'
+    material: PAPER
+    graphics:
+      model: item/icon_thread_passive
+  icon_sigil_volley:
+    name: '&dSigil Volley Icon'
+    material: PAPER
+    graphics:
+      model: item/icon_sigil_volley
+  icon_crow_hex:
+    name: '&dCrow Hex Icon'
+    material: PAPER
+    graphics:
+      model: item/icon_crow_hex
+  icon_eldritch_elixirs:
+    name: '&dEldritch Elixirs Icon'
+    material: PAPER
+    graphics:
+      model: item/icon_eldritch_elixirs
+  icon_doomspike:
+    name: '&dDoomspike Icon'
+    material: PAPER
+    graphics:
+      model: item/icon_doomspike
+  icon_abyssal_crucible:
+    name: '&dAbyssal Crucible Icon'
+    material: PAPER
+    graphics:
+      model: item/icon_abyssal_crucible
+  icon_spell_circle:
+    name: '&dSpell Circle Icon'
+    material: PAPER
+    graphics:
+      model: item/icon_spell_circle

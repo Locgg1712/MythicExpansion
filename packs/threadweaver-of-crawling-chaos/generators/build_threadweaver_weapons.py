@@ -428,53 +428,90 @@ def paint_blood_wisp_ribbon(w=8, h=20):
     return arr, em
 
 
-def paint_rear_demon_wing(w=16, h=18):
-    """Upward-flicked demonic bat wing matching 7da57bc8/image.png & 29fae6c0/image.png (x=0 hub root, x=15 outer crest, y=0 soaring tip)."""
+def paint_rear_demon_wing(w=20, h=20):
+    """Soaring classic imp/demon bat wing (x=0 hub root, x=19 soaring outer tip, y=0 peak).
+
+    - Sweeping diagonal leading wing arm rising from hub (0, 10..14) past elbow horn (6..7, 3..5)
+      all the way up to a razor soaring outer wingtip spike (18..19, 0..2).
+    - Bold rich crimson-ruby bat membrane with 3 deep concave crescent scallops (NO flat shelf,
+      NO toothpick dangling sticks!) framed by crisp non-emissive bronze bone ribs.
+    """
     rows = [
-        ".............XXX",  # 0  sharp soaring upward-flicked tip
-        "...........XXXXX",  # 1
-        ".........XXXXXXX",  # 2  leading bronze arm + outer bronze bar
-        "........XXXXXXXX",  # 3
-        "......XXXXXXXXXX",  # 4
-        ".....XXXXXXXXXXX",  # 5
-        "....XXXXXXXXXXXX",  # 6  vivid magenta-crimson bat membrane
-        "...XXXXXXXXXXXXX",  # 7
-        "..XXXXXXXXXXXXXX",  # 8
-        ".XXXXXXXXXXXXXX.",  # 9
-        "XXXXXXXXXXXXXXX.",  # 10 root meets eye-hub upper rear
-        "XXXXXXXXXXXXX...",  # 11 trailing bat scallop 1
-        "XXXXXXXXXXX.....",  # 12
-        "XXXXXXXXX.......",  # 13 trailing bat scallop 2
-        "XXXXXX.XXX......",  # 14 crisp lower wing barb
-        "XXXXX...........",  # 15
-        "XXXX............",  # 16 anchored cleanly onto +X eye-hub rim
-        "XXX.............",  # 17
+        "..................BB",  # 0  soaring outer tip
+        ".................BBB",  # 1
+        ".......B........BBBB",  # 2  thumb-claw horn + outer spine
+        "......BB......BBBBBM",  # 3
+        ".....BBBB...BBBBMMMM",  # 4
+        "....BBBBBBBBBBMMMMMM",  # 5  continuous leading bone arm
+        "...BBBBMMMMMBMMMMMMM",  # 6  solid crimson web, mid rib x=12
+        "..BBBBMMMMMMBMMMMMM.",  # 7  outer concave crescent curves inward
+        ".BBBBMMMMMMMBMMMM...",  # 8
+        "BBBBMMMMMMMMBMMM....",  # 9
+        "BBBBMMBMMMMMBMMM....",  # 10 inner rib x=6 + mid rib x=12
+        "BBBMMMBMMMMMBMM.....",  # 11 continuous web above mid crescent arch
+        "BBBMMMBMM..MBM......",  # 12 smooth concave mid arch (zero vertical slits!)
+        "BB.MMMBM....BB......",  # 13 inner arch + mid bat-wing tip
+        "...MMMB.....BB......",  # 14
+        "....MMB......B......",  # 15 inner claw tapers cleanly
+        ".....BB.............",  # 16 inner claw tip
+        "......B.............",  # 17 sharp point
+        "....................",  # 18
+        "....................",  # 19
     ]
     arr = np.zeros((h, w, 4), dtype=np.uint8)
     em = np.zeros((h, w), dtype=bool)
+
     for y, rstr in enumerate(rows):
-        filled = [x for x, ch in enumerate(rstr) if ch == "X"]
-        if not filled:
-            continue
-        x_lo, x_hi = filled[0], filled[-1]
-        for x in filled:
-            if (x >= x_hi - 1 and y <= 10) or (x == x_lo and 2 <= y <= 10):
-                col = C_GOLD_BRT if y <= 3 else C_GOLD_MID if y <= 8 else C_BRONZE
-                is_em = False
-            elif y <= 4 or (x >= x_hi - 3 and y <= 9):
-                col = C_CORAL if (y <= 3 or x >= x_hi - 2) else C_CRIMSON
-                is_em = True
-            elif x <= x_lo + 2 and y <= 11:
-                col = C_CRIMSON if y <= 7 else C_RUBY_BRT
-                is_em = (y <= 8)
-            elif y <= 11:
-                col = C_CRIMSON if (x + y) % 3 == 0 else C_RUBY_BRT
-                is_em = (y <= 8 and x >= 6)
-            else:
-                col = C_RUBY if y <= 14 else C_RUBY_DK
-                is_em = False
-            arr[y, x] = (col[0], col[1], col[2], 255)
-            em[y, x] = is_em
+        if len(rstr) != w:
+            raise ValueError(f"Row {y} length {len(rstr)} != {w}")
+        for x, ch in enumerate(rstr):
+            if ch == ".":
+                continue
+            if ch == "B":
+                is_top = (y == 0) or (rows[y - 1][x] == ".")
+                is_bot = (y == h - 1) or (rows[y + 1][x] == ".")
+                is_tip = (y <= 1 and x >= 17) or (y <= 3 and x == 6) or (y >= 16) or (x >= 17 and y >= 13)
+                if is_tip:
+                    col = C_GOLD_BRT if is_top else C_GOLD_MID
+                elif is_top and y <= 6:
+                    col = C_GOLD_BRT
+                elif is_bot and y >= 5:
+                    col = C_BRONZE_DK
+                elif y <= 6:
+                    col = C_GOLD_MID if (x + y) % 3 != 0 else C_GOLD_BRT
+                else:
+                    col = C_BRONZE if (y % 2 == 0) else C_BRONZE_DK
+                arr[y, x] = (col[0], col[1], col[2], 255)
+                em[y, x] = False
+            elif ch == "M":
+                dist_top = 0
+                ty = y - 1
+                while ty >= 0 and rows[ty][x] == "M":
+                    dist_top += 1
+                    ty -= 1
+                dist_bot = 0
+                by = y + 1
+                while by < h and rows[by][x] == "M":
+                    dist_bot += 1
+                    by += 1
+                is_low_rim = (dist_bot == 0) or (y < h - 1 and rows[y + 1][x] == ".")
+                if is_low_rim and y >= 8:
+                    col = C_CORAL if (y >= 12 and x >= 12) else C_CRIMSON
+                    is_em = True
+                elif dist_top <= 1:
+                    col = C_WINE if y <= 7 else C_RUBY_DK
+                    is_em = False
+                elif dist_bot == 1 and y >= 7:
+                    col = C_RUBY_BRT
+                    is_em = ((x + y) % 2 == 0)
+                elif (x + y) % 5 == 0 and y >= 7:
+                    col = C_CRIMSON
+                    is_em = True
+                else:
+                    col = C_RUBY if dist_top <= 3 else C_RUBY_BRT
+                    is_em = False
+                arr[y, x] = (col[0], col[1], col[2], 255)
+                em[y, x] = is_em
     return arr, em
 
 
@@ -609,7 +646,7 @@ def build_eye_seal_athame():
     uv_rw_dk = atlas.solid(6, 6, C_RUBY_DK, hi_top=C_RUBY_BRT, sh_bot=C_WINE)
     uv_rw_brt = atlas.solid(6, 6, C_CRIMSON, hi_top=C_CORAL, sh_bot=C_RUBY_BRT, emit=True)
     uv_rw_frame = atlas.solid(6, 6, C_GOLD_MID, hi_top=C_GOLD_BRT, sh_bot=C_BRONZE)
-    rw_arr, rw_em = paint_rear_demon_wing(16, 18)
+    rw_arr, rw_em = paint_rear_demon_wing(20, 20)
     uv_rw_web_b = atlas.add(rw_arr, rw_em)
     uv_rw_web_f = atlas.add(rw_arr[:, ::-1, :], rw_em[:, ::-1])
     uv_wisp_arr, em_wisp = paint_blood_wisp_ribbon(8, 20)
@@ -713,8 +750,10 @@ def build_eye_seal_athame():
                               all_six_faces({}, default_uv=uv_eye_pupil_core))
     els.extend([hub_bot, hub_top, hub_l, hub_r, hub_eye_bulge, hub_eye_pupil, *rivets])
 
-    # 5. UPWARD-FLICKED WIDE Ry(∓45°) 3D BAT-STYLE REAR BLADE WINGS strictly behind main blade (+X)!
+    # 5. CLASSIC IMP / DEMON BAT WINGS (cánh tiểu quỷ) flared Ry(∓45°) strictly behind main blade (+X)!
     # Separated into independent sibling groups rear_wing_left (-Z) and rear_wing_right (+Z), NOT merged into blade!
+    # All 3D skeletal segments stay strictly inside the upper leading arm & thumb-claw so the concave bays stay hollow.
+    uv_rw_arm_dk = atlas.solid(4, 4, C_BRONZE_DK, hi_top=C_GOLD_MID, sh_bot=C_INK_RED)
     rw_left_els = []
     rw_right_els = []
     for side, sname, bucket in ((-1, "l", rw_left_els), (1, "r", rw_right_els)):
@@ -724,22 +763,22 @@ def build_eye_seal_athame():
             a = 8.0 + side * lo_off
             b = 8.0 + side * hi_off
             return (min(a, b), max(a, b))
-        zs0, zs1 = zspan(0.30, 0.54)   # 0.24u bat membrane
-        zc0, zc1 = zspan(0.12, 0.72)   # 0.60u solid 3D crimson wing root
-        zm0, zm1 = zspan(0.19, 0.65)   # 0.46u solid 3D mid-wing bevel
-        zh0, zh1 = zspan(0.23, 0.61)   # 0.38u glowing upper crimson crest
-        zq0, zq1 = zspan(0.15, 0.69)   # 0.54u sleek 3D bronze outer wing spar
+        zs0, zs1 = zspan(0.31, 0.53)   # 0.22u thin scalloped alpha-cutout membrane
+        zc0, zc1 = zspan(0.16, 0.68)   # 0.52u wing shoulder anchoring cleanly into +X hub
+        zm0, zm1 = zspan(0.20, 0.64)   # 0.44u diagonal leading wing arm
+        zh0, zh1 = zspan(0.23, 0.61)   # 0.38u soaring mid-wing bone arch
+        zq0, zq1 = zspan(0.25, 0.59)   # 0.34u sleek outer soaring wing spar
         parts = [
-            make_cube(f"rw_{sname}_web_sheet",  [9.6, 7.6, zs0],   [15.8, 16.2, zs1],
+            make_cube(f"rw_{sname}_web_sheet",     [9.6, 6.8, zs0],   [18.0, 17.6, zs1],
                       all_six_faces({"north": uv_rw_web_f, "south": uv_rw_web_b}),
                       origin=pivot, rotation=[0, yaw, 0], light_emission=12),
-            make_cube(f"rw_{sname}_core_root",  [9.7, 8.3, zc0],   [11.9, 11.3, zc1],
-                      all_six_faces({}, default_uv=uv_rw_dk), origin=pivot, rotation=[0, yaw, 0]),
-            make_cube(f"rw_{sname}_core_mid",   [11.6, 11.1, zm0], [14.8, 13.7, zm1],
-                      all_six_faces({}, default_uv=uv_rw_dk), origin=pivot, rotation=[0, yaw, 0]),
-            make_cube(f"rw_{sname}_core_tip",   [13.3, 13.5, zh0], [15.1, 15.0, zh1],
-                      all_six_faces({}, default_uv=uv_rw_brt), origin=pivot, rotation=[0, yaw, 0], light_emission=12),
-            make_cube(f"rw_{sname}_spar_outer", [15.05, 11.2, zq0],[15.68, 15.9, zq1],
+            make_cube(f"rw_{sname}_shoulder_root", [9.7, 10.0, zc0],  [11.3, 12.6, zc1],
+                      all_six_faces({}, default_uv=uv_rw_arm_dk), origin=pivot, rotation=[0, yaw, 0]),
+            make_cube(f"rw_{sname}_arm_upper",     [11.0, 12.0, zm0], [13.8, 14.3, zm1],
+                      all_six_faces({}, default_uv=uv_rw_frame), origin=pivot, rotation=[0, yaw, 0]),
+            make_cube(f"rw_{sname}_arm_outer",     [13.6, 13.7, zh0], [16.4, 15.2, zh1],
+                      all_six_faces({}, default_uv=uv_rw_frame), origin=pivot, rotation=[0, yaw, 0]),
+            make_cube(f"rw_{sname}_arm_tip",       [16.1, 14.9, zq0], [17.3, 16.4, zq1],
                       all_six_faces({}, default_uv=uv_rw_frame), origin=pivot, rotation=[0, yaw, 0]),
         ]
         bucket.extend(parts)
@@ -819,7 +858,7 @@ def build_eye_seal_athame():
     display = {
         "thirdperson_righthand": {"rotation": [10, -90, 0], "translation": [0.0, 4.8, 0.8], "scale": [0.86, 0.88, 0.86]},
         "thirdperson_lefthand":  {"rotation": [10, 90, 0], "translation": [0.0, 4.8, 0.8], "scale": [0.86, 0.88, 0.86]},
-        "firstperson_righthand": {"rotation": [-8, 22, 16], "translation": [-2.8, 3.2, -1.6], "scale": [0.60, 0.62, 0.60]},
+        "firstperson_righthand": {"rotation": [-6, 18, 12], "translation": [-1.6, 2.4, -1.8], "scale": [0.52, 0.54, 0.52]},
         "firstperson_lefthand":  {"rotation": [-8, -22, -16], "translation": [2.8, 3.2, -1.6], "scale": [0.60, 0.62, 0.60]},
         "ground":                {"rotation": [0, 0, -45], "translation": [0.0, 4.0, 0.0], "scale": [0.58, 0.58, 0.58]},
         "gui":                   {"rotation": [0, 0, -45], "translation": [-1.0, -1.0, 0.0], "scale": [0.64, 0.64, 0.64]},

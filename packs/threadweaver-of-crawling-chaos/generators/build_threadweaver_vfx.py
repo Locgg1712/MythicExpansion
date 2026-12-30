@@ -1346,21 +1346,21 @@ def build_athame_idle():
     uv_eye_side_red = atlas.solid(4, 4, hex_rgb("#e83018"), hi_top=hex_rgb("#ee8a30"), sh_bot=hex_rgb("#c82012"), emit=True)
     uv_eye_pupil_core = atlas.solid(4, 4, hex_rgb("#24080e"))
 
-    # Selective emissive bright golden slit lips on matte bronze eyelids (10 rows so 1px lip = sleek closed slit!)
+    # Selective emissive bright 2-row golden slit lips on matte bronze eyelids (crisp closed slit!)
     lid_t_arr = np.zeros((10, 8, 4), dtype=np.uint8)
     lid_t_em = np.zeros((10, 8), dtype=bool)
-    lid_t_arr[0:8, :, :3] = hex_rgb("#5a2d1f"); lid_t_arr[0:8, :, 3] = 255
-    lid_t_arr[8, :, :3]   = hex_rgb("#3e1c14"); lid_t_arr[8, :, 3]   = 255
-    lid_t_arr[9, :, :3]   = hex_rgb("#ffe27a"); lid_t_arr[9, :, 3]   = 255
-    lid_t_em[9, :] = True
+    lid_t_arr[0:7, :, :3]  = hex_rgb("#5a2d1f"); lid_t_arr[0:7, :, 3]  = 255
+    lid_t_arr[7, :, :3]    = hex_rgb("#3e1c14"); lid_t_arr[7, :, 3]    = 255
+    lid_t_arr[8:10, :, :3] = hex_rgb("#ffe27a"); lid_t_arr[8:10, :, 3] = 255
+    lid_t_em[8:10, :] = True
     uv_lid_t = atlas.add(lid_t_arr, emit_mask=lid_t_em)
 
     lid_b_arr = np.zeros((10, 8, 4), dtype=np.uint8)
     lid_b_em = np.zeros((10, 8), dtype=bool)
-    lid_b_arr[0, :, :3]   = hex_rgb("#ffe27a"); lid_b_arr[0, :, 3]   = 255
-    lid_b_arr[1, :, :3]   = hex_rgb("#3e1c14"); lid_b_arr[1, :, 3]   = 255
-    lid_b_arr[2:10, :, :3] = hex_rgb("#5a2d1f"); lid_b_arr[2:10, :, 3] = 255
-    lid_b_em[0, :] = True
+    lid_b_arr[0:2, :, :3]  = hex_rgb("#ffe27a"); lid_b_arr[0:2, :, 3]  = 255
+    lid_b_arr[2, :, :3]    = hex_rgb("#3e1c14"); lid_b_arr[2, :, 3]    = 255
+    lid_b_arr[3:10, :, :3] = hex_rgb("#5a2d1f"); lid_b_arr[3:10, :, 3] = 255
+    lid_b_em[0:2, :] = True
     uv_lid_b = atlas.add(lid_b_arr, emit_mask=lid_b_em)
     uv_drop = atlas.solid(4, 10, hex_rgb("#ff2a55"), hi_top=hex_rgb("#ff9ab0"), sh_bot=hex_rgb("#b81034"), emit=True)
     uv_drop_dk = atlas.solid(4, 10, hex_rgb("#d4143a"), hi_top=hex_rgb("#ff5a78"), sh_bot=hex_rgb("#8c0c24"), emit=True)
@@ -1384,7 +1384,7 @@ def build_athame_idle():
     uv_drop_f = atlas.add(dr_arr, emit_mask=dr_em)
     uv_drop_b = atlas.add(dr_arr[:, ::-1, :], emit_mask=dr_em[:, ::-1])
 
-    rw_arr, rw_em = bw.paint_rear_demon_wing(16, 18)
+    rw_arr, rw_em = bw.paint_rear_demon_wing(20, 20)
     uv_rw_web_b = atlas.add(rw_arr, emit_mask=rw_em)
     uv_rw_web_f = atlas.add(rw_arr[:, ::-1, :], emit_mask=np.fliplr(rw_em))
 
@@ -1401,12 +1401,13 @@ def build_athame_idle():
                      light_emission=15)
     eye_pupil = cube("eye_pupil_3d", [-1.25, 10.75, -1.42], [1.25, 13.25, 1.42],
                      six_faces(default_uv=uv_eye_pupil_core))
-    lid_t = cube("eyelid_top_c", [-2.28, 14.08, -1.50], [2.28, 14.28, 1.50], six_faces(default_uv=uv_lid_t), light_emission=15)
-    lid_b = cube("eyelid_bot_c", [-2.28, 9.72, -1.50],  [2.28, 9.92, 1.50],  six_faces(default_uv=uv_lid_b), light_emission=15)
+    lid_t = cube("eyelid_top_c", [-1.95, 14.08, -1.50], [1.95, 14.28, 1.50], six_faces(default_uv=uv_lid_t), light_emission=15)
+    lid_b = cube("eyelid_bot_c", [-1.95, 9.72, -1.50],  [1.95, 9.92, 1.50],  six_faces(default_uv=uv_lid_b), light_emission=15)
     els.extend([f_t, f_b, f_l, f_r, eye_bulge, eye_pupil, lid_t, lid_b])
 
-    # UPWARD-FLICKED WIDE Ry(∓45°) 3D BAT-STYLE REAR BLADE WINGS strictly behind blade (+X) (7da57bc8/image.png!)
-    uv_rw_brt_idle = atlas.solid(6, 6, hex_rgb("#f04d65"), hi_top=hex_rgb("#ff88a8"), sh_bot=hex_rgb("#c81d3f"), emit=True)
+    # CLASSIC IMP / DEMON BAT WINGS (cánh tiểu quỷ) mirrored 1:1 from tw_weapon_athame (-8.0, +3.7, -8.0)!
+    # All 3D skeletal segments stay strictly inside the upper leading arm & thumb-claw so the concave bays stay hollow.
+    uv_rw_arm_dk = atlas.solid(4, 4, hex_rgb("#4a2618"), hi_top=hex_rgb("#8b5a3c"), sh_bot=hex_rgb("#2e150c"))
     rw_left_els = []
     rw_right_els = []
     for side, sname, bucket in ((-1, "l", rw_left_els), (1, "r", rw_right_els)):
@@ -1416,17 +1417,17 @@ def build_athame_idle():
             a = side * lo_off
             b = side * hi_off
             return (min(a, b), max(a, b))
-        zs0, zs1 = zspan(0.30, 0.54)
-        zc0, zc1 = zspan(0.12, 0.72)
-        zm0, zm1 = zspan(0.19, 0.65)
-        zh0, zh1 = zspan(0.23, 0.61)
-        zq0, zq1 = zspan(0.15, 0.69)
+        zs0, zs1 = zspan(0.31, 0.53)   # 0.22u thin scalloped alpha-cutout membrane
+        zc0, zc1 = zspan(0.16, 0.68)   # 0.52u wing shoulder anchoring cleanly into +X hub
+        zm0, zm1 = zspan(0.20, 0.64)   # 0.44u diagonal leading wing arm
+        zh0, zh1 = zspan(0.23, 0.61)   # 0.38u soaring mid-wing bone arch
+        zq0, zq1 = zspan(0.25, 0.59)   # 0.34u sleek outer soaring wing spar
         parts = [
-            cube(f"rw_{sname}_web_sheet",  [1.6, 11.3, zs0],   [7.8, 19.9, zs1], six_faces({"north": uv_rw_web_f, "south": uv_rw_web_b}), origin=pivot, rotation=[0, yaw, 0], light_emission=12),
-            cube(f"rw_{sname}_core_root",  [1.7, 12.0, zc0],   [3.9, 15.0, zc1], six_faces(default_uv=uv_ruby_wing), origin=pivot, rotation=[0, yaw, 0]),
-            cube(f"rw_{sname}_core_mid",   [3.6, 14.8, zm0],   [6.8, 17.4, zm1], six_faces(default_uv=uv_ruby_wing), origin=pivot, rotation=[0, yaw, 0]),
-            cube(f"rw_{sname}_core_tip",   [5.3, 17.2, zh0],   [7.1, 18.7, zh1], six_faces(default_uv=uv_rw_brt_idle), origin=pivot, rotation=[0, yaw, 0], light_emission=12),
-            cube(f"rw_{sname}_spar_outer", [7.05, 14.9, zq0],  [7.68, 19.6, zq1], six_faces(default_uv=uv_bronze_quill), origin=pivot, rotation=[0, yaw, 0]),
+            cube(f"rw_{sname}_web_sheet",     [1.6, 10.5, zs0],  [10.0, 21.3, zs1], six_faces({"north": uv_rw_web_f, "south": uv_rw_web_b}), origin=pivot, rotation=[0, yaw, 0], light_emission=12),
+            cube(f"rw_{sname}_shoulder_root", [1.7, 13.7, zc0],  [3.3, 16.3, zc1],  six_faces(default_uv=uv_rw_arm_dk), origin=pivot, rotation=[0, yaw, 0]),
+            cube(f"rw_{sname}_arm_upper",     [3.0, 15.7, zm0],  [5.8, 18.0, zm1],  six_faces(default_uv=uv_bronze_quill), origin=pivot, rotation=[0, yaw, 0]),
+            cube(f"rw_{sname}_arm_outer",     [5.6, 17.4, zh0],  [8.4, 18.9, zh1],  six_faces(default_uv=uv_bronze_quill), origin=pivot, rotation=[0, yaw, 0]),
+            cube(f"rw_{sname}_arm_tip",       [8.1, 18.6, zq0],  [9.3, 20.1, zq1],  six_faces(default_uv=uv_bronze_quill), origin=pivot, rotation=[0, yaw, 0]),
         ]
         bucket.extend(parts)
         els.extend(parts)
@@ -1501,10 +1502,10 @@ def build_athame_idle():
                       kf(1.60, [1.0, 1.0, 1.0]), kf(2.00, [1.0, 1.0, 1.0])],
         },
         "rear_wing_left": {
-            "rotation": [kf(0.0, [0, 0, 0]), kf(1.00, [0, 6, 0]), kf(2.00, [0, 0, 0])],
+            "rotation": [kf(0.0, [0, 0, 0]), kf(1.00, [0, 12, 0]), kf(2.00, [0, 0, 0])],
         },
         "rear_wing_right": {
-            "rotation": [kf(0.0, [0, 0, 0]), kf(1.00, [0, -6, 0]), kf(2.00, [0, 0, 0])],
+            "rotation": [kf(0.0, [0, 0, 0]), kf(1.00, [0, -12, 0]), kf(2.00, [0, 0, 0])],
         },
         "blood_wisp_0": {
             "position": [kf(0.0, [0, 0.4, 0]), kf(1.00, [0, -1.6, 0]), kf(2.00, [0, 0.4, 0])],

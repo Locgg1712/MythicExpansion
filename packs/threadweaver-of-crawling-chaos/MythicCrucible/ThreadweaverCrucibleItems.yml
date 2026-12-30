@@ -1,0 +1,27 @@
+# OPTIONAL MythicCrucible Compatibility Config — Threadweaver of Crawling Chaos
+# Use ONLY if your server runs MythicCrucible instead of MythicExpansion Weapon Engine.
+# Do NOT install both triggers simultaneously (pick MythicExpansion/weapons/threadweaver.yml OR this file).
+
+ThreadweaverAthame_Crucible:
+  Id: NETHERITE_SWORD
+  Display: '&c&lEye-Seal Athame &7[&5Crucible&7]'
+  Lore:
+    - '&7Optional MythicCrucible binding mirroring MythicExpansion weapon triggers.'
+    - '&cLMB: &7Sigil Volley / Armed or Empowered Doomspike'
+    - '&4RMB: &7Crow Hex'
+    - '&6Shift+LMB: &7Doomspike'
+    - '&5Shift+RMB: &7Abyssal Crucible / Outer God (in Spell Circle)'
+    - '&b2x Shift / Hold Shift: &7Handled by MythicExpansion Weapon Engine'
+  Options:
+    ItemModel: threadweaver:eye_seal_athame
+    Unbreakable: true
+    HideFlags: true
+  Attributes:
+    MainHand:
+      Damage: 9
+      AttackSpeed: -2.0
+  Skills:
+    - skill{s=TW_LMB_Router} @self ~onSwing
+    - skill{s=TW_CrowHex_Cast} @self ~onUse ?!sneaking
+    - skill{s=TW_Doomspike_Cast} @self ~onSwing ?sneaking
+    - skill{s=TW_AbyssalCrucible_Router} @self ~onUse ?sneaking

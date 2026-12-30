@@ -1,0 +1,43 @@
+# MythicExpansion Catmull-Rom Spline Camera Path — Outer God Showcase Arena
+# Install to: plugins/MythicExpansion/cinematics/threadweaver_outer_god_arena.yml
+#
+# NOTE: CinematicEngine uses fixed world coordinates and temporary SPECTATOR mode.
+# Trigger ONLY via the dedicated optional showcase skill `TW_OuterGod_ShowcaseCamera`
+# (do NOT force onto open-world player combat casts). Edit x/y/z & world to match your arena.
+
+id: threadweaver_outer_god_arena
+world: world
+restore-location: true
+restore-gamemode: true
+
+points:
+  - x: 0.0
+    y: 71.0
+    z: -12.0
+    duration: 30
+    easing: CATMULL_ROM
+    look-at: "0,67.5,0"
+    sound: "threadweaver:skill.outer_god.windup"
+    title: "&5&lOUTER GOD"
+    subtitle: "&cThreadweaver of Crawling Chaos"
+  - x: 6.5
+    y: 69.2
+    z: -6.5
+    duration: 25
+    easing: CATMULL_ROM
+    look-at: "0,67.5,0"
+    sound: "threadweaver:skill.spell_circle.shatter"
+  - x: 4.5
+    y: 68.5
+    z: -4.2
+    duration: 20
+    easing: CATMULL_ROM
+    look-at: "0,67.8,0"
+    sound: "threadweaver:skill.outer_god.impact"
+  - x: 0.0
+    y: 72.5
+    z: -14.5
+    duration: 35
+    easing: EASE_OUT
+    look-at: "0,66.5,0"
+    sound: "threadweaver:skill.outer_god.cataclysm_slam"

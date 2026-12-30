@@ -40,7 +40,7 @@ TW_LMB_Router:
 TW_LMB_TryEmpoweredDoomspike:
   Conditions:
     - mxHasAura{name=tw_spell_circle_active}
-    - mxExpr{expr=(<caster.x> - <caster.var.tw_circle_x|0>) * (<caster.x> - <caster.var.tw_circle_x|0>) + (<caster.z> - <caster.var.tw_circle_z|0>) * (<caster.z> - <caster.var.tw_circle_z|0>) <= 81}
+    - mxExpr{expr=(<caster.x> - <caster.var.tw_circle_x|0>) * (<caster.x> - <caster.var.tw_circle_x|0>) + (<caster.z> - <caster.var.tw_circle_z|0>) * (<caster.z> - <caster.var.tw_circle_z|0>) <= 121}
   Skills:
     - mxMath{var=tw_lmb_handled;scope=caster;type=int;expr=1} @self
     - mxSkill{skill=TW_Passive_SpendThread} @self
@@ -83,7 +83,7 @@ TW_SigilVolley_Hit:
     - mxParticle{particle=END_ROD;count=3;hSpread=0.35;vSpread=0.35;speed=0.01} @trigger
     - mxSkill{skill=TW_Passive_GainThread} @self
     - mxMath{var=tw_target_thread;scope=target;type=int;expr=min(6, <target.var.tw_target_thread|0> + 1)} @trigger
-    - mxVfx{model=tw_vfx_thread_halo;anim=stack_<target.var.tw_target_thread|1>;duration=120;scale=1.2;follow=true;viewerOnly=true;faceCaster=true;perTarget=true;slot=tw_passive;up=-0.20;glow=false;fallbackParticle=WITCH} @trigger
+    - mxVfx{model=tw_vfx_thread_halo;anim=stack_<target.var.tw_target_thread|1>;duration=120;scale=2.05;follow=true;viewerOnly=true;faceCaster=true;perTarget=true;slot=tw_passive;up=-0.38;glow=false;fallbackParticle=WITCH} @trigger
     - mxMath{var=tw_sigil_stacks;scope=target;type=int;expr=min(3, <target.var.tw_sigil_stacks|0> + 1)} @trigger
     - mxVfx{model=tw_vfx_sigil_scroll;anim=tier_<target.var.tw_sigil_stacks|1>;duration=55;scale=1.2;follow=true;perTarget=true;slot=tw_sigil;up=0.0;glow=false;fallbackParticle=ENCHANT} @trigger
     - mxAura{name=tw_sigil_orbit;duration=60;interval=15;maxStacks=3;onTickSkill=TW_SigilVolley_OrbitTick} @trigger
@@ -119,7 +119,7 @@ TW_CrowHex_Cast:
     - mxParticle{particle=CRIMSON_SPORE;count=12;spread=0.45;speed=0.08} @self
     - mxParticle{particle=SMOKE;count=4;spread=0.35;speed=0.04} @self
     - delay 2
-    - mxVfx{model=tw_vfx_crow_hex;anim=launch_wave;duration=9;scale=1.45;forward=1.2;up=0.35;usePitch=true;glow=false;fallbackParticle=CRIMSON_SPORE} @self
+    - mxVfx{model=tw_vfx_crow_hex;anim=launch_wave;duration=9;scale=2.03;forward=2.4;up=0.35;usePitch=true;glow=false;fallbackParticle=CRIMSON_SPORE} @self
     - sound{sound=threadweaver:skill.crow_hex.slash;volume=0.95;pitch=1.04} @self
     - projectile{bulletType=MOB;mob=TW_FlyingCrow;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;syo=1.35;sfo=0.7;hitNonPlayers=true;hitPlayers=false;hitArmorStands=false;stopAtEntity=true;stopAtBlock=true;v=26;mr=28;hR=1.35;vR=1.35;onTick=TW_CrowHex_FlightTrail;onHit=TW_CrowHex_ApplyMark;doEndSkillOnHit=false;onEnd=TW_CrowHex_Miss} @forward{f=28;uel=true;lockpitch=false}
 
@@ -156,7 +156,7 @@ TW_CrowHex_CheckDetonate:
   Skills:
     - mxRemoveAura{name=tw_hex_mark}
     - mxVfx{slot=tw_hex_mark;perTarget=true;action=close}
-    - mxVfx{model=tw_vfx_crow_hex;anim=detonate;duration=20;scale=1.15;up=0.1;glow=false;fallbackParticle=EXPLOSION}
+    - mxVfx{model=tw_vfx_crow_hex;anim=detonate;duration=20;scale=1.61;up=0.1;glow=false;fallbackParticle=EXPLOSION}
     - sound{sound=threadweaver:skill.crow_hex.impact;volume=1.1;pitch=0.88}
     - sound{sound=threadweaver:skill.crow_hex.shatter;volume=0.95;pitch=1.0}
     - mxSkill{skill=TW_CrowHex_DetonateAoE;origin=TARGET}
@@ -334,7 +334,7 @@ TW_Doomspike_Cast:
 TW_Doomspike_TryEmpoweredCast:
   Conditions:
     - mxHasAura{name=tw_spell_circle_active}
-    - mxExpr{expr=(<caster.x> - <caster.var.tw_circle_x|0>) * (<caster.x> - <caster.var.tw_circle_x|0>) + (<caster.z> - <caster.var.tw_circle_z|0>) * (<caster.z> - <caster.var.tw_circle_z|0>) <= 81}
+    - mxExpr{expr=(<caster.x> - <caster.var.tw_circle_x|0>) * (<caster.x> - <caster.var.tw_circle_x|0>) + (<caster.z> - <caster.var.tw_circle_z|0>) * (<caster.z> - <caster.var.tw_circle_z|0>) <= 121}
   Skills:
     - mxMath{var=tw_ds_empowered;scope=caster;type=int;expr=1} @self
     - mxVfx{model=tw_vfx_circle_wings;anim=unfold;duration=95;scale=0.82;follow=true;forward=-0.30;up=0.0;slot=tw_circle_wings;glow=false;fallbackParticle=CRIMSON_SPORE} @self
@@ -446,7 +446,7 @@ TW_AbyssalCrucible_Router:
 TW_AbyssalCrucible_TryOuterGod:
   Conditions:
     - mxHasAura{name=tw_spell_circle_active}
-    - mxExpr{expr=(<caster.x> - <caster.var.tw_circle_x|0>) * (<caster.x> - <caster.var.tw_circle_x|0>) + (<caster.z> - <caster.var.tw_circle_z|0>) * (<caster.z> - <caster.var.tw_circle_z|0>) <= 81}
+    - mxExpr{expr=(<caster.x> - <caster.var.tw_circle_x|0>) * (<caster.x> - <caster.var.tw_circle_x|0>) + (<caster.z> - <caster.var.tw_circle_z|0>) * (<caster.z> - <caster.var.tw_circle_z|0>) <= 121}
   Skills:
     - mxMath{var=tw_rmb_handled;scope=caster;type=int;expr=1} @self
     - mxSkill{skill=TW_OuterGod_Cast} @self
@@ -551,7 +551,7 @@ TW_SpellCircle_Cast:
     - mxAura{name=tw_spell_circle_active;duration=220;onEndSkill=TW_SpellCircle_Fade} @self
     - sound{sound=threadweaver:skill.spell_circle.windup;volume=0.95;pitch=1.0} @self
     - summon{type=TW_SpellCircleAnchor;amount=1;radius=0} @self
-    - mxVfx{model=tw_vfx_spell_circle;anim=unfold;duration=229;scale=4.0;follow=false;slot=tw_spell_circle;glow=false;fallbackParticle=END_ROD} @self
+    - mxVfx{model=tw_vfx_spell_circle;anim=unfold;duration=229;scale=5.25;follow=false;slot=tw_spell_circle;glow=false;fallbackParticle=END_ROD} @self
     - delay 13
     - mxVfx{slot=tw_spell_circle;action=animate;anim=active_loop} @self
     - delay 207
@@ -577,7 +577,7 @@ TW_OuterGod_Cast:
     - mxVfx{slot=tw_spell_circle;action=close} @self
     - sound{sound=threadweaver:skill.outer_god.windup;volume=1.1;pitch=0.9} @self
     - summon{type=TW_OuterGodAnchor;amount=1;radius=0} @forward{f=6.5;lockpitch=true;uel=false}
-    - mxVfx{model=tw_vfx_outer_god;anim=summon_unfold;duration=124;scale=2.25;faceCaster=true;slot=tw_outer_god;glow=false;fallbackParticle=PORTAL} @forward{f=6.5;lockpitch=true;uel=false}
+    - mxVfx{model=tw_vfx_outer_god;anim=summon_unfold;duration=124;scale=3.0;faceCaster=true;slot=tw_outer_god;glow=false;fallbackParticle=PORTAL} @forward{f=6.5;lockpitch=true;uel=false}
     - delay 22
     - mxVfx{slot=tw_outer_god;action=animate;anim=ritual_channel} @self
     - delay 80

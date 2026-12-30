@@ -1105,17 +1105,10 @@ def build_witch_hat():
     uv_buckle = atlas.solid(4, 3, hex_rgb("#6e442c"), border=hex_rgb("#3e2214"), hi_top=hex_rgb("#8b5a3c"))
     uv_buckle_core = atlas.solid(2, 2, hex_rgb("#a81f3c"), emit=True)
 
-    # Smooth wide ROUND burgundy velvet brim (chunky silhouette from side/below like video 00:02-00:06!)
-    brim_oct_0 = make_cube("brim_oct_0", [-4.2, 3.65, -4.2], [20.2, 4.55, 20.2],
-                           all_six_faces({"up": uv_brim_top, "down": uv_brim_bot,
-                                          "north": uv_brim_edge, "south": uv_brim_edge,
-                                          "east": uv_brim_edge, "west": uv_brim_edge}))
-    brim_oct_45 = make_cube("brim_oct_45", [-4.2, 3.72, -4.2], [20.2, 4.48, 20.2],
-                            all_six_faces({"up": uv_brim_top, "down": uv_brim_bot,
-                                           "north": uv_brim_edge, "south": uv_brim_edge,
-                                           "east": uv_brim_edge, "west": uv_brim_edge}),
-                            origin=[8.0, 4.10, 8.0], rotation=[0, 45, 0])
-    brim_round = make_cube("brim_round_disc", [-6.0, 4.45, -6.0], [22.0, 4.82, 22.0],
+    # Smooth wide ROUND burgundy velvet brim — ZERO protruding square corners (video 00:02-00:06!)
+    brim_round_lo = make_cube("brim_round_disc_lo", [-6.0, 4.02, -6.0], [22.0, 4.44, 22.0],
+                              all_six_faces({"up": uv_disc_top, "down": uv_disc_bot}))
+    brim_round = make_cube("brim_round_disc", [-6.0, 4.44, -6.0], [22.0, 4.84, 22.0],
                            all_six_faces({"up": uv_disc_top, "down": uv_disc_bot}))
     # Tucked strictly inside [3.4..12.6] so zero square corner flange protrudes onto the round brim!
     collar_0 = make_cube("brim_collar_0", [3.4, 4.72, 3.4], [12.6, 5.20, 12.6],
@@ -1153,13 +1146,13 @@ def build_witch_hat():
                       all_six_faces({}, default_uv=uv_cr_tip),
                       origin=[8.0, 18.4, 10.35], rotation=[45, 0, 0])
 
-    els = [brim_oct_0, brim_oct_45, brim_round, collar_0, collar_45,
+    els = [brim_round_lo, brim_round, collar_0, collar_45,
            head_wrap, buckle, buckle_gem, t1, t2, t3, t4, t5, t6, t_fin]
 
     groups_tree = [
         {"name": "root", "origin": [8, 4.5, 8], "children": [
             {"name": "brim", "origin": [8, 4.5, 8], "children": [
-                brim_oct_0["uuid"], brim_oct_45["uuid"], brim_round["uuid"],
+                brim_round_lo["uuid"], brim_round["uuid"],
                 collar_0["uuid"], collar_45["uuid"],
             ]},
             {"name": "head_wrap", "origin": [8, 6.0, 8], "children": [

@@ -15,7 +15,7 @@ import io.lumine.mythic.api.skills.SkillMetadata;
 import io.lumine.mythic.api.skills.SkillResult;
 import org.bukkit.Location;
 import org.bukkit.entity.Entity;
-import org.bukkit.util.Vector;
+import org.bukkit.entity.Player;
 
 /**
  * {@code mxVfx} / {@code mxBetterModel} / {@code mxModelVfx} mechanic that spawns animated
@@ -41,6 +41,9 @@ public final class MxVfxMechanic implements SyncMechanic, INoTargetSkill, ITarge
     private final String fallbackParticle;
     private final String slot;
     private final String action;
+    private final boolean viewerOnly;
+    private final boolean faceCaster;
+    private final boolean perTarget;
 
     public MxVfxMechanic(
             BetterModelBridge bridge,
@@ -63,6 +66,9 @@ public final class MxVfxMechanic implements SyncMechanic, INoTargetSkill, ITarge
         this.usePitch = config.getBoolean(new String[]{"usePitch", "pitch"}, false);
         this.slot = config.getString(new String[]{"slot"}, "");
         this.action = config.getString(new String[]{"action"}, "spawn");
+        this.viewerOnly = config.getBoolean(new String[]{"viewerOnly", "onlyCaster", "casterOnly"}, false);
+        this.faceCaster = config.getBoolean(new String[]{"faceCaster", "billboard", "faceViewer"}, false);
+        this.perTarget = config.getBoolean(new String[]{"perTarget", "targetSlot"}, false);
         this.fallbackParticle = config.getString(new String[]{"fallbackParticle", "particle"}, "DRAGON_BREATH");
     }
 
@@ -102,14 +108,18 @@ public final class MxVfxMechanic implements SyncMechanic, INoTargetSkill, ITarge
         int duration = Math.max(1, Math.min(600, variableResolver.resolveInt(durationExpr, ctx, 40)));
         float scale = (float) Math.max(0.05, Math.min(12.0, variableResolver.resolveDouble(scaleExpr, ctx, 1.0)));
         var owner = data != null && data.getCaster() != null ? data.getCaster().getEntity() : null;
-        boolean named = slot != null && !slot.isBlank();
+        String resolvedSlot = (slot == null || slot.isBlank()) ? "" : variableResolver.resolveString(slot, ctx).trim();
+        if (!resolvedSlot.isEmpty() && perTarget && targetEntity != null) {
+            resolvedSlot = resolvedSlot + ":" + targetEntity.getUniqueId();
+        }
+        boolean named = !resolvedSlot.isEmpty();
         if (named && owner == null) return SkillResult.INVALID_TARGET;
         if (named && "close".equalsIgnoreCase(action)) {
-            bridge.closeSlot(owner.getUniqueId(), slot);
+            bridge.closeSlot(owner.getUniqueId(), resolvedSlot);
             return SkillResult.SUCCESS;
         }
         if (named && "animate".equalsIgnoreCase(action)) {
-            bridge.animateSlot(owner.getUniqueId(), slot, anim);
+            bridge.animateSlot(owner.getUniqueId(), resolvedSlot, anim);
             return SkillResult.SUCCESS;
         }
         double fwd = variableResolver.resolveDouble(forwardExpr, ctx, 0.0);
@@ -118,17 +128,12 @@ public final class MxVfxMechanic implements SyncMechanic, INoTargetSkill, ITarge
         float yawOff = (float) variableResolver.resolveDouble(yawOffsetExpr, ctx, 0.0);
         int rgb = BetterModelBridge.parseHexRgb(glowColorRaw, 0xB967FF);
 
-        Location spawnLoc = baseLocation.clone();
-        if (Math.abs(fwd) > 1e-6 || Math.abs(side) > 1e-6) {
-            Vector delta = MxDashMechanic.computeVelocity(spawnLoc.getYaw(), 0.0, fwd, 0.0, side, 64.0, false);
-            spawnLoc.add(delta);
-        }
-
         Entity followEntity = (follow && targetEntity != null) ? targetEntity.getBukkitEntity() : null;
+        Player viewer = (owner != null && owner.getBukkitEntity() instanceof Player p) ? p : null;
         BetterModelBridge.VfxRequest req = new BetterModelBridge.VfxRequest(
                 modelId,
                 anim,
-                spawnLoc,
+                baseLocation.clone(),
                 followEntity,
                 duration,
                 scale,
@@ -137,9 +142,14 @@ public final class MxVfxMechanic implements SyncMechanic, INoTargetSkill, ITarge
                 up,
                 yawOff,
                 usePitch,
-                fallbackParticle
+                fallbackParticle,
+                fwd,
+                side,
+                viewer,
+                viewerOnly,
+                faceCaster
         );
-        if (named) bridge.playInSlot(owner.getUniqueId(), slot, req);
+        if (named) bridge.playInSlot(owner.getUniqueId(), resolvedSlot, req);
         else bridge.spawnVfx(req);
         return SkillResult.SUCCESS;
     }

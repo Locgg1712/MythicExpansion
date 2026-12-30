@@ -1582,7 +1582,7 @@ def build_athame_idle():
 
 
 # ---------------------------------------------------------------------------
-# 1. tw_vfx_thread_halo (Passive: vertical circle with 6 square eyes + thin ground ring!)
+# 1. tw_vfx_thread_halo (Passive: vertical circle with 6 square eyes on target — caster-only!)
 # ---------------------------------------------------------------------------
 def build_thread_halo():
     atlas = VfxAtlas(256)
@@ -1601,19 +1601,19 @@ def build_thread_halo():
         ang = math.radians(i * 60.0 - 90.0)
         ox = R * math.cos(ang)
         oy = 14.5 + R * math.sin(ang)
-        is_act = (i == 0)
-        uv_eye = uv_active if is_act else uv_idle
-        em = 15 if is_act else 11
-        half_e = 3.25 if is_act else 2.35
-        half_c = 0.85 if is_act else 0.50
-        pz = plane_z(f"halo_eye_z_{i}", ox - half_e, oy - half_e, ox + half_e, oy + half_e, 0.08 if is_act else 0.0, uv_eye, emit=em)
-        pc = cube(f"halo_core_{i}", [ox - half_c, oy - half_c, -0.50], [ox + half_c, oy + half_c, 0.50],
-                  six_faces(default_uv=uv_core_act if is_act else uv_core_idl), light_emission=em)
-        els.extend([pz, pc])
-        children.append({"name": f"eye_{i}", "origin": [ox, oy, 0], "children": [pz["uuid"], pc["uuid"]]})
+        pz_idle = plane_z(f"halo_eye_idle_{i}", ox - 2.35, oy - 2.35, ox + 2.35, oy + 2.35, 0.0, uv_idle, emit=10)
+        pc_idle = cube(f"halo_core_idle_{i}", [ox - 0.50, oy - 0.50, -0.45], [ox + 0.50, oy + 0.50, 0.45],
+                       six_faces(default_uv=uv_core_idl), light_emission=10)
+        pz_act = plane_z(f"halo_eye_act_{i}", ox - 3.15, oy - 3.15, ox + 3.15, oy + 3.15, 0.10, uv_active, emit=15)
+        pc_act = cube(f"halo_core_act_{i}", [ox - 0.80, oy - 0.80, -0.52], [ox + 0.80, oy + 0.80, 0.52],
+                      six_faces(default_uv=uv_core_act), light_emission=15)
+        els.extend([pz_idle, pc_idle, pz_act, pc_act])
+        children.append({"name": f"eye_{i}", "origin": [ox, oy, 0], "children": [
+            {"name": f"eye_idle_{i}", "origin": [ox, oy, 0], "children": [pz_idle["uuid"], pc_idle["uuid"]]},
+            {"name": f"eye_lit_{i}", "origin": [ox, oy, 0], "children": [pz_act["uuid"], pc_act["uuid"]]},
+        ]})
 
     core_ring_v = plane_z("halo_ring_vertical", -11.2, 3.3, 11.2, 25.7, -0.35, uv_ring_v, emit=12)
-    # 12-segment slim 3D crimson dodecagonal ring rim so edge-on Right (+X) shows solid glowing depth!
     rim_els = []
     for ri in range(12):
         a0 = math.radians(ri * 30.0)
@@ -1633,137 +1633,110 @@ def build_thread_halo():
         {"name": "ground_mark_ring", "origin": [0, 0.35, 0], "children": [ground_ring["uuid"]]},
     ]}]
 
-    tr_orbit = {
-        "halo_wheel": {
-            "rotation": [kf(0.0, [0, 0, 0], "linear"),
-                         kf(1.0, [0, 0, 180], "linear"),
-                         kf(2.0, [0, 0, 360], "linear")],
-        },
-        "ground_mark_ring": {
-            "scale": [kf(0.0, [0.95, 1.0, 0.95]), kf(1.0, [1.06, 1.0, 1.06]), kf(2.0, [0.95, 1.0, 0.95])],
-        },
-    }
-    for i in range(6):
-        ph = q20(i * 0.15)
-        tr_orbit[f"eye_{i}"] = {
-            "rotation": [kf(0.0, [0, 0, 0], "linear"),
-                         kf(1.0, [0, 0, -180], "linear"),
-                         kf(2.0, [0, 0, -360], "linear")],
-            "scale": [kf(0.0, [1, 1, 1]), kf(q20(0.45 + ph), [1.18, 1.18, 1.18]),
-                      kf(q20(0.95 + ph), [1, 1, 1]), kf(2.0, [1, 1, 1])]
+    def make_stack_track(lit_count):
+        tr = {
+            "halo_wheel": {
+                "rotation": [kf(0.0, [0, 0, 0], "linear"),
+                             kf(1.0, [0, 0, 180], "linear"),
+                             kf(2.0, [0, 0, 360], "linear")],
+            },
+            "ground_mark_ring": {
+                "scale": [kf(0.0, [0.95, 1.0, 0.95]), kf(1.0, [1.06, 1.0, 1.06]), kf(2.0, [0.95, 1.0, 0.95])],
+            },
         }
+        for i in range(6):
+            ph = q20(i * 0.15)
+            tr[f"eye_{i}"] = {
+                "rotation": [kf(0.0, [0, 0, 0], "linear"),
+                             kf(1.0, [0, 0, -180], "linear"),
+                             kf(2.0, [0, 0, -360], "linear")],
+            }
+            if i < lit_count:
+                tr[f"eye_idle_{i}"] = {"scale": [kf(0.0, [0, 0, 0], "step"), kf(2.0, [0, 0, 0], "step")]}
+                tr[f"eye_lit_{i}"] = {
+                    "scale": [kf(0.0, [1.0, 1.0, 1.0]), kf(q20(0.45 + ph), [1.18, 1.18, 1.18]),
+                              kf(q20(0.95 + ph), [1.0, 1.0, 1.0]), kf(2.0, [1.0, 1.0, 1.0])]
+                }
+            else:
+                tr[f"eye_lit_{i}"] = {"scale": [kf(0.0, [0, 0, 0], "step"), kf(2.0, [0, 0, 0], "step")]}
+                tr[f"eye_idle_{i}"] = {"scale": [kf(0.0, [0.92, 0.92, 0.92]), kf(2.0, [0.92, 0.92, 0.92])]}
+        return tr
 
     tr_pulse = {
         "halo_wheel": {"scale": [kf(0.0, [0.85, 0.85, 0.85]), kf(0.10, [1.25, 1.25, 1.25]),
                                  kf(0.25, [1.14, 1.14, 1.14]), kf(0.50, [1.0, 1.0, 1.0])]},
         "ground_mark_ring": {"scale": [kf(0.0, [0.8, 1.0, 0.8]), kf(0.20, [1.3, 1.0, 1.3]), kf(0.50, [1.0, 1.0, 1.0])]},
     }
+    for i in range(6):
+        tr_pulse[f"eye_idle_{i}"] = {"scale": [kf(0.0, [0, 0, 0], "step"), kf(0.50, [0, 0, 0], "step")]}
 
-    save_vfx_bbmodel("tw_vfx_thread_halo", atlas, els, tree, [
-        ("orbit_loop", 2.00, "loop", tr_orbit),
+    anims = [
+        ("orbit_loop", 2.00, "loop", make_stack_track(6)),
         ("charge_pulse", 0.50, "once", tr_pulse),
-    ])
+    ]
+    for k in range(1, 7):
+        anims.append((f"stack_{k}", 2.00, "loop", make_stack_track(k)))
+
+    save_vfx_bbmodel("tw_vfx_thread_halo", atlas, els, tree, anims)
 
 
 # ---------------------------------------------------------------------------
-# 2. tw_vfx_sigil_scroll (LMB: stacked flying talisman cards + 3-tier orbiting wrap + spiral rings!)
+# 2. tw_vfx_sigil_scroll (LMB: clean Ofuda scroll + slim cream spiral wrap rings, zero card pile!)
 # ---------------------------------------------------------------------------
 def build_sigil_scroll():
     atlas = VfxAtlas(256)
     uv_card = atlas.add(paint_ofuda_scroll(48, 112), emit_lum=185, emit_red=215)
     uv_trail = atlas.add(paint_sigil_trail(24, 96), emit_lum=135, emit_red=190)
-    uv_ring = atlas.add(paint_thin_ring(96, color=hex_rgb("#ffb868"), rim=hex_rgb("#e83852"), width=2), emit_lum=115, emit_red=185)
+    uv_ring = atlas.add(paint_thin_ring(96, color=hex_rgb("#fff0d4"), rim=hex_rgb("#e89a68"), width=2), emit_lum=115, emit_red=185)
 
+    # Clean 2-card single orbiting band around target (ZERO bulky 9-card pile — matches video 00:19-00:23!)
     els = []
-    # 3 staggered flying talisman cards in wide NON-OVERLAPPING V-echelon!
-    volley_nodes = []
-    v_specs = ((-9.2, 8.0, 1.5), (0.0, 15.5, -5.0), (9.2, 8.5, 2.5))
-    for i, (vx, vy, vz) in enumerate(v_specs):
-        cd = plane_y(f"volley_card_{i}", vx - 2.4, vz - 5.4, vx + 2.4, vz + 5.4, vy, uv_card, emit=13)
-        tr = plane_y(f"volley_trail_{i}", vx - 1.6, vz + 4.8, vx + 1.6, vz + 16.5, vy - 0.08, uv_trail, emit=14)
-        els.extend([cd, tr])
-        volley_nodes.append({"name": f"volley_card_{i}", "origin": [vx, vy, vz], "children": [cd["uuid"], tr["uuid"]]})
-
-    # 3 horizontal orbiting tiers around target body (3 outward-tilted cards per tier = 120-degree spacing!)
     orbit_tiers = []
-    for ti, ty in enumerate((5.5, 11.0, 16.5)):
-        R = 8.8
-        t_els = []
-        for ci in range(3):
-            ang = math.radians(ci * 120.0 + ti * 40.0)
-            cx, cz = math.cos(ang) * R, math.sin(ang) * R
-            yaw = -math.degrees(ang) + 90.0
-            c_plane = plane_z(f"orbit_card_t{ti}_{ci}", cx - 2.3, ty - 4.4, cx + 2.3, ty + 4.4, cz, uv_card,
-                              origin=[cx, ty, cz], rotation=[10, yaw, 6 if ci % 2 == 0 else -6], emit=13)
-            els.append(c_plane)
-            t_els.append(c_plane["uuid"])
-        orbit_tiers.append({"name": f"orbit_tier_{ti}", "origin": [0, ty, 0], "children": t_els})
+    t_els = []
+    R = 8.8
+    for ci in range(2):
+        ang = math.radians(ci * 180.0)
+        cx, cz = math.cos(ang) * R, math.sin(ang) * R
+        yaw = -math.degrees(ang) + 90.0
+        c_plane = plane_z(f"orbit_card_t0_{ci}", cx - 2.0, 7.6, cx + 2.0, 14.8, cz, uv_card,
+                          origin=[cx, 11.2, cz], rotation=[8, yaw, 6 if ci == 0 else -6], emit=13)
+        els.append(c_plane)
+        t_els.append(c_plane["uuid"])
+    orbit_tiers.append({"name": "orbit_tier_0", "origin": [0, 11.2, 0], "children": t_els})
 
-    # 3 slim warm crimson-gold spiral rings rising along target height
+    # 3 crisp thin cream-gold spiral rings rising smoothly along target torso (video 00:19, 00:31!)
     ring_nodes = []
-    for i, (yy, rr) in enumerate(((4.2, 9.0), (10.5, 9.0), (16.8, 9.0))):
+    for i, (yy, rr) in enumerate(((4.2, 8.8), (9.8, 8.8), (15.4, 8.8))):
         re_ = plane_y(f"spiral_ring_{i}", -rr, -rr, rr, rr, yy, uv_ring, emit=14)
         els.append(re_)
         ring_nodes.append({"name": f"spiral_ring_{i}", "origin": [0, yy, 0], "children": [re_["uuid"]]})
 
     tree = [{"name": "root", "origin": [0, 10, 0], "children": [
-        {"name": "volley_cards", "origin": [0, 11, 0.0], "children": volley_nodes},
         {"name": "orbit_cards", "origin": [0, 11, 0], "children": orbit_tiers},
         {"name": "spiral_rings", "origin": [0, 11, 0], "children": ring_nodes},
     ]}]
 
-    hide = lambda ln: {"scale": [kf(0.0, [0, 0, 0], "step"), kf(ln, [0, 0, 0], "step")]}
-    tr_fly = {
-        "orbit_cards": hide(0.60),
-        "spiral_rings": hide(0.60),
-        "volley_cards": {
-            "position": [kf(0.0, [0, 0, 3.0]), kf(0.30, [0, 0, -3.0]), kf(0.60, [0, 0, 3.0])],
-        },
-    }
-    # Constant-span sinusoidal wave: ZERO Z wrap-around, ZERO overlap, ZERO 50% camera shrink!
-    for i, ph_deg in enumerate((0.0, 120.0, 240.0)):
-        def card_pos(tm, pd=ph_deg):
-            ang = math.radians((tm / 0.60) * 360.0 + pd)
-            return [0.0, math.sin(ang) * 2.2, math.cos(ang) * 3.2]
-        def card_rot(tm, pd=ph_deg):
-            ang = math.radians((tm / 0.60) * 360.0 + pd)
-            return [math.sin(ang) * 12.0, 0.0, math.cos(ang) * 16.0]
-        tr_fly[f"volley_card_{i}"] = {
-            "position": [kf(t, card_pos(t)) for t in (0.0, 0.15, 0.30, 0.45, 0.60)],
-            "rotation": [kf(t, card_rot(t)) for t in (0.0, 0.15, 0.30, 0.45, 0.60)],
-        }
-
-    # Impact: volley_cards hidden cleanly; 3 orbiting tiers start intact at 0.62 scale (zero slivers!)
     tr_imp = {
-        "volley_cards": hide(1.20),
         "orbit_tier_0": {
-            "scale": [kf(0.0, [0.68, 0.68, 0.68]), kf(0.25, [1.06, 1.06, 1.06]), kf(0.95, [1.0, 1.0, 1.0]), kf(1.20, [0.68, 0.68, 0.68])],
-            "rotation": [kf(0.0, [0, 0, 0], "linear"), kf(0.60, [0, 180, 0], "linear"), kf(1.20, [0, 360, 0], "linear")],
-        },
-        "orbit_tier_1": {
-            "scale": [kf(0.0, [0.62, 0.62, 0.62]), kf(0.30, [1.06, 1.06, 1.06]), kf(0.95, [1.0, 1.0, 1.0]), kf(1.20, [0.62, 0.62, 0.62])],
-            "rotation": [kf(0.0, [0, 0, 0], "linear"), kf(0.60, [0, -180, 0], "linear"), kf(1.20, [0, -360, 0], "linear")],
-        },
-        "orbit_tier_2": {
-            "scale": [kf(0.0, [0.62, 0.62, 0.62]), kf(0.35, [1.06, 1.06, 1.06]), kf(0.95, [1.0, 1.0, 1.0]), kf(1.20, [0.62, 0.62, 0.62])],
+            "scale": [kf(0.0, [0.72, 0.72, 0.72]), kf(0.25, [1.02, 1.02, 1.02]), kf(0.95, [0.98, 0.98, 0.98]), kf(1.20, [0.72, 0.72, 0.72])],
             "rotation": [kf(0.0, [0, 0, 0], "linear"), kf(0.60, [0, 180, 0], "linear"), kf(1.20, [0, 360, 0], "linear")],
         },
     }
     for i in range(3):
-        dy = (i - 1) * 4.2
+        dy = (i - 1) * 3.6
         tr_imp[f"spiral_ring_{i}"] = {
             "position": [kf(0.0, [0, -dy, 0]), kf(0.60, [0, dy, 0]), kf(1.20, [0, -dy, 0])],
             "rotation": [kf(0.0, [0, 0, 0], "linear"), kf(0.60, [0, 180, 0], "linear"), kf(1.20, [0, 360, 0], "linear")],
-            "scale": [kf(0.0, [0.78, 1, 0.78]), kf(0.30, [1.06, 1, 1.06]), kf(0.90, [1.02, 1, 1.02]), kf(1.20, [0.78, 1, 0.78])],
+            "scale": [kf(0.0, [0.80, 1, 0.80]), kf(0.30, [1.05, 1, 1.05]), kf(0.90, [1.00, 1, 1.00]), kf(1.20, [0.80, 1, 0.80])],
         }
 
-    # The volley emits three independent projectiles, each carrying one card.
-    card = volley_nodes[1]
-    save_vfx_bbmodel("tw_flying_sigil", atlas,
-                     [e for e in els if e["uuid"] in card["children"]], [card],
-                     [("flight", 0.6, "loop", {"volley_card_1": tr_fly["volley_card_1"]})])
+    # Centered flying single talisman card at origin (0, 0, 0) so TW_FlyingSigil uses up=0.0 cleanly!
+    fc_card = plane_y("fly_sigil_card", -2.4, -5.4, 2.4, 5.4, 0.0, uv_card, emit=14)
+    fc_trail = plane_y("fly_sigil_trail", -1.6, 4.8, 1.6, 16.5, -0.06, uv_trail, emit=14)
+    fc_tree = [{"name": "fly_sigil", "origin": [0, 0, 0], "children": [fc_card["uuid"], fc_trail["uuid"]]}]
+    fc_anim = {"fly_sigil": {"rotation": [kf(0.0, [0, 0, -8]), kf(0.30, [0, 0, 8]), kf(0.60, [0, 0, -8])]}}
+    save_vfx_bbmodel("tw_flying_sigil", atlas, [fc_card, fc_trail], fc_tree, [("flight", 0.60, "loop", fc_anim)])
     save_vfx_bbmodel("tw_vfx_sigil_scroll", atlas, els, tree, [
-        ("fly_loop", 0.60, "loop", tr_fly),
         ("impact_rings", 1.20, "loop", tr_imp),
     ])
 
@@ -2197,7 +2170,7 @@ def build_eldritch_elixirs():
 
 
 # ---------------------------------------------------------------------------
-# 5. tw_vfx_doomspike (Shift+LMB: 3 spears in shoulder arc + hover flame + staggered launch — image_2.png!)
+# 5. tw_vfx_doomspike (Shift+LMB: 3 crimson eye-seal thorn-lances + trailing flame plumes — video 00:50-01:01!)
 # ---------------------------------------------------------------------------
 def build_doomspike():
     atlas = VfxAtlas(512)
@@ -2212,76 +2185,87 @@ def build_doomspike():
     uv_wake_vw = atlas.add(wake_img, emit_lum=125, emit_red=180)
     uv_wake_h = atlas.add(wake_img.rotate(-90, expand=True), emit_lum=125, emit_red=180)
     uv_tip = atlas.solid(8, 16, hex_rgb("#e81c3a"), border=INK_WINE, hi_top=hex_rgb("#ff6884"), emit=True)
+    uv_thorn = atlas.solid(6, 10, hex_rgb("#ff244e"), border=INK_WINE, hi_top=hex_rgb("#ff88a8"), emit=True)
     uv_imp_ring = atlas.add(paint_thin_ring(96, color=GOLD_BRT, rim=FIRE_BRT, width=3), emit_lum=115, emit_red=185)
+
+    def make_lance_parts(prefix, sx, sy, sz, with_fx=True):
+        """Video-faithful Doomspike lance (00:50-01:01): spiky crimson eye-seal front head + long thorny shaft + rear flame plume."""
+        parts = []
+        # Big spiky 8-thorn crimson star-square eye-seal right at the FRONT (-Z)
+        hd = plane_z(f"{prefix}_head", sx - 7.4, sy - 7.4, sx + 7.4, sy + 7.4, sz - 1.6, uv_head, emit=15)
+        hd_c = cube(f"{prefix}_head_box", [sx - 3.3, sy - 3.3, sz - 2.3], [sx + 3.3, sy + 3.3, sz - 0.8],
+                    six_faces({"north": uv_head, "south": uv_head}, default_uv=uv_tip), light_emission=14)
+        # Short sharp crimson spear-nose barb in front of eye (NO giant sword blade!)
+        nose = cube(f"{prefix}_nose_barb", [sx - 0.65, sy - 0.65, sz - 5.2], [sx + 0.65, sy + 0.65, sz - 2.0],
+                    six_faces(default_uv=uv_thorn), origin=[sx, sy, sz - 3.6], rotation=[0, 0, 45], light_emission=15)
+        # Long thorny crimson shaft trailing backward (+Z, ~36u)
+        shaft_c = cube(f"{prefix}_shaft_core", [sx - 0.65, sy - 0.65, sz - 1.0], [sx + 0.65, sy + 0.65, sz + 34.0],
+                       six_faces(default_uv=uv_tip), light_emission=14)
+        parts.extend([hd, hd_c, nose, shaft_c])
+        # 6 pairs of angled 3D crimson thorns along the shaft (matching video 00:50, 00:58!)
+        for ti, tz in enumerate((4.0, 9.5, 15.0, 20.5, 26.0, 31.5)):
+            t_len = 3.2 - ti * 0.25
+            if ti % 2 == 0:
+                th_a = cube(f"{prefix}_th_l_{ti}", [sx - t_len, sy - 0.4, sz + tz - 0.4], [sx + t_len, sy + 0.4, sz + tz + 0.4],
+                            six_faces(default_uv=uv_thorn), origin=[sx, sy, sz + tz], rotation=[0, 28, 12], light_emission=15)
+            else:
+                th_a = cube(f"{prefix}_th_v_{ti}", [sx - 0.4, sy - t_len, sz + tz - 0.4], [sx + 0.4, sy + t_len, sz + tz + 0.4],
+                            six_faces(default_uv=uv_thorn), origin=[sx, sy, sz + tz], rotation=[-28, 0, 12], light_emission=15)
+            parts.append(th_a)
+        # Crossed wide flaming crimson energy tail plume at the rear (+Z)
+        tl_h = plane_y(f"{prefix}_tail_h", sx - 4.8, sz + 1.0, sx + 4.8, sz + 42.0, sy, uv_tail_h, emit=15)
+        tl_v = plane_x(f"{prefix}_tail_v", sy - 4.8, sz + 1.0, sy + 4.8, sz + 42.0, sx, uv_tail_ve, uv_w=uv_tail_vw, emit=15)
+        parts.extend([tl_h, tl_v])
+        fx_nodes = []
+        if with_fx:
+            fl_z = plane_z(f"{prefix}_hover_fl", sx - 4.8, sy - 3.6, sx + 4.8, sy + 6.8, sz - 1.8, uv_flame, emit=15)
+            sl_h = plane_y(f"{prefix}_wake_h", sx - 4.4, sz + 2.0, sx + 4.4, sz + 44.0, sy, uv_wake_h, emit=15)
+            sl_v = plane_x(f"{prefix}_wake_v", sy - 4.4, sz + 2.0, sy + 4.4, sz + 44.0, sx, uv_wake_ve, uv_w=uv_wake_vw, emit=15)
+            parts.extend([fl_z, sl_h, sl_v])
+            fx_nodes = [fl_z, sl_h, sl_v]
+        return parts, fx_nodes
 
     els = []
     spear_nodes = []
-    # 3 widely separated non-overlapping X & Y lanes (zero iso diagonal stacking!)
-    arc_pos = ((15.5, 9.5, 0.0), (0.0, 26.5, 0.0), (-15.5, 18.0, 0.0))
+    # Compact 3-lance shoulder fan right flanking/behind player (matches video 00:50, 00:58-01:00!)
+    arc_pos = ((-10.0, 26.0, 4.0), (-11.5, 16.5, 8.0), (10.5, 19.0, 6.0))
     for i, (sx, sy, sz) in enumerate(arc_pos):
-        hd = plane_z(f"ds_head_{i}", sx - 6.6, sy - 6.6, sx + 6.6, sy + 6.6, sz - 1.9, uv_head, emit=15)
-        # Beefed-up square crimson-gold eye housing + solid 3D shaft core (video 00:50-01:01!)
-        hd_c = cube(f"ds_head_box_{i}", [sx - 3.1, sy - 3.1, sz - 2.8], [sx + 3.1, sy + 3.1, sz - 1.2],
-                    six_faces({"north": uv_head, "south": uv_head}, default_uv=uv_tip), light_emission=12)
-        shaft_c = cube(f"ds_shaft_core_{i}", [sx - 0.7, sy - 0.7, sz - 1.8], [sx + 0.7, sy + 0.7, sz + 12.5],
-                       six_faces(default_uv=uv_tip), light_emission=14)
-        # Sleek 3-segment tapered diamond lance tip extending 14u forward!
-        tip_1 = cube(f"ds_tip_base_{i}", [sx - 1.45, sy - 1.45, sz - 7.0], [sx + 1.45, sy + 1.45, sz - 1.8],
-                     six_faces(default_uv=uv_tip), origin=[sx, sy, sz - 4.4], rotation=[0, 0, 45], light_emission=15)
-        tip_2 = cube(f"ds_tip_mid_{i}", [sx - 0.9, sy - 0.9, sz - 11.8], [sx + 0.9, sy + 0.9, sz - 6.6],
-                     six_faces(default_uv=uv_tip), origin=[sx, sy, sz - 9.2], rotation=[0, 0, 45], light_emission=15)
-        tip_3 = cube(f"ds_tip_point_{i}", [sx - 0.4, sy - 0.4, sz - 16.0], [sx + 0.4, sy + 0.4, sz - 11.2],
-                     six_faces(default_uv=uv_tip), origin=[sx, sy, sz - 13.6], rotation=[0, 0, 45], light_emission=15)
-        # Thicker crossed flame-ribbon tail stretching straight +Z with east/west UV properly matched!
-        tl_h = plane_y(f"ds_tail_h_{i}", sx - 3.9, sz - 1.2, sx + 3.9, sz + 25.5, sy, uv_tail_h, emit=15)
-        tl_v = plane_x(f"ds_tail_v_{i}", sy - 3.9, sz - 1.2, sy + 3.9, sz + 25.5, sx, uv_tail_ve, uv_w=uv_tail_vw, emit=15)
-        # Hover flame wisps around floating spear head
-        fl_z = plane_z(f"ds_hover_fl_{i}", sx - 4.8, sy - 3.6, sx + 4.8, sy + 6.8, sz - 2.0, uv_flame, emit=15)
-        # Wavy wake ribbon strictly BEHIND crossguard
-        sl_h = plane_y(f"ds_wake_h_{i}", sx - 3.4, sz + 1.0, sx + 3.4, sz + 28.0, sy, uv_wake_h, emit=15)
-        sl_v = plane_x(f"ds_wake_v_{i}", sy - 3.4, sz + 1.0, sy + 3.4, sz + 28.0, sx, uv_wake_ve, uv_w=uv_wake_vw, emit=15)
-        els.extend([hd, hd_c, shaft_c, tip_1, tip_2, tip_3, tl_h, tl_v, fl_z, sl_h, sl_v])
+        parts, fx = make_lance_parts(f"ds_{i}", sx, sy, sz, with_fx=True)
+        els.extend(parts)
+        core_uuids = [p["uuid"] for p in parts if p not in fx]
+        fl_z, sl_h, sl_v = fx
         spear_nodes.append({
             "name": f"spear_{i}", "origin": [sx, sy, sz],
             "children": [
-                hd["uuid"], hd_c["uuid"], shaft_c["uuid"],
-                tip_1["uuid"], tip_2["uuid"], tip_3["uuid"], tl_h["uuid"], tl_v["uuid"],
-                {"name": f"hover_flame_{i}", "origin": [sx, sy, sz - 2.0], "children": [fl_z["uuid"]]},
-                {"name": f"wake_ribbon_{i}", "origin": [sx, sy, sz + 1.2], "children": [sl_h["uuid"], sl_v["uuid"]]},
+                *core_uuids,
+                {"name": f"hover_flame_{i}", "origin": [sx, sy, sz - 1.8], "children": [fl_z["uuid"]]},
+                {"name": f"wake_ribbon_{i}", "origin": [sx, sy, sz + 2.0], "children": [sl_h["uuid"], sl_v["uuid"]]},
             ],
         })
 
-    imp_r = plane_y("impale_ground_ring", -9.5, -9.5, 9.5, 9.5, 0.35, uv_imp_ring, emit=15)
-    els.append(imp_r)
-
-    tree = [{"name": "root", "origin": [0, 15, 0], "children": [
-        *spear_nodes,
-        {"name": "impale_ring", "origin": [0, 0.35, 0], "children": [imp_r["uuid"]]},
-    ]}]
+    tree = [{"name": "root", "origin": [0, 15, 0], "children": [*spear_nodes]}]
 
     hide = lambda ln: {"scale": [kf(0.0, [0, 0, 0], "step"), kf(ln, [0, 0, 0], "step")]}
-    # 1) summon_ready: spears materialize & rise (0.00->0.25s) then float in arc with flickering hover flame!
-    tr_ready = {"impale_ring": hide(1.00)}
+    tr_ready = {}
     for i in range(3):
         ph = i * 0.15
         tr_ready[f"wake_ribbon_{i}"] = hide(1.00)
         tr_ready[f"spear_{i}"] = {
-            "position": [kf(0.0, [0, -3.5, 2.0]), kf(0.25, [0, 1.2, -1.0]),
-                         kf(q20(0.55 + ph * 0.25), [0, 2.0, -1.2]), kf(0.85, [0, 0.2, -0.4]), kf(1.00, [0, 0.8, -0.6])],
-            "scale": [kf(0.0, [0.45, 0.45, 0.45]), kf(0.25, [1.06, 1.06, 1.06]),
+            "position": [kf(0.0, [0, -2.0, 1.5]), kf(0.25, [0, 1.0, -0.8]),
+                         kf(q20(0.55 + ph * 0.25), [0, 1.8, -1.0]), kf(0.85, [0, 0.2, -0.4]), kf(1.00, [0, 0.6, -0.5])],
+            "scale": [kf(0.0, [0.45, 0.45, 0.45]), kf(0.25, [1.05, 1.05, 1.05]),
                       kf(0.50, [1.0, 1.0, 1.0]), kf(1.00, [1.0, 1.0, 1.0])],
         }
         tr_ready[f"hover_flame_{i}"] = {
-            "scale": [kf(0.0, [0.4, 0.4, 0.4]), kf(0.25, [1.32, 1.38, 1.15]), kf(0.50, [0.85, 1.0, 0.9]),
-                      kf(0.75, [1.35, 1.28, 1.15]), kf(1.00, [0.95, 0.95, 0.95])],
+            "scale": [kf(0.0, [0.4, 0.4, 0.4]), kf(0.25, [1.30, 1.35, 1.15]), kf(0.50, [0.85, 1.0, 0.9]),
+                      kf(0.75, [1.32, 1.26, 1.15]), kf(1.00, [0.95, 0.95, 0.95])],
         }
 
-    # 2) launch_burst: clean 1-2-3 staggered launch across fixed viewport, ALL 3 spears visible through 0.90s!
-    tr_launch = {"impale_ring": hide(1.00)}
+    tr_launch = {}
     launch_sched = (
-        (0, 0.10, [(0.00, 0.0), (0.10, 4.0), (0.20, -12.0), (0.40, -32.0), (0.65, -54.0), (0.85, -68.0), (1.00, -76.0)]),
-        (1, 0.20, [(0.00, 0.0), (0.20, 4.0), (0.40, -16.0), (0.65, -38.0), (0.85, -56.0), (1.00, -66.0)]),
-        (2, 0.40, [(0.00, 0.0), (0.40, 4.0), (0.65, -20.0), (0.85, -42.0), (1.00, -54.0)]),
+        (0, 0.10, [(0.00, 0.0), (0.10, 4.0), (0.20, -14.0), (0.40, -34.0), (0.65, -56.0), (0.85, -70.0), (1.00, -78.0)]),
+        (1, 0.20, [(0.00, 0.0), (0.20, 4.0), (0.40, -18.0), (0.65, -40.0), (0.85, -58.0), (1.00, -68.0)]),
+        (2, 0.40, [(0.00, 0.0), (0.40, 4.0), (0.65, -22.0), (0.85, -44.0), (1.00, -56.0)]),
     )
     for i, t_go, pts in launch_sched:
         tr_launch[f"hover_flame_{i}"] = {
@@ -2298,41 +2282,52 @@ def build_doomspike():
             "scale": [kf(0.0, [1.0, 1.0, 1.0]), kf(0.90, [1.0, 1.0, 1.0]), kf(1.00, [0.0, 0.0, 0.0])],
         }
 
-    # 3) ground_impale: towering upright spear erupts straight up out of the ground (video 01:38-01:47!)
-    tr_impale = {
-        "spear_0": hide(0.80), "spear_2": hide(0.80),
-        "hover_flame_1": hide(0.80), "wake_ribbon_1": hide(0.80),
-        "spear_1": {
-            "rotation": [kf(0.0, [90, 0, 0], "step"), kf(0.80, [90, 0, 0], "step")],
-            "position": [kf(0.0, [0, -34, 0]), kf(0.15, [0, -19.5, 0]), kf(0.65, [0, -19.5, 0]), kf(0.80, [0, -38, 0])],
-            "scale": [kf(0.0, [0.9, 0.9, 0.9]), kf(0.15, [1.22, 1.22, 1.22]), kf(0.65, [1.1, 1.1, 1.1]), kf(0.80, [0, 0, 0])],
-        },
-        "impale_ring": {
-            "scale": [kf(0.0, [0, 0, 0], "step"), kf(0.15, [0.35, 1.0, 0.35]),
-                      kf(0.45, [1.55, 1.0, 1.55]), kf(0.80, [1.95, 1.0, 1.95])],
-        },
-    }
-
-    # Countdown hover clips so fired spears disappear cleanly 3 -> 2 -> 1!
     tr_ready_2 = dict(tr_ready)
     tr_ready_2["spear_0"] = hide(1.00)
     tr_ready_1 = dict(tr_ready)
     tr_ready_1["spear_0"] = hide(1.00)
     tr_ready_1["spear_1"] = hide(1.00)
 
-    # Translation comes from MythicMobs. Only the central lance rolls in flight.
-    lance = dict(spear_nodes[1])
-    lance["children"] = [c for c in lance["children"] if isinstance(c, str)]
-    roll = {"spear_1": {"rotation": [kf(i * 0.2, [0,0,120*i], "linear") for i in range(4)]}}
-    save_vfx_bbmodel("tw_flying_spike", atlas,
-                     [e for e in els if e["uuid"] in lance["children"]], [lance],
-                     [("flight", 0.6, "loop", roll)])
+    # Separate dedicated upright ground-impale model (video 01:38-01:47) — clean rest pose!
+    imp_head = plane_z("impale_head_z", -6.4, 4.0, 6.4, 16.8, 0.0, uv_head, emit=15)
+    imp_head_x = plane_x("impale_head_x", 4.0, -6.4, 16.8, 6.4, 0.0, uv_head, emit=15)
+    imp_shaft = cube("impale_needle", [-0.75, 0.0, -0.75], [0.75, 54.0, 0.75], six_faces(default_uv=uv_tip), light_emission=15)
+    imp_tip = cube("impale_needle_tip", [-0.42, 52.0, -0.42], [0.42, 62.0, 0.42], six_faces(default_uv=uv_thorn), light_emission=15)
+    imp_th1 = cube("impale_th_1", [-3.0, 22.0, -0.4], [3.0, 23.0, 0.4], six_faces(default_uv=uv_thorn), origin=[0, 22.5, 0], rotation=[0, 0, 24], light_emission=15)
+    imp_th2 = cube("impale_th_2", [-0.4, 34.0, -2.6], [0.4, 35.0, 2.6], six_faces(default_uv=uv_thorn), origin=[0, 34.5, 0], rotation=[-24, 0, 0], light_emission=15)
+    imp_th3 = cube("impale_th_3", [-2.2, 44.0, -0.4], [2.2, 45.0, 0.4], six_faces(default_uv=uv_thorn), origin=[0, 44.5, 0], rotation=[0, 0, -24], light_emission=15)
+    imp_r = plane_y("impale_ground_ring", -10.5, -10.5, 10.5, 10.5, 0.35, uv_imp_ring, emit=15)
+    imp_els = [imp_head, imp_head_x, imp_shaft, imp_tip, imp_th1, imp_th2, imp_th3, imp_r]
+    imp_tree = [{"name": "root", "origin": [0, 0, 0], "children": [
+        {"name": "impale_lance", "origin": [0, 0.0, 0], "children": [
+            imp_head["uuid"], imp_head_x["uuid"], imp_shaft["uuid"], imp_tip["uuid"],
+            imp_th1["uuid"], imp_th2["uuid"], imp_th3["uuid"],
+        ]},
+        {"name": "impale_ring", "origin": [0, 0.35, 0], "children": [imp_r["uuid"]]},
+    ]}]
+    tr_impale = {
+        "impale_lance": {
+            "position": [kf(0.0, [0, -24, 0]), kf(0.15, [0, 0, 0]), kf(0.65, [0, 0, 0]), kf(0.80, [0, -28, 0])],
+            "scale": [kf(0.0, [0.65, 0.4, 0.65]), kf(0.15, [1.15, 1.15, 1.15]), kf(0.65, [1.05, 1.05, 1.05]), kf(0.80, [0, 0, 0])],
+            "rotation": [kf(0.0, [0, 0, 6]), kf(0.15, [4, 0, -6]), kf(0.80, [4, 0, -6])],
+        },
+        "impale_ring": {
+            "scale": [kf(0.0, [0, 0, 0], "step"), kf(0.15, [0.40, 1.0, 0.40]),
+                      kf(0.45, [1.55, 1.0, 1.55]), kf(0.80, [1.95, 1.0, 1.95])],
+        },
+    }
+    save_vfx_bbmodel("tw_vfx_doomspike_impale", atlas, imp_els, imp_tree, [("ground_impale", 0.80, "once", tr_impale)])
+
+    # Centered single flying Doomspike lance at (0, 0, 0) so TW_FlyingSpike uses up=0.0 cleanly!
+    fly_parts, _ = make_lance_parts("fly_ds", 0.0, 0.0, 0.0, with_fx=False)
+    fly_tree = [{"name": "fly_lance", "origin": [0, 0, 0], "children": [p["uuid"] for p in fly_parts]}]
+    roll = {"fly_lance": {"rotation": [kf(i * 0.2, [0, 0, 120 * i], "linear") for i in range(4)]}}
+    save_vfx_bbmodel("tw_flying_spike", atlas, fly_parts, fly_tree, [("flight", 0.60, "loop", roll)])
     save_vfx_bbmodel("tw_vfx_doomspike", atlas, els, tree, [
         ("summon_ready", 1.00, "loop", tr_ready),
         ("ready_2", 1.00, "loop", tr_ready_2),
         ("ready_1", 1.00, "loop", tr_ready_1),
         ("launch_burst", 1.00, "once", tr_launch),
-        ("ground_impale", 0.80, "once", tr_impale),
     ])
 
 

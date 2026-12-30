@@ -151,7 +151,7 @@ def build_resourcepack_and_itemsadder(athame_json: Path, hat_json: Path) -> None
     copy_athame_textures(rp_tex)
     copy_athame_textures(ia_tex)
 
-    # 2. Cosmetic Witch Hat
+    # 2. Cosmetic Witch Hat + transparent pumpkinblur.png so 1P view never shows pumpkin overlay
     shutil.copy2(hat_json, rp_models / "witch_hat.json")
     shutil.copy2(hat_json, ia_models / "witch_hat.json")
     (rp_items / "witch_hat.json").write_text(
@@ -161,6 +161,10 @@ def build_resourcepack_and_itemsadder(athame_json: Path, hat_json: Path) -> None
     for suf in ("", "_e"):
         shutil.copy2(MODELS / f"tw_cosmetic_witch_hat{suf}.png", rp_tex / f"witch_hat{suf}.png")
         shutil.copy2(MODELS / f"tw_cosmetic_witch_hat{suf}.png", ia_tex / f"witch_hat{suf}.png")
+    mc_misc = RP / "assets" / "minecraft" / "textures" / "misc"
+    mc_misc.mkdir(parents=True, exist_ok=True)
+    from PIL import Image as _PilImage
+    _PilImage.new("RGBA", (1, 1), (0, 0, 0, 0)).save(mc_misc / "pumpkinblur.png")
 
     # 3. All 8 Skill & Weapon Icons (32x32 self-contained quad models)
     for icon_id, _label in ICON_NAMES:
@@ -207,7 +211,7 @@ def build_resourcepack_and_itemsadder(athame_json: Path, hat_json: Path) -> None
         "      model: item/eye_seal_athame",
         "  witch_hat:",
         "    name: '&5&lThreadweaver Witch Hat &7[&dCosmetic&7]'",
-        "    material: CARVED_PUMPKIN",
+        "    material: PAPER",
         "    permission: threadweaver.cosmetic",
         "    lore:",
         "      - '&7Mu phu thuy nhung do ruou vang rong vanh.'",

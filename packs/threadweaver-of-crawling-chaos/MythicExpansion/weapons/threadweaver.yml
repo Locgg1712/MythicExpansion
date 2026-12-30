@@ -26,6 +26,12 @@ weapons:
     holdShiftTicks: 18
     noCooldown: false
     actionBar: true
+    hudFont: threadweaver:skills
+    hudStyle: threadweaver
+    passive:
+      id: threadweaver_passive
+      skill: TW_Passive_HoldTick
+      durationTicks: 40
     triggers:
       LEFT_CLICK:
         skill: TW_LMB_Router
@@ -80,6 +86,12 @@ weapons:
     holdShiftTicks: 18
     noCooldown: true
     actionBar: true
+    hudFont: threadweaver:skills
+    hudStyle: threadweaver
+    passive:
+      id: threadweaver_passive
+      skill: TW_Passive_HoldTick
+      durationTicks: 40
     triggers:
       LEFT_CLICK:
         skill: TW_LMB_Router

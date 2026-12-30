@@ -93,6 +93,14 @@ def export_java_models() -> tuple[Path, Path]:
         "--texture", "threadweaver:item/witch_hat",
         "--preset", "sword",
     ], check=True)
+    hat_data = json.loads(hat_json.read_text(encoding="utf-8"))
+    hat_data.setdefault("display", {})
+    hat_data["display"]["head"] = {
+        "rotation": [0, 0, 0],
+        "translation": [0.0, 9.6, 0.0],
+        "scale": [1.65, 1.65, 1.65],
+    }
+    hat_json.write_text(json.dumps(hat_data, indent=2) + "\n", encoding="utf-8")
     return athame_json, hat_json
 
 

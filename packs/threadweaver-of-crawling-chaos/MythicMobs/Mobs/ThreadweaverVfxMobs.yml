@@ -99,7 +99,7 @@ TW_FlyingIce:
     Collidable: false
     Silent: true
   Skills:
-    - mxVfx{model=tw_flask_ice;anim=spin;follow=true;usePitch=true;duration=17;scale=1.9;up=0;glow=true;glowColor=#BAE8D6;fallbackParticle=SNOWFLAKE} @self ~onSpawn
+    - mxVfx{model=tw_flask_ice;anim=spin;follow=true;usePitch=true;duration=30;scale=2.5;up=0;glow=true;glowColor=#BAE8D6;fallbackParticle=SNOWFLAKE} @self ~onSpawn
     - remove{delay=46} @self ~onSpawn
 
 TW_FlyingBlood:
@@ -112,7 +112,7 @@ TW_FlyingBlood:
     Collidable: false
     Silent: true
   Skills:
-    - mxVfx{model=tw_flask_blood;anim=spin;follow=true;usePitch=true;duration=17;scale=1.9;up=0;glow=true;glowColor=#C31B2B;fallbackParticle=CRIMSON_SPORE} @self ~onSpawn
+    - mxVfx{model=tw_flask_blood;anim=spin;follow=true;usePitch=true;duration=30;scale=2.5;up=0;glow=true;glowColor=#C31B2B;fallbackParticle=CRIMSON_SPORE} @self ~onSpawn
     - remove{delay=46} @self ~onSpawn
 
 TW_FlyingMagma:
@@ -125,7 +125,7 @@ TW_FlyingMagma:
     Collidable: false
     Silent: true
   Skills:
-    - mxVfx{model=tw_flask_magma;anim=spin;follow=true;usePitch=true;duration=17;scale=1.9;up=0;glow=true;glowColor=#ED7C2B;fallbackParticle=FLAME} @self ~onSpawn
+    - mxVfx{model=tw_flask_magma;anim=spin;follow=true;usePitch=true;duration=30;scale=2.5;up=0;glow=true;glowColor=#ED7C2B;fallbackParticle=FLAME} @self ~onSpawn
     - remove{delay=46} @self ~onSpawn
 
 TW_FlyingVoid:
@@ -138,7 +138,7 @@ TW_FlyingVoid:
     Collidable: false
     Silent: true
   Skills:
-    - mxVfx{model=tw_flask_void;anim=spin;follow=true;usePitch=true;duration=17;scale=1.9;up=0;glow=true;glowColor=#9B5DE5;fallbackParticle=PORTAL} @self ~onSpawn
+    - mxVfx{model=tw_flask_void;anim=spin;follow=true;usePitch=true;duration=30;scale=2.5;up=0;glow=true;glowColor=#9B5DE5;fallbackParticle=PORTAL} @self ~onSpawn
     - remove{delay=46} @self ~onSpawn
 
 TW_FlyingSigil:
@@ -151,7 +151,7 @@ TW_FlyingSigil:
     Collidable: false
     Silent: true
   Skills:
-    - mxVfx{model=tw_flying_sigil;anim=flight;follow=true;usePitch=true;duration=13;scale=1;up=-0.97;glow=true;glowColor=#F2C1A2;fallbackParticle=END_ROD} @self ~onSpawn
+    - mxVfx{model=tw_flying_sigil;anim=flight;follow=true;usePitch=true;duration=24;scale=1.35;up=-0.85;glow=true;glowColor=#F2C1A2;fallbackParticle=END_ROD} @self ~onSpawn
     - remove{delay=46} @self ~onSpawn
 
 TW_FlyingCrow:
@@ -164,7 +164,7 @@ TW_FlyingCrow:
     Collidable: false
     Silent: true
   Skills:
-    - mxVfx{model=tw_vfx_crow_hex;anim=flight;follow=true;usePitch=true;duration=13;scale=1;up=-0.625;glow=true;glowColor=#D7243A;fallbackParticle=SQUID_INK} @self ~onSpawn
+    - mxVfx{model=tw_vfx_crow_hex;anim=flight;follow=true;usePitch=true;duration=24;scale=1.25;up=-0.65;glow=true;glowColor=#D7243A;fallbackParticle=SQUID_INK} @self ~onSpawn
     - remove{delay=46} @self ~onSpawn
 
 TW_FlyingSpike:
@@ -177,5 +177,5 @@ TW_FlyingSpike:
     Collidable: false
     Silent: true
   Skills:
-    - mxVfx{model=tw_flying_spike;anim=flight;follow=true;usePitch=true;duration=13;scale=1;up=-1.65;glow=true;glowColor=#C20835;fallbackParticle=FLAME} @self ~onSpawn
+    - mxVfx{model=tw_flying_spike;anim=flight;follow=true;usePitch=true;duration=24;scale=1.35;up=-1.45;glow=true;glowColor=#C20835;fallbackParticle=FLAME} @self ~onSpawn
     - remove{delay=46} @self ~onSpawn

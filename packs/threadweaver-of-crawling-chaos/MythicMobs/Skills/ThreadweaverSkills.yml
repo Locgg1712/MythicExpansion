@@ -27,9 +27,15 @@ TW_Passive_SpendThread:
 
 TW_Passive_HaloTick:
   Skills:
-    - mxVfx{model=tw_vfx_thread_halo;anim=orbit_loop;duration=40;scale=0.95;follow=true;up=1.2;glow=true;glowColor=#E03052;fallbackParticle=WITCH} @self
-    - mxVfx{model=tw_vfx_athame_idle;anim=idle_blink_drip;duration=40;scale=0.55;follow=true;side=0.55;up=0.9;glow=true;glowColor=#FF4D6A;fallbackParticle=CRIMSON_SPORE} @self
+    - mxVfx{model=tw_vfx_thread_halo;anim=orbit_loop;duration=40;scale=0.95;follow=true;up=1.2;slot=tw_halo;glow=true;glowColor=#E03052;fallbackParticle=WITCH} @self
+    - mxVfx{model=tw_vfx_athame_idle;anim=idle_blink_drip;duration=40;scale=0.55;follow=true;side=0.55;up=0.9;slot=tw_idle_eye;glow=true;glowColor=#FF4D6A;fallbackParticle=CRIMSON_SPORE} @self
     - mxParticle{particle=CRIMSON_SPORE;count=6;spread=0.45;speed=0.02} @self
+
+TW_Passive_HoldTick:
+  Skills:
+    - mxMath{var=tw_thread;scope=caster;type=int;expr=min(6, <caster.var.tw_thread|0> + 1)} @self
+    - mxVfx{model=tw_vfx_thread_halo;anim=orbit_loop;duration=42;scale=0.95;follow=true;up=1.2;slot=tw_halo;glow=true;glowColor=#E03052;fallbackParticle=WITCH} @self
+    - mxVfx{model=tw_vfx_athame_idle;anim=idle_blink_drip;duration=42;scale=0.55;follow=true;side=0.55;up=0.9;slot=tw_idle_eye;glow=true;glowColor=#FF4D6A;fallbackParticle=CRIMSON_SPORE} @self
 
 # ------------------------------------------------------------------------------
 # 0B. LMB ROUTER (Priority: Circle-Empowered Doomspike -> Armed Doomspike -> Sigil)
@@ -45,8 +51,7 @@ TW_LMB_Router:
 TW_LMB_TryEmpoweredDoomspike:
   Conditions:
     - mxHasAura{name=tw_spell_circle_active}
-    - mxExpr{expr=(<caster.x> - <caster.var.tw_circle_x|0>) * (<caster.x> - <caster.var.tw_circle_x|0>) + (<caster.z> - <caster.var.tw_circle_z|0>) * (<caster.z> - <caster.var.tw_circle_z|0>) <= 36}
-    - mxExpr{expr=<caster.var.tw_thread|0> >= 1}
+    - mxExpr{expr=(<caster.x> - <caster.var.tw_circle_x|0>) * (<caster.x> - <caster.var.tw_circle_x|0>) + (<caster.z> - <caster.var.tw_circle_z|0>) * (<caster.z> - <caster.var.tw_circle_z|0>) <= 81}
   Skills:
     - mxMath{var=tw_lmb_handled;scope=caster;type=int;expr=1} @self
     - mxSkill{skill=TW_Passive_SpendThread} @self
@@ -82,19 +87,19 @@ TW_SigilVolley_Cast:
 TW_SigilVolley_FireOne:
   Skills:
     - sound{sound=threadweaver:skill.sigil.slash;volume=0.72;pitch=1.08} @self
-    - projectile{bulletType=MOB;mob=TW_FlyingSigil;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;syo=1.35;sfo=0.6;hitNonPlayers=true;hitPlayers=true;stopAtEntity=true;stopAtBlock=true;v=44;mr=26;hR=0.75;vR=0.75;onHit=TW_SigilVolley_Hit;onHitBlock=TW_SigilVolley_Block} @forward{f=28;uel=true;lockpitch=false}
+    - projectile{bulletType=MOB;mob=TW_FlyingSigil;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;syo=1.35;sfo=0.6;hitNonPlayers=true;hitPlayers=false;stopAtEntity=true;stopAtBlock=true;v=44;mr=26;hR=0.75;vR=0.75;onHit=TW_SigilVolley_Hit;onHitBlock=TW_SigilVolley_Block} @forward{f=28;uel=true;lockpitch=false}
 
 TW_SigilVolley_Hit:
   Skills:
-    - mxDamage{amount=7 + <caster.var.tw_thread|0> * 0.8;element=VOID;critChance=0.14;critMultiplier=1.55;tags=threadweaver,sigil}
-    - sound{sound=threadweaver:skill.sigil.impact;volume=0.8;pitch=1.02}
-    - mxParticle{particle=WAX_ON;count=8;spread=0.35;speed=0.08}
+    - mxDamage{amount=7 + <caster.var.tw_thread|0> * 0.8;element=VOID;critChance=0.14;critMultiplier=1.55;tags=threadweaver,sigil} @target
+    - sound{sound=threadweaver:skill.sigil.impact;volume=0.8;pitch=1.02} @target
+    - mxParticle{particle=WAX_ON;count=8;spread=0.35;speed=0.08} @target
     - mxSkill{skill=TW_Passive_GainThread} @self
-    - mxMath{var=tw_sigil_stacks;scope=target;type=int;expr=min(3, <target.var.tw_sigil_stacks|0> + 1)}
-    - mxVfx{model=tw_vfx_sigil_scroll;anim=impact_rings;duration=24;scale=0.72 + <target.var.tw_sigil_stacks|1> * 0.2;follow=true;up=0.45;glow=true;glowColor=#F2C1A2;fallbackParticle=ENCHANT}
-    - mxAura{name=tw_sigil_orbit;duration=60;interval=15;maxStacks=3;onTickSkill=TW_SigilVolley_OrbitTick}
-    - skill{s=TW_SigilVolley_StackPop;sync=true}
-    - skill{s=TW_CrowHex_CheckDetonate;sync=true}
+    - mxMath{var=tw_sigil_stacks;scope=target;type=int;expr=min(3, <target.var.tw_sigil_stacks|0> + 1)} @target
+    - mxVfx{model=tw_vfx_sigil_scroll;anim=impact_rings;duration=24;scale=0.85 + <target.var.tw_sigil_stacks|1> * 0.22;follow=true;up=0.45;glow=true;glowColor=#F2C1A2;fallbackParticle=ENCHANT} @target
+    - mxAura{name=tw_sigil_orbit;duration=60;interval=15;maxStacks=3;onTickSkill=TW_SigilVolley_OrbitTick} @target
+    - skill{s=TW_SigilVolley_StackPop;sync=true} @target
+    - skill{s=TW_CrowHex_CheckDetonate;sync=true} @target
 
 TW_SigilVolley_StackPop:
   TargetConditions:
@@ -120,8 +125,6 @@ TW_SigilVolley_Block:
 #    20 TPS clock: 0t ink splash -> 2t launch crow -> hit applies 80t mark -> any skill pops!
 # ------------------------------------------------------------------------------
 TW_CrowHex_Cast:
-  Conditions:
-    - mxExpr{expr=<caster.var.tw_thread|0> >= 1}
   Skills:
     - mxSkill{skill=TW_Passive_SpendThread} @self
     - sound{sound=threadweaver:skill.crow_hex.windup;volume=0.85;pitch=1.0} @self
@@ -129,18 +132,23 @@ TW_CrowHex_Cast:
     - mxParticle{particle=CRIMSON_SPORE;count=12;spread=0.45;speed=0.08} @self
     - delay 2
     - sound{sound=threadweaver:skill.crow_hex.slash;volume=0.95;pitch=1.04} @self
-    - projectile{bulletType=MOB;mob=TW_FlyingCrow;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;syo=1.35;sfo=0.6;hitNonPlayers=true;hitPlayers=true;stopAtEntity=true;stopAtBlock=true;v=47;mr=28;hR=0.9;vR=0.9;onHit=TW_CrowHex_ApplyMark;doEndSkillOnHit=false;onEnd=TW_CrowHex_Miss} @forward{f=28;uel=true;lockpitch=false}
+    - projectile{bulletType=MOB;mob=TW_FlyingCrow;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;i=2;syo=1.35;sfo=0.6;hitNonPlayers=true;hitPlayers=false;stopAtEntity=true;stopAtBlock=true;v=34;mr=28;hR=1.0;vR=1.0;onTick=TW_CrowHex_FlightTrail;onHit=TW_CrowHex_ApplyMark;doEndSkillOnHit=false;onEnd=TW_CrowHex_Miss} @forward{f=28;uel=true;lockpitch=false}
+
+TW_CrowHex_FlightTrail:
+  Skills:
+    - mxParticle{particle=SQUID_INK;count=4;spread=0.25;speed=0.02} @origin
+    - mxParticle{particle=CRIMSON_SPORE;count=5;spread=0.3;speed=0.03} @origin
 
 TW_CrowHex_ApplyMark:
   Skills:
-    - mxDamage{amount=11 + <caster.var.tw_thread|0> * 1.0;element=VOID;tags=threadweaver,crow_hex}
-    - sound{sound=threadweaver:skill.crow_hex.impact;volume=0.9;pitch=1.05}
-    - mxAura{name=tw_hex_mark;duration=80;interval=20;onStartSkill=TW_CrowHex_MarkVisual;onTickSkill=TW_CrowHex_MarkVisual;onEndSkill=TW_CrowHex_MarkExpire}
-    - mxParticle{particle=SQUID_INK;count=14;spread=0.4;speed=0.06}
+    - mxDamage{amount=11 + <caster.var.tw_thread|0> * 1.0;element=VOID;tags=threadweaver,crow_hex} @target
+    - sound{sound=threadweaver:skill.crow_hex.impact;volume=0.9;pitch=1.05} @target
+    - mxAura{name=tw_hex_mark;duration=80;interval=20;onStartSkill=TW_CrowHex_MarkVisual;onTickSkill=TW_CrowHex_MarkVisual;onEndSkill=TW_CrowHex_MarkExpire} @target
+    - mxParticle{particle=SQUID_INK;count=14;spread=0.4;speed=0.06} @target
 
 TW_CrowHex_MarkVisual:
   Skills:
-    - mxVfx{model=tw_vfx_crow_hex;anim=hex_mark_loop;duration=20;scale=0.95;follow=true;up=1.35;glow=true;glowColor=#D7243A;fallbackParticle=CRIMSON_SPORE} @target
+    - mxVfx{model=tw_vfx_crow_hex;anim=hex_mark_loop;duration=20;scale=1.15;follow=true;up=1.3;glow=true;glowColor=#D7243A;fallbackParticle=CRIMSON_SPORE} @target
 
 TW_CrowHex_MarkExpire:
   Skills:
@@ -151,7 +159,7 @@ TW_CrowHex_CheckDetonate:
     - mxHasAura{name=tw_hex_mark}
   Skills:
     - mxRemoveAura{name=tw_hex_mark} @target
-    - mxVfx{model=tw_vfx_crow_hex;anim=detonate;duration=13;scale=1.35;up=0.7;glow=true;glowColor=#D7243A;fallbackParticle=EXPLOSION} @target
+    - mxVfx{model=tw_vfx_crow_hex;anim=detonate;duration=13;scale=1.65;up=0.7;glow=true;glowColor=#D7243A;fallbackParticle=EXPLOSION} @target
     - sound{sound=threadweaver:skill.crow_hex.impact;volume=1.1;pitch=0.88} @target
     - sound{sound=threadweaver:skill.crow_hex.shatter;volume=0.95;pitch=1.0} @target
     - mxSkill{skill=TW_CrowHex_DetonateAoE;origin=TARGET} @target
@@ -172,8 +180,6 @@ TW_CrowHex_Miss:
 #    Combo: hitting TW_Crucible triggers violent Abyssal Crucible detonation!
 # ------------------------------------------------------------------------------
 TW_EldritchElixirs_Cast:
-  Conditions:
-    - mxExpr{expr=<caster.var.tw_thread|0> >= 1}
   Skills:
     - mxSkill{skill=TW_Passive_SpendThread} @self
     - mxDash{forward=-0.65;up=0.58;maxSpeed=2.8;resetFall=true;mode=SET;facing=HORIZONTAL} @self
@@ -189,67 +195,67 @@ TW_EldritchElixirs_Cast:
 TW_Elixir_Throw_Ice:
   Skills:
     - sound{sound=threadweaver:skill.elixir.slash;volume=0.8;pitch=1.18} @self
-    - projectile{bulletType=MOB;mob=TW_FlyingIce;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;syo=1.35;sfo=0.6;hitNonPlayers=true;hitPlayers=true;stopAtEntity=true;stopAtBlock=true;v=15;g=1.28;vO=0.4;hN=1;vN=0;tyo=1.35;mr=24;md=42;hR=0.55;vR=0.55;doEndSkillOnHit=true;onEnd=TW_Elixir_Impact_Ice} @forward{f=16;uel=false;lockpitch=true}
+    - projectile{bulletType=MOB;mob=TW_FlyingIce;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;syo=1.35;sfo=0.6;hitNonPlayers=true;hitPlayers=false;stopAtEntity=true;stopAtBlock=true;v=15;g=1.28;vO=0.4;hN=1;vN=0;tyo=1.35;mr=24;md=42;hR=0.55;vR=0.55;doEndSkillOnHit=true;onEnd=TW_Elixir_Impact_Ice} @forward{f=16;uel=false;lockpitch=true}
 
 TW_Elixir_Throw_Blood:
   Skills:
     - sound{sound=threadweaver:skill.elixir.slash;volume=0.8;pitch=0.95} @self
-    - projectile{bulletType=MOB;mob=TW_FlyingBlood;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;syo=1.35;sfo=0.6;hitNonPlayers=true;hitPlayers=true;stopAtEntity=true;stopAtBlock=true;v=15;g=1.28;vO=0.4;hN=1;vN=0;tyo=1.35;mr=24;md=42;hR=0.55;vR=0.55;doEndSkillOnHit=true;onEnd=TW_Elixir_Impact_Blood} @forward{f=16;uel=false;lockpitch=true}
+    - projectile{bulletType=MOB;mob=TW_FlyingBlood;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;syo=1.35;sfo=0.6;hitNonPlayers=true;hitPlayers=false;stopAtEntity=true;stopAtBlock=true;v=15;g=1.28;vO=0.4;hN=1;vN=0;tyo=1.35;mr=24;md=42;hR=0.55;vR=0.55;doEndSkillOnHit=true;onEnd=TW_Elixir_Impact_Blood} @forward{f=16;uel=false;lockpitch=true}
 
 TW_Elixir_Throw_Magma:
   Skills:
     - sound{sound=threadweaver:skill.elixir.slash;volume=0.8;pitch=0.88} @self
-    - projectile{bulletType=MOB;mob=TW_FlyingMagma;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;syo=1.35;sfo=0.6;hitNonPlayers=true;hitPlayers=true;stopAtEntity=true;stopAtBlock=true;v=15;g=1.28;vO=0.4;hN=1;vN=0;tyo=1.35;mr=24;md=42;hR=0.55;vR=0.55;doEndSkillOnHit=true;onEnd=TW_Elixir_Impact_Magma} @forward{f=16;uel=false;lockpitch=true}
+    - projectile{bulletType=MOB;mob=TW_FlyingMagma;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;syo=1.35;sfo=0.6;hitNonPlayers=true;hitPlayers=false;stopAtEntity=true;stopAtBlock=true;v=15;g=1.28;vO=0.4;hN=1;vN=0;tyo=1.35;mr=24;md=42;hR=0.55;vR=0.55;doEndSkillOnHit=true;onEnd=TW_Elixir_Impact_Magma} @forward{f=16;uel=false;lockpitch=true}
 
 TW_Elixir_Throw_Void:
   Skills:
     - sound{sound=threadweaver:skill.elixir.slash;volume=0.8;pitch=0.82} @self
-    - projectile{bulletType=MOB;mob=TW_FlyingVoid;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;syo=1.35;sfo=0.6;hitNonPlayers=true;hitPlayers=true;stopAtEntity=true;stopAtBlock=true;v=15;g=1.28;vO=0.4;hN=1;vN=0;tyo=1.35;mr=24;md=42;hR=0.55;vR=0.55;doEndSkillOnHit=true;onEnd=TW_Elixir_Impact_Void} @forward{f=16;uel=false;lockpitch=true}
+    - projectile{bulletType=MOB;mob=TW_FlyingVoid;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;syo=1.35;sfo=0.6;hitNonPlayers=true;hitPlayers=false;stopAtEntity=true;stopAtBlock=true;v=15;g=1.28;vO=0.4;hN=1;vN=0;tyo=1.35;mr=24;md=42;hR=0.55;vR=0.55;doEndSkillOnHit=true;onEnd=TW_Elixir_Impact_Void} @forward{f=16;uel=false;lockpitch=true}
 
 TW_Elixir_Left_Ice:
   Skills:
     - sound{sound=threadweaver:skill.elixir.slash;volume=0.8;pitch=1.18} @self
-    - projectile{bulletType=MOB;mob=TW_FlyingIce;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;syo=1.35;sfo=0.6;hitNonPlayers=true;hitPlayers=true;stopAtEntity=true;stopAtBlock=true;v=15;g=1.28;vO=0.4;hO=-18;hN=1;vN=0;tyo=1.35;mr=24;md=42;hR=0.55;vR=0.55;doEndSkillOnHit=true;onEnd=TW_Elixir_Impact_Ice} @forward{f=16;uel=false;lockpitch=true}
+    - projectile{bulletType=MOB;mob=TW_FlyingIce;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;syo=1.35;sfo=0.6;hitNonPlayers=true;hitPlayers=false;stopAtEntity=true;stopAtBlock=true;v=15;g=1.28;vO=0.4;hO=-18;hN=1;vN=0;tyo=1.35;mr=24;md=42;hR=0.55;vR=0.55;doEndSkillOnHit=true;onEnd=TW_Elixir_Impact_Ice} @forward{f=16;uel=false;lockpitch=true}
 
 TW_Elixir_Left_Blood:
   Skills:
     - sound{sound=threadweaver:skill.elixir.slash;volume=0.8;pitch=0.95} @self
-    - projectile{bulletType=MOB;mob=TW_FlyingBlood;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;syo=1.35;sfo=0.6;hitNonPlayers=true;hitPlayers=true;stopAtEntity=true;stopAtBlock=true;v=15;g=1.28;vO=0.4;hO=-18;hN=1;vN=0;tyo=1.35;mr=24;md=42;hR=0.55;vR=0.55;doEndSkillOnHit=true;onEnd=TW_Elixir_Impact_Blood} @forward{f=16;uel=false;lockpitch=true}
+    - projectile{bulletType=MOB;mob=TW_FlyingBlood;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;syo=1.35;sfo=0.6;hitNonPlayers=true;hitPlayers=false;stopAtEntity=true;stopAtBlock=true;v=15;g=1.28;vO=0.4;hO=-18;hN=1;vN=0;tyo=1.35;mr=24;md=42;hR=0.55;vR=0.55;doEndSkillOnHit=true;onEnd=TW_Elixir_Impact_Blood} @forward{f=16;uel=false;lockpitch=true}
 
 TW_Elixir_Left_Magma:
   Skills:
     - sound{sound=threadweaver:skill.elixir.slash;volume=0.8;pitch=0.88} @self
-    - projectile{bulletType=MOB;mob=TW_FlyingMagma;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;syo=1.35;sfo=0.6;hitNonPlayers=true;hitPlayers=true;stopAtEntity=true;stopAtBlock=true;v=15;g=1.28;vO=0.4;hO=-18;hN=1;vN=0;tyo=1.35;mr=24;md=42;hR=0.55;vR=0.55;doEndSkillOnHit=true;onEnd=TW_Elixir_Impact_Magma} @forward{f=16;uel=false;lockpitch=true}
+    - projectile{bulletType=MOB;mob=TW_FlyingMagma;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;syo=1.35;sfo=0.6;hitNonPlayers=true;hitPlayers=false;stopAtEntity=true;stopAtBlock=true;v=15;g=1.28;vO=0.4;hO=-18;hN=1;vN=0;tyo=1.35;mr=24;md=42;hR=0.55;vR=0.55;doEndSkillOnHit=true;onEnd=TW_Elixir_Impact_Magma} @forward{f=16;uel=false;lockpitch=true}
 
 TW_Elixir_Left_Void:
   Skills:
     - sound{sound=threadweaver:skill.elixir.slash;volume=0.8;pitch=0.82} @self
-    - projectile{bulletType=MOB;mob=TW_FlyingVoid;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;syo=1.35;sfo=0.6;hitNonPlayers=true;hitPlayers=true;stopAtEntity=true;stopAtBlock=true;v=15;g=1.28;vO=0.4;hO=-18;hN=1;vN=0;tyo=1.35;mr=24;md=42;hR=0.55;vR=0.55;doEndSkillOnHit=true;onEnd=TW_Elixir_Impact_Void} @forward{f=16;uel=false;lockpitch=true}
+    - projectile{bulletType=MOB;mob=TW_FlyingVoid;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;syo=1.35;sfo=0.6;hitNonPlayers=true;hitPlayers=false;stopAtEntity=true;stopAtBlock=true;v=15;g=1.28;vO=0.4;hO=-18;hN=1;vN=0;tyo=1.35;mr=24;md=42;hR=0.55;vR=0.55;doEndSkillOnHit=true;onEnd=TW_Elixir_Impact_Void} @forward{f=16;uel=false;lockpitch=true}
 
 TW_Elixir_Right_Ice:
   Skills:
     - sound{sound=threadweaver:skill.elixir.slash;volume=0.8;pitch=1.18} @self
-    - projectile{bulletType=MOB;mob=TW_FlyingIce;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;syo=1.35;sfo=0.6;hitNonPlayers=true;hitPlayers=true;stopAtEntity=true;stopAtBlock=true;v=15;g=1.28;vO=0.4;hO=18;hN=1;vN=0;tyo=1.35;mr=24;md=42;hR=0.55;vR=0.55;doEndSkillOnHit=true;onEnd=TW_Elixir_Impact_Ice} @forward{f=16;uel=false;lockpitch=true}
+    - projectile{bulletType=MOB;mob=TW_FlyingIce;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;syo=1.35;sfo=0.6;hitNonPlayers=true;hitPlayers=false;stopAtEntity=true;stopAtBlock=true;v=15;g=1.28;vO=0.4;hO=18;hN=1;vN=0;tyo=1.35;mr=24;md=42;hR=0.55;vR=0.55;doEndSkillOnHit=true;onEnd=TW_Elixir_Impact_Ice} @forward{f=16;uel=false;lockpitch=true}
 
 TW_Elixir_Right_Blood:
   Skills:
     - sound{sound=threadweaver:skill.elixir.slash;volume=0.8;pitch=0.95} @self
-    - projectile{bulletType=MOB;mob=TW_FlyingBlood;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;syo=1.35;sfo=0.6;hitNonPlayers=true;hitPlayers=true;stopAtEntity=true;stopAtBlock=true;v=15;g=1.28;vO=0.4;hO=18;hN=1;vN=0;tyo=1.35;mr=24;md=42;hR=0.55;vR=0.55;doEndSkillOnHit=true;onEnd=TW_Elixir_Impact_Blood} @forward{f=16;uel=false;lockpitch=true}
+    - projectile{bulletType=MOB;mob=TW_FlyingBlood;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;syo=1.35;sfo=0.6;hitNonPlayers=true;hitPlayers=false;stopAtEntity=true;stopAtBlock=true;v=15;g=1.28;vO=0.4;hO=18;hN=1;vN=0;tyo=1.35;mr=24;md=42;hR=0.55;vR=0.55;doEndSkillOnHit=true;onEnd=TW_Elixir_Impact_Blood} @forward{f=16;uel=false;lockpitch=true}
 
 TW_Elixir_Right_Magma:
   Skills:
     - sound{sound=threadweaver:skill.elixir.slash;volume=0.8;pitch=0.88} @self
-    - projectile{bulletType=MOB;mob=TW_FlyingMagma;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;syo=1.35;sfo=0.6;hitNonPlayers=true;hitPlayers=true;stopAtEntity=true;stopAtBlock=true;v=15;g=1.28;vO=0.4;hO=18;hN=1;vN=0;tyo=1.35;mr=24;md=42;hR=0.55;vR=0.55;doEndSkillOnHit=true;onEnd=TW_Elixir_Impact_Magma} @forward{f=16;uel=false;lockpitch=true}
+    - projectile{bulletType=MOB;mob=TW_FlyingMagma;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;syo=1.35;sfo=0.6;hitNonPlayers=true;hitPlayers=false;stopAtEntity=true;stopAtBlock=true;v=15;g=1.28;vO=0.4;hO=18;hN=1;vN=0;tyo=1.35;mr=24;md=42;hR=0.55;vR=0.55;doEndSkillOnHit=true;onEnd=TW_Elixir_Impact_Magma} @forward{f=16;uel=false;lockpitch=true}
 
 TW_Elixir_Right_Void:
   Skills:
     - sound{sound=threadweaver:skill.elixir.slash;volume=0.8;pitch=0.82} @self
-    - projectile{bulletType=MOB;mob=TW_FlyingVoid;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;syo=1.35;sfo=0.6;hitNonPlayers=true;hitPlayers=true;stopAtEntity=true;stopAtBlock=true;v=15;g=1.28;vO=0.4;hO=18;hN=1;vN=0;tyo=1.35;mr=24;md=42;hR=0.55;vR=0.55;doEndSkillOnHit=true;onEnd=TW_Elixir_Impact_Void} @forward{f=16;uel=false;lockpitch=true}
+    - projectile{bulletType=MOB;mob=TW_FlyingVoid;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;syo=1.35;sfo=0.6;hitNonPlayers=true;hitPlayers=false;stopAtEntity=true;stopAtBlock=true;v=15;g=1.28;vO=0.4;hO=18;hN=1;vN=0;tyo=1.35;mr=24;md=42;hR=0.55;vR=0.55;doEndSkillOnHit=true;onEnd=TW_Elixir_Impact_Void} @forward{f=16;uel=false;lockpitch=true}
 
 
 TW_Elixir_Impact_Ice:
   Skills:
-    - mxVfx{model=tw_vfx_eldritch_elixirs;anim=burst_cyan_ice;duration=20;scale=1.15;glow=true;glowColor=#BAE8D6;fallbackParticle=SNOWFLAKE} @origin
+    - mxVfx{model=tw_vfx_eldritch_elixirs;anim=burst_cyan_ice;duration=20;scale=1.85;glow=true;glowColor=#BAE8D6;fallbackParticle=SNOWFLAKE} @origin
     - sound{sound=threadweaver:skill.elixir.glass_shatter;volume=0.95;pitch=1.15} @origin
     - mxSkill{skill=TW_Elixir_ZoneTick_Ice} @origin
     - skill{s=TW_Crucible_CheckElixirCombo;sync=true} @MobsNearOrigin{types=TW_Crucible;r=2.5;targetarmorstands=true}
@@ -262,12 +268,12 @@ TW_Elixir_ZoneTick_Ice:
   Skills:
     - mxParticle{particle=SNOWFLAKE;count=18;spread=1.8;speed=0.05} @origin
     - mxDamage{amount=6 + <caster.var.tw_thread|0> * 0.6;element=ICE;tags=threadweaver,elixir_ice} @mxEntitiesInRadius{r=3.8;cond=isLiving AND !isCaster AND !type:ARMOR_STAND}
-    - mxPotion{type=SLOWNESS;duration=40;level=2} @mxEntitiesInRadius{r=3.8;cond=isLiving AND !isCaster AND !type:ARMOR_STAND}
+    - mxPotion{type=SLOWNESS;duration=40;level=2;excludeCaster=true} @mxEntitiesInRadius{r=3.8;cond=isLiving AND !isCaster AND !type:ARMOR_STAND}
     - skill{s=TW_CrowHex_CheckDetonate;sync=true} @mxEntitiesInRadius{r=3.8;cond=isLiving AND !isCaster AND !type:ARMOR_STAND}
 
 TW_Elixir_Impact_Blood:
   Skills:
-    - mxVfx{model=tw_vfx_eldritch_elixirs;anim=burst_red_blood;duration=18;scale=1.15;glow=true;glowColor=#C31B2B;fallbackParticle=CRIMSON_SPORE} @origin
+    - mxVfx{model=tw_vfx_eldritch_elixirs;anim=burst_red_blood;duration=18;scale=1.85;glow=true;glowColor=#C31B2B;fallbackParticle=CRIMSON_SPORE} @origin
     - sound{sound=threadweaver:skill.elixir.glass_shatter;volume=0.95;pitch=0.92} @origin
     - mxSkill{skill=TW_Elixir_ZoneTick_Blood} @origin
     - skill{s=TW_Crucible_CheckElixirCombo;sync=true} @MobsNearOrigin{types=TW_Crucible;r=2.5;targetarmorstands=true}
@@ -285,7 +291,7 @@ TW_Elixir_ZoneTick_Blood:
 
 TW_Elixir_Impact_Magma:
   Skills:
-    - mxVfx{model=tw_vfx_eldritch_elixirs;anim=burst_orange_magma;duration=18;scale=1.2;glow=true;glowColor=#ED7C2B;fallbackParticle=LAVA} @origin
+    - mxVfx{model=tw_vfx_eldritch_elixirs;anim=burst_orange_magma;duration=18;scale=2.0;glow=true;glowColor=#ED7C2B;fallbackParticle=LAVA} @origin
     - sound{sound=threadweaver:skill.elixir.glass_shatter;volume=0.95;pitch=0.86} @origin
     - mxSkill{skill=TW_Elixir_ZoneTick_Magma} @origin
     - skill{s=TW_Crucible_CheckMagmaCombo;sync=true} @MobsNearOrigin{types=TW_Crucible;r=2.5;targetarmorstands=true}
@@ -302,7 +308,7 @@ TW_Elixir_ZoneTick_Magma:
 
 TW_Elixir_Impact_Void:
   Skills:
-    - mxVfx{model=tw_vfx_eldritch_elixirs;anim=burst_void_hex;duration=19;scale=1.18;glow=true;glowColor=#9B5DE5;fallbackParticle=PORTAL} @origin
+    - mxVfx{model=tw_vfx_eldritch_elixirs;anim=burst_void_hex;duration=19;scale=1.85;glow=true;glowColor=#9B5DE5;fallbackParticle=PORTAL} @origin
     - sound{sound=threadweaver:skill.elixir.glass_shatter;volume=0.95;pitch=0.78} @origin
     - mxSkill{skill=TW_Elixir_ZoneTick_Void} @origin
     - skill{s=TW_Crucible_CheckElixirCombo;sync=true} @MobsNearOrigin{types=TW_Crucible;r=2.5;targetarmorstands=true}
@@ -315,8 +321,8 @@ TW_Elixir_ZoneTick_Void:
   Skills:
     - mxParticle{particle=WITCH;count=18;spread=1.8;speed=0.06} @origin
     - mxDamage{amount=7 + <caster.var.tw_thread|0> * 0.9;element=VOID;tags=threadweaver,elixir_void} @mxEntitiesInRadius{r=3.8;cond=isLiving AND !isCaster AND !type:ARMOR_STAND}
-    - mxPotion{type=WEAKNESS;duration=50;level=1} @mxEntitiesInRadius{r=3.8;cond=isLiving AND !isCaster AND !type:ARMOR_STAND}
-    - mxPotion{type=WITHER;duration=40;level=1} @mxEntitiesInRadius{r=3.8;cond=isLiving AND !isCaster AND !type:ARMOR_STAND}
+    - mxPotion{type=WEAKNESS;duration=50;level=1;excludeCaster=true} @mxEntitiesInRadius{r=3.8;cond=isLiving AND !isCaster AND !type:ARMOR_STAND}
+    - mxPotion{type=WITHER;duration=40;level=1;excludeCaster=true} @mxEntitiesInRadius{r=3.8;cond=isLiving AND !isCaster AND !type:ARMOR_STAND}
     - skill{s=TW_CrowHex_CheckDetonate;sync=true} @mxEntitiesInRadius{r=3.8;cond=isLiving AND !isCaster AND !type:ARMOR_STAND}
 
 # ------------------------------------------------------------------------------
@@ -324,8 +330,6 @@ TW_Elixir_ZoneTick_Void:
 #    SPELL CIRCLE COMBO: unfolds giant back wings + barrage + ground impale!
 # ------------------------------------------------------------------------------
 TW_Doomspike_Cast:
-  Conditions:
-    - mxExpr{expr=<caster.var.tw_thread|0> >= 1}
   Skills:
     - mxSkill{skill=TW_Passive_SpendThread} @self
     - mxMath{var=tw_ds_empowered;scope=caster;type=int;expr=0} @self
@@ -335,16 +339,16 @@ TW_Doomspike_Cast:
 TW_Doomspike_TryEmpoweredCast:
   Conditions:
     - mxHasAura{name=tw_spell_circle_active}
-    - mxExpr{expr=(<caster.x> - <caster.var.tw_circle_x|0>) * (<caster.x> - <caster.var.tw_circle_x|0>) + (<caster.z> - <caster.var.tw_circle_z|0>) * (<caster.z> - <caster.var.tw_circle_z|0>) <= 36}
+    - mxExpr{expr=(<caster.x> - <caster.var.tw_circle_x|0>) * (<caster.x> - <caster.var.tw_circle_x|0>) + (<caster.z> - <caster.var.tw_circle_z|0>) * (<caster.z> - <caster.var.tw_circle_z|0>) <= 81}
   Skills:
     - mxMath{var=tw_ds_empowered;scope=caster;type=int;expr=1} @self
-    - mxVfx{model=tw_vfx_circle_wings;anim=unfold;duration=10;scale=1.2;follow=true;up=0.9;glow=true;glowColor=#C20835;fallbackParticle=CRIMSON_SPORE} @self
+    - mxVfx{model=tw_vfx_circle_wings;anim=unfold;duration=10;scale=1.25;follow=true;up=1.0;slot=tw_circle_wings;glow=true;glowColor=#C20835;fallbackParticle=CRIMSON_SPORE} @self
     - mxAura{name=tw_circle_wings_aura;duration=80;interval=40;onTickSkill=TW_CircleWings_HoverTick} @self
     - mxSkill{skill=TW_Doomspike_EmpoweredBarrage} @self
 
 TW_CircleWings_HoverTick:
   Skills:
-    - mxVfx{model=tw_vfx_circle_wings;anim=hover_loop;duration=40;scale=1.2;follow=true;up=0.9;glow=true;glowColor=#C20835;fallbackParticle=CRIMSON_SPORE} @self
+    - mxVfx{model=tw_vfx_circle_wings;anim=hover_loop;duration=40;scale=1.25;follow=true;up=1.0;slot=tw_circle_wings;glow=true;glowColor=#C20835;fallbackParticle=CRIMSON_SPORE} @self
 
 TW_Doomspike_ArmBase:
   Conditions:
@@ -352,23 +356,24 @@ TW_Doomspike_ArmBase:
   Skills:
     - mxMath{var=tw_doomspike_charges;scope=caster;type=int;expr=3} @self
     - mxAura{name=tw_doomspike_armed;duration=160;interval=20;onEndSkill=TW_Doomspike_ClearCharges} @self
-    - mxVfx{model=tw_vfx_doomspike;anim=summon_ready;duration=140;scale=1.0;follow=true;up=1.35;glow=true;glowColor=#C20835;fallbackParticle=CRIMSON_SPORE} @self
+    - mxVfx{model=tw_vfx_doomspike;anim=summon_ready;duration=140;scale=1.15;follow=true;up=1.35;slot=tw_doomspike_ready;glow=true;glowColor=#C20835;fallbackParticle=CRIMSON_SPORE} @self
     - sound{sound=threadweaver:skill.doomspike.windup;volume=0.95;pitch=1.0} @self
     - mxParticle{particle=CRIMSON_SPORE;count=16;spread=0.8;speed=0.06} @self
 
 TW_Doomspike_LaunchSingle:
   Skills:
     - mxMath{var=tw_doomspike_charges;scope=caster;type=int;expr=max(0, <caster.var.tw_doomspike_charges|0> - 1)} @self
+    - mxVfx{model=tw_vfx_doomspike;anim=launch_burst;duration=14;scale=1.2;forward=1.2;up=1.35;usePitch=true;glow=true;glowColor=#C20835;fallbackParticle=FLAME} @self
     - sound{sound=threadweaver:skill.doomspike.slash;volume=1.0;pitch=1.05} @self
-    - projectile{bulletType=MOB;mob=TW_FlyingSpike;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;syo=1.35;sfo=0.6;hitNonPlayers=true;hitPlayers=true;stopAtEntity=true;stopAtBlock=true;v=55;mr=30;hR=0.95;vR=0.95;onHit=TW_Doomspike_Hit} @forward{f=28;uel=true;lockpitch=false}
+    - projectile{bulletType=MOB;mob=TW_FlyingSpike;bulletYOffset=0;bulletForwardOffset=0;bulletMatchDirection=true;deathDelay=0;interval=1;syo=1.35;sfo=0.6;hitNonPlayers=true;hitPlayers=false;stopAtEntity=true;stopAtBlock=true;v=48;mr=30;hR=0.95;vR=0.95;onHit=TW_Doomspike_Hit} @forward{f=28;uel=true;lockpitch=false}
 
 TW_Doomspike_Hit:
   Skills:
-    - mxDamage{amount=18 + <caster.var.tw_thread|0> * 1.5;element=VOID;ignoreArmor=true;critChance=0.22;critMultiplier=1.75;tags=threadweaver,doomspike}
-    - throw{velocity=5;velocityY=2}
-    - sound{sound=threadweaver:skill.doomspike.impact;volume=1.0;pitch=0.95}
-    - mxParticle{particle=CRIT;count=16;spread=0.45;speed=0.14}
-    - skill{s=TW_CrowHex_CheckDetonate;sync=true}
+    - mxDamage{amount=18 + <caster.var.tw_thread|0> * 1.5;element=VOID;ignoreArmor=true;critChance=0.22;critMultiplier=1.75;tags=threadweaver,doomspike} @target
+    - throw{velocity=5;velocityY=2} @target
+    - sound{sound=threadweaver:skill.doomspike.impact;volume=1.0;pitch=0.95} @target
+    - mxParticle{particle=CRIT;count=16;spread=0.45;speed=0.14} @target
+    - skill{s=TW_CrowHex_CheckDetonate;sync=true} @target
 
 TW_Doomspike_ClearCharges:
   Skills:
@@ -392,7 +397,7 @@ TW_Doomspike_EmpoweredShot:
 
 TW_Doomspike_GroundImpale:
   Skills:
-    - mxVfx{model=tw_vfx_doomspike;anim=ground_impale;duration=16;scale=1.15;glow=true;glowColor=#C20835;fallbackParticle=CRIMSON_SPORE} @target
+    - mxVfx{model=tw_vfx_doomspike;anim=ground_impale;duration=16;scale=1.5;glow=true;glowColor=#C20835;fallbackParticle=CRIMSON_SPORE} @target
     - sound{sound=threadweaver:skill.doomspike.impact;volume=0.9;pitch=0.9} @target
     - mxDamage{amount=12 + <caster.var.tw_thread|0> * 1.0;element=VOID;ignoreArmor=true;tags=threadweaver,doomspike_impale} @target
     - skill{s=TW_CrowHex_CheckDetonate;sync=true} @target
@@ -403,8 +408,6 @@ TW_Doomspike_GroundImpale:
 #    when struck by any Eldritch Elixir (bonus fire shockwave on Magma Elixir!).
 # ------------------------------------------------------------------------------
 TW_AbyssalCrucible_Router:
-  Conditions:
-    - mxExpr{expr=<caster.var.tw_thread|0> >= 1}
   Skills:
     - mxSkill{skill=TW_Passive_SpendThread} @self
     - mxMath{var=tw_rmb_handled;scope=caster;type=int;expr=0} @self
@@ -414,7 +417,7 @@ TW_AbyssalCrucible_Router:
 TW_AbyssalCrucible_TryOuterGod:
   Conditions:
     - mxHasAura{name=tw_spell_circle_active}
-    - mxExpr{expr=(<caster.x> - <caster.var.tw_circle_x|0>) * (<caster.x> - <caster.var.tw_circle_x|0>) + (<caster.z> - <caster.var.tw_circle_z|0>) * (<caster.z> - <caster.var.tw_circle_z|0>) <= 36}
+    - mxExpr{expr=(<caster.x> - <caster.var.tw_circle_x|0>) * (<caster.x> - <caster.var.tw_circle_x|0>) + (<caster.z> - <caster.var.tw_circle_z|0>) * (<caster.z> - <caster.var.tw_circle_z|0>) <= 81}
   Skills:
     - mxMath{var=tw_rmb_handled;scope=caster;type=int;expr=1} @self
     - mxSkill{skill=TW_OuterGod_Cast} @self
@@ -429,13 +432,13 @@ TW_Crucible_Summon:
 TW_Crucible_Setup:
   Skills:
     - mxAura{name=tw_crucible_marker;duration=108;interval=20} @self
-    - mxVfx{model=tw_vfx_abyssal_crucible;anim=summon;duration=9;scale=1.1;glow=true;glowColor=#A87A7C;fallbackParticle=PORTAL} @self
+    - mxVfx{model=tw_vfx_abyssal_crucible;anim=summon;duration=9;scale=1.65;glow=true;glowColor=#A87A7C;fallbackParticle=PORTAL} @self
     - delay 9
-    - mxVfx{model=tw_vfx_abyssal_crucible;anim=pull_loop;duration=40;scale=1.1;glow=true;glowColor=#A87A7C;fallbackParticle=WITCH} @self
+    - mxVfx{model=tw_vfx_abyssal_crucible;anim=pull_loop;duration=40;scale=1.65;glow=true;glowColor=#A87A7C;fallbackParticle=WITCH} @self
     - delay 40
-    - mxVfx{model=tw_vfx_abyssal_crucible;anim=pull_loop;duration=40;scale=1.1;glow=true;glowColor=#A87A7C;fallbackParticle=WITCH} @self
+    - mxVfx{model=tw_vfx_abyssal_crucible;anim=pull_loop;duration=40;scale=1.65;glow=true;glowColor=#A87A7C;fallbackParticle=WITCH} @self
     - delay 40
-    - mxVfx{model=tw_vfx_abyssal_crucible;anim=pull_loop;duration=21;scale=1.1;glow=true;glowColor=#A87A7C;fallbackParticle=WITCH} @self
+    - mxVfx{model=tw_vfx_abyssal_crucible;anim=pull_loop;duration=21;scale=1.65;glow=true;glowColor=#A87A7C;fallbackParticle=WITCH} @self
 
 TW_Crucible_PullTick:
   Skills:
@@ -447,14 +450,14 @@ TW_Crucible_GroundSlam:
     - sound{sound=threadweaver:skill.crucible.impact;volume=0.85;pitch=0.88} @self
     - mxParticle{particle=CRIMSON_SPORE;count=22;spread=2.5;speed=0.08} @self
     - mxDamage{amount=8;element=VOID;tags=threadweaver,crucible_slam} @mxEntitiesInRadius{r=6.5;cond=isLiving AND !isCaster AND !type:ARMOR_STAND AND !isPlayer}
-    - mxPotion{type=SLOWNESS;duration=25;level=1} @mxEntitiesInRadius{r=6.5;cond=isLiving AND !isCaster AND !type:ARMOR_STAND AND !isPlayer}
+    - mxPotion{type=SLOWNESS;duration=25;level=1;excludeCaster=true} @mxEntitiesInRadius{r=6.5;cond=isLiving AND !isCaster AND !type:ARMOR_STAND AND !isPlayer}
 
 TW_Crucible_CheckElixirCombo:
   TargetConditions:
     - mxHasAura{name=tw_crucible_marker}
   Skills:
     - mxRemoveAura{name=tw_crucible_marker}
-    - mxVfx{model=tw_vfx_abyssal_crucible;anim=elixir_detonate;duration=18;scale=1.4;glow=true;glowColor=#ED7C2B;fallbackParticle=EXPLOSION}
+    - mxVfx{model=tw_vfx_abyssal_crucible;anim=elixir_detonate;duration=18;scale=2.0;glow=true;glowColor=#ED7C2B;fallbackParticle=EXPLOSION}
     - sound{sound=threadweaver:skill.crucible.combo_detonate;volume=1.15;pitch=1.0}
     - mxParticle{particle=LAVA;count=36;spread=2.4;speed=0.18}
     - mxSkill{skill=TW_Crucible_ElixirComboAoE;origin=TARGET} @target
@@ -470,7 +473,7 @@ TW_Crucible_CheckMagmaCombo:
     - mxHasAura{name=tw_crucible_marker}
   Skills:
     - mxRemoveAura{name=tw_crucible_marker}
-    - mxVfx{model=tw_vfx_abyssal_crucible;anim=elixir_detonate;duration=18;scale=1.6;glow=true;glowColor=#FF7B29;fallbackParticle=EXPLOSION}
+    - mxVfx{model=tw_vfx_abyssal_crucible;anim=elixir_detonate;duration=18;scale=2.3;glow=true;glowColor=#FF7B29;fallbackParticle=EXPLOSION}
     - sound{sound=threadweaver:skill.crucible.combo_detonate;volume=1.25;pitch=0.92}
     - mxParticle{particle=FLAME;count=48;spread=2.8;speed=0.22}
     - mxParticle{particle=LAVA;count=28;spread=2.2;speed=0.18}
@@ -493,8 +496,6 @@ TW_Crucible_Despawn:
 #    Saves temporary (tw_circle_x, y, z) in VariableStore (no pins.yml pollution).
 # ------------------------------------------------------------------------------
 TW_SpellCircle_Cast:
-  Conditions:
-    - mxExpr{expr=<caster.var.tw_thread|0> >= 1}
   Skills:
     - mxSkill{skill=TW_Passive_SpendThread} @self
     - mxMath{var=tw_circle_x;scope=caster;type=double;expr=<caster.x>} @self
@@ -508,11 +509,11 @@ TW_SpellCircle_Cast:
 TW_SpellCircle_AnchorInit:
   Skills:
     # 34 model units * 2.824 / 16 = 6 blocks. Stay at the original cast point.
-    - mxVfx{model=tw_vfx_spell_circle;anim=unfold;duration=13;scale=2.824;glow=true;glowColor=#C20835;fallbackParticle=END_ROD} @self
+    - mxVfx{model=tw_vfx_spell_circle;anim=unfold;duration=13;scale=4.2;glow=true;glowColor=#C20835;fallbackParticle=END_ROD} @self
     - delay 13
-    - mxVfx{model=tw_vfx_spell_circle;anim=active_loop;duration=207;scale=2.824;glow=true;glowColor=#C20835;fallbackParticle=CRIMSON_SPORE} @self
+    - mxVfx{model=tw_vfx_spell_circle;anim=active_loop;duration=207;scale=4.2;glow=true;glowColor=#C20835;fallbackParticle=CRIMSON_SPORE} @self
     - delay 207
-    - mxVfx{model=tw_vfx_spell_circle;anim=fade;duration=9;scale=2.824;glow=true;glowColor=#8A0A28;fallbackParticle=SMOKE} @self
+    - mxVfx{model=tw_vfx_spell_circle;anim=fade;duration=9;scale=4.2;glow=true;glowColor=#8A0A28;fallbackParticle=SMOKE} @self
 
 TW_SpellCircle_Fade:
   Skills:
@@ -527,31 +528,31 @@ TW_SpellCircle_Fade:
 TW_OuterGod_Cast:
   Skills:
     - sound{sound=threadweaver:skill.outer_god.windup;volume=1.1;pitch=0.9} @self
-    - summon{type=TW_OuterGodAnchor;amount=1;radius=0} @self
+    - summon{type=TW_OuterGodAnchor;amount=1;radius=0} @forward{f=4.5;lockpitch=true;uel=false}
 
 TW_OuterGod_AnchorSequence:
   Skills:
-    - mxVfx{model=tw_vfx_outer_god;anim=summon_unfold;duration=22;scale=2.9;glow=true;glowColor=#C9828B;fallbackParticle=PORTAL} @self
+    - mxVfx{model=tw_vfx_outer_god;anim=summon_unfold;duration=22;scale=2.55;glow=true;glowColor=#C9828B;fallbackParticle=PORTAL} @self
     - mxParticle{particle=SQUID_INK;count=32;spread=4.5;speed=0.08} @self
     - delay 22
-    - mxVfx{model=tw_vfx_outer_god;anim=ritual_channel;duration=40;scale=2.9;glow=true;glowColor=#EEB8B8;fallbackParticle=PORTAL} @self
+    - mxVfx{model=tw_vfx_outer_god;anim=ritual_channel;duration=40;scale=2.55;glow=true;glowColor=#EEB8B8;fallbackParticle=PORTAL} @self
     - mxSkill{skill=TW_OuterGod_RitualPulse} @self
     - delay 20
     - mxSkill{skill=TW_OuterGod_RitualPulse} @self
     - delay 20
-    - mxVfx{model=tw_vfx_outer_god;anim=ritual_channel;duration=40;scale=2.9;glow=true;glowColor=#EEB8B8;fallbackParticle=WITCH} @self
+    - mxVfx{model=tw_vfx_outer_god;anim=ritual_channel;duration=40;scale=2.55;glow=true;glowColor=#EEB8B8;fallbackParticle=WITCH} @self
     - mxSkill{skill=TW_OuterGod_RitualPulse} @self
     - delay 20
     - mxSkill{skill=TW_OuterGod_RitualPulse} @self
     - delay 20
-    - mxVfx{model=tw_vfx_outer_god;anim=final_slam_blast;duration=22;scale=2.9;glow=true;glowColor=#FF9AB0;fallbackParticle=EXPLOSION} @self
+    - mxVfx{model=tw_vfx_outer_god;anim=final_slam_blast;duration=22;scale=2.55;glow=true;glowColor=#FF9AB0;fallbackParticle=EXPLOSION} @self
     - delay 7
     - mxSkill{skill=TW_OuterGod_FinalBlast} @self
 
 TW_OuterGod_RitualPulse:
   Skills:
     - pull{v=6} @mxEntitiesInRadius{r=10.5;cond=isLiving AND !isCaster AND !type:ARMOR_STAND AND !isPlayer}
-    - mxPotion{type=SLOWNESS;duration=28;level=4} @mxEntitiesInRadius{r=10.5;cond=isLiving AND !isCaster AND !type:ARMOR_STAND AND !isPlayer}
+    - mxPotion{type=SLOWNESS;duration=28;level=4;excludeCaster=true} @mxEntitiesInRadius{r=10.5;cond=isLiving AND !isCaster AND !type:ARMOR_STAND AND !isPlayer}
     - mxDamage{amount=6;element=VOID;tags=threadweaver,outer_god_tick} @mxEntitiesInRadius{r=10.5;cond=isLiving AND !isCaster AND !type:ARMOR_STAND AND !isPlayer}
     - mxParticle{particle=SQUID_INK;count=24;spread=4.2;speed=0.05} @self
     - mxParticle{particle=WITCH;count=20;spread=3.6;speed=0.06} @self

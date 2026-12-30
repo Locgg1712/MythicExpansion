@@ -60,7 +60,7 @@ EyeSealAthame:
       AttackSpeed: -2.0
 
 ThreadweaverWitchHat:
-  Id: CARVED_PUMPKIN
+  Id: PAPER
   Display: '&5&lThreadweaver Witch Hat &7[&dCosmetic&7]'
   Lore:
     - '&7Mũ phù thủy nhung đỏ rượu vang rộng vành của Outer Gods.'
@@ -73,3 +73,7 @@ ThreadweaverWitchHat:
     Head:
       Armor: 3
       ArmorToughness: 1
+  MythicExpansion:
+    Components:
+      Equippable: HEAD
+      MaxStackSize: "1"

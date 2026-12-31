@@ -42,6 +42,8 @@ weapons:
         cooldown: 8.0
         displayName: "Eldritch Ward"
         cancelInteract: true
+        releaseSkill: WS_Ward_ToggleOff
+        releaseAura: ws_ward_active
       SHIFT_LEFT_CLICK:
         skill: WS_Singularity
         cooldown: 10.0
@@ -101,6 +103,8 @@ weapons:
         cooldown: 0.0
         displayName: "Eldritch Ward"
         cancelInteract: true
+        releaseSkill: WS_Ward_ToggleOff
+        releaseAura: ws_ward_active
       SHIFT_LEFT_CLICK:
         skill: WS_Singularity
         cooldown: 0.0

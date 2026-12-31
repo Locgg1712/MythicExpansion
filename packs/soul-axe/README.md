@@ -1,5 +1,7 @@
 # Soul Axe — Anime RPG Class Pack (MythicMobs Free + MythicExpansion + BetterModel)
 
+Xem [hướng dẫn khắc phục và kiểm thử trên Paper](KHAC_PHUC.md) để chọn JAR hỗ trợ đẩy lùi theo hướng từ người chơi tới mục tiêu.
+
 Bộ class pack **Soul Axe (`Phantom Reaper`)** được xây dựng hoàn toàn nguyên bản (clean-room) theo phong cách **Spectral Emerald-Mint + Pitch-Black Ink** — chạy 100% trên **MythicMobs Free + MythicExpansion `v3.3.1-mc.26.x` + BetterModel (MIT)**, **không cần** MythicMobs Premium, ModelEngine, MMOItems hay MythicLib.
 
 Hỗ trợ song song cả **2 chế độ hiển thị vũ khí 3D**:
@@ -23,11 +25,11 @@ Hỗ trợ song song cả **2 chế độ hiển thị vũ khí 3D**:
 
 | Thao tác | Kỹ năng | Hiệu ứng chính | VFX BetterModel | Cooldown |
 |---|---|---|---|---|
-| **Passive / Giữ Shift (12 ticks)** | **Soul Resonance** | Kích hoạt aura `soul_resonance` (hấp thụ `absorb=10`, sáng viền `#1AE5A0`). Khi nhận đòn tích đủ **5 stack** `soul_resonance_stack` → tiêu hao stack, cấp **Resistance + Speed** (`100t`), nổ sóng trụ xung kích bán kính `5.5` block (`14 + lvl×0.9` SOUL), gây **Slowness** (`60t`) + đẩy lùi | `soul_axe_vfx_resonance` (`orbit_idle` 20t loop / `shockwave_burst` 16t) | `0.8s` (burst CD `40t`) |
-| **LMB** | **Reaper Cleave** | Combo 3 nhịp (cửa sổ `40t`): 2 nhát chém cong lưỡi liềm mượt phải/trái (`10 + lvl×0.6` SOUL, bán kính `4.2–4.4`) → nhịp 3 bổ dọc + nứt đất (`22 + lvl×1.25` SOUL, bán kính `5.0`) | `soul_axe_vfx_slash` (`cleave_wide_r`, `cleave_wide_l`, `cleave_overhead`) + `soul_axe_vfx_ground` (`fissure_slam`) | `0.45s` |
+| **Passive / Giữ Shift (12 ticks)** | **Soul Resonance** | Kích hoạt aura `soul_resonance` (hiệu ứng `GLOW`, không hấp thụ sát thương). Khi nhận đòn tích đủ **5 stack** `soul_resonance_stack` → tiêu hao stack, cấp **Resistance + Speed** (`100t`), nổ sóng trụ xung kích bán kính `5.5` block (`14 + lvl×0.9` SOUL), gây **Slowness** (`60t`) + đẩy lùi | `soul_axe_vfx_resonance` (`orbit_idle` 20t loop / `shockwave_burst` 16t) | `0.8s` (burst CD `40t`) |
+| **LMB** | **Reaper Cleave** | Combo 3 nhịp (cửa sổ `40t`): 2 nhát chém cong lưỡi liềm mượt phải/trái (`10 + lvl×0.6` SOUL, bán kính lần lượt `4.8` và `5.0`) → nhịp 3 bổ dọc + nứt đất (`22 + lvl×1.25` SOUL, bán kính `5.4`) | `soul_axe_vfx_slash` (`cleave_wide_r`, `cleave_wide_l`, `cleave_overhead`) + `soul_axe_vfx_ground` (`fissure_slam`) | `0.45s` |
 | **RMB** | **Grave Leap** | Nhảy tới bổ dọc tạo vết nứt (`18 + lvl×1.1` SOUL, hất nhẹ, bán kính `5.6`) → nối tiếp `6t` sau bằng nhát chém ngang diện rộng (`16 + lvl×1.0` SOUL, bán kính `6.0`) | `soul_axe_vfx_slash` (`cleave_overhead`, `cleave_followup_wide`) + `soul_axe_vfx_ground` (`fissure_slam`) | `5.0s` |
 | **Double Shift** (`350ms`) | **Soul Crusher** | Nhảy cao bổ xuống → phun gai 2 pha (vòng gai vương miện + rừng gai dọc cao), nổ **3 nhịp sát thương** hình trụ (`r=5.8, h=5.0`, xuyên giáp, `13 + hit×2 + lvl×0.75` SOUL mỗi nhịp) | `soul_axe_vfx_crusher` (`spike_eruption` 24t) | `7.0s` |
-| **Shift + LMB** | **Wraith Rush** | Lướt nhanh về trước (`forward=2.25`) để lại vệt gai lưng + tia mảnh, tung liên hoàn **4 nhát chém** cách nhau `3t` (`11 + lvl×0.65` SOUL/nhát, bán kính `3.8`) | `soul_axe_vfx_wraith` (`rush_spike_wake` 16t) + `soul_axe_vfx_slash` | `6.0s` |
+| **Shift + LMB** | **Wraith Rush** | Lướt nhanh về trước (`forward=1.15`) để lại vệt gai lưng + tia mảnh, tung liên hoàn **4 nhát chém** cách nhau `3t` (`11 + lvl×0.65` SOUL/nhát, bán kính `4.8` ở ba nhát đầu, `5.2` ở nhát cuối) | `soul_axe_vfx_wraith` (`rush_spike_wake` 16t) + `soul_axe_vfx_slash` | `6.0s` |
 | **Shift + RMB** | **Dragon's Requiem** *(Ultimate)* | Bật cao cùng Rồng Linh Hồn cel-shaded lao xuống đất đúng `hit_tick=18` → 2 tầng sóng xung kích bát giác + cột xoáy + hố nứt mạng nhện khổng lồ (`58 + lvl×3.2` VOID xuyên giáp, bán kính `9.5`, Slowness `80t`, đẩy lùi) | `soul_axe_vfx_dragon` (`dragon_dive` 40t) + `soul_axe_vfx_ground` (`requiem_crater`) | `20.0s` |
 
 > **Phiên bản test không hồi chiêu:** `SoulAxe_NoCool` (`cooldown: 0.0` cho cả 6 trigger).
@@ -60,7 +62,7 @@ packs/soul-axe/
 
 1. **Cài plugin nền:**
    - MythicMobs Free (khuyến nghị `5.x` / `5.14+` tương thích Paper `1.21.4–26.x`)
-   - Copy [`build/libs/MythicExpansion-3.3.1-mc.26.x.jar`](../../build/libs/MythicExpansion-3.3.1-mc.26.x.jar) → `plugins/`
+   - Với Paper 26.x, dùng JDK 25 chạy `./gradlew jar` trên [main](https://github.com/Locgg1712/MythicExpansion/tree/main) có hỗ trợ `AWAY`. Chép JAR từ `build/libs/` vào `plugins/`. Với Paper 1.21, kiểm tra hỗ trợ `AWAY` trên nhánh Java 21 trước khi dùng.
    - *(Khuyến nghị)* **BetterModel** (MIT) → `plugins/` để hiển thị đầy đủ 6 VFX `.bbmodel`.
 2. **Copy cấu hình MythicExpansion:**
    - `packs/soul-axe/MythicExpansion/weapons/soul_axe.yml` → `plugins/MythicExpansion/weapons/`

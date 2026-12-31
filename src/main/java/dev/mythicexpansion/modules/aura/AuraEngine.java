@@ -917,7 +917,11 @@ public final class AuraEngine {
                 boolean terminateMatched = checkTerminate(aura, entity);
                 TickOutcome outcome = evaluateTick(aura, now, terminateMatched);
                 if (outcome != TickOutcome.CONTINUE) {
-                    inner.remove();
+                    // Atomic CAS remove prevents double onEndSkill when an earlier sibling's
+                    // onEndSkill triggers getActiveAura() lazy-expiry on this same aura.
+                    if (!entry.getValue().remove(aura.config.name(), aura)) {
+                        continue;
+                    }
                     revertComponents(aura);
                     String endSkill = (outcome == TickOutcome.TERMINATED && !aura.config.onTerminateSkill().isBlank())
                             ? aura.config.onTerminateSkill()

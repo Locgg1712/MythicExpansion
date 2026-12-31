@@ -396,4 +396,63 @@ class WeaponEarlyReleaseContractTest {
             assertEquals(4 - busy, free, "mask=" + Integer.toBinaryString(mask));
         }
     }
+
+    @Test
+    void simultaneousExpiryReentrantReadFiresEachOnEndStrictlyOnce() throws Exception {
+        AtomicLong clock = new AtomicLong(1_000L);
+        List<String> fired = new ArrayList<>();
+        UUID pid = UUID.randomUUID();
+        Player player = fakePlayer(pid, "Alice");
+        when(player.isValid()).thenReturn(true);
+        when(player.isDead()).thenReturn(false);
+        Server server = mock(Server.class);
+        SkillMetadata meta = mock(SkillMetadata.class);
+        when(meta.deepClone()).thenReturn(meta);
+
+        AuraEngine[] holder = new AuraEngine[1];
+        MetaSkillParameterService svc = mock(MetaSkillParameterService.class);
+        Mockito.doAnswer(inv -> {
+            String skill = inv.getArgument(0, String.class);
+            fired.add(skill);
+            // Simulate WS_ShieldHud_Update reading BOTH sibling auras lazily during onEndSkill
+            holder[0].hasAura(pid, "ws_s1_out");
+            holder[0].hasAura(pid, "ws_s2_out");
+            return true;
+        }).when(svc).invokeSkill(
+                Mockito.anyString(),
+                Mockito.nullable(SkillMetadata.class),
+                Mockito.nullable(AbstractEntity.class),
+                Mockito.nullable(AbstractLocation.class),
+                Mockito.anyMap(),
+                Mockito.anyBoolean(),
+                Mockito.nullable(dev.mythicexpansion.core.context.OriginSpec.class)
+        );
+        AuraEngine auraEngine = new AuraEngine(null, null, svc, clock::get);
+        holder[0] = auraEngine;
+
+        AuraEngine.AuraConfig s1 = new AuraEngine.AuraConfig(
+                "ws_s1_out", 70, 20, 1, 0, "", "", "Return1", "", "",
+                false, false, false, "", "", "", false, false,
+                Set.of(), Map.of(), "", "", "", "", "", "", "", "", 0.0, false);
+        AuraEngine.AuraConfig s2 = new AuraEngine.AuraConfig(
+                "ws_s2_out", 70, 20, 1, 0, "", "", "Return2", "", "",
+                false, false, false, "", "", "", false, false,
+                Set.of(), Map.of(), "", "", "", "", "", "", "", "", 0.0, false);
+
+        auraEngine.applyAura(pid, s1, meta, null);
+        auraEngine.applyAura(pid, s2, meta, null);
+        clock.addAndGet(3_500L);
+
+        var tickAll = AuraEngine.class.getDeclaredMethod("tickAll");
+        tickAll.setAccessible(true);
+        try (MockedStatic<Bukkit> bukkit = Mockito.mockStatic(Bukkit.class)) {
+            bukkit.when(Bukkit::getServer).thenReturn(server);
+            bukkit.when(() -> Bukkit.getEntity(pid)).thenReturn(player);
+            tickAll.invoke(auraEngine);
+        }
+
+        assertEquals(2, fired.size(), "Expected strictly 1 onEndSkill per aura, got: " + fired);
+        assertTrue(fired.contains("Return1") && fired.contains("Return2"), "fired=" + fired);
+        assertEquals(0, auraEngine.getActiveCount());
+    }
 }

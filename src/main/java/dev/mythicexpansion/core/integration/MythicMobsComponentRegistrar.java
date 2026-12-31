@@ -630,7 +630,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
             case "mxfilter", "mxtargetfilter" ->
                     event.register(new MxFilterTargeter(plugin, plugin.getSchedulerAdapter(), plugin.getTargeterConditionEvaluator(), plugin.getVariableResolver(), cfg));
             case "mxentitiesnearpin", "mxnearpin" ->
-                    event.register(new MxEntitiesNearPinTargeter(plugin, plugin.getSchedulerAdapter(), plugin.getPinEngine(), cfg));
+                    event.register(new MxEntitiesNearPinTargeter(plugin, plugin.getSchedulerAdapter(), plugin.getPinEngine(), plugin.getTargeterConditionEvaluator(), cfg));
             case "mxblocksinpinregion", "mxpinregionblocks" ->
                     event.register(new MxBlocksInPinRegionTargeter(plugin.getPinEngine(), cfg));
             default -> {}

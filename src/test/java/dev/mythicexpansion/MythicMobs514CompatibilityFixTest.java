@@ -123,4 +123,72 @@ class MythicMobs514CompatibilityFixTest {
         assertEquals("keep,me", merged.get("tag"));
         assertEquals("HP < 30%", merged.get("extra"));
     }
+
+    @Test
+    void mxEntitiesNearPinResolvesOwnerScopedPinsWithGlobalFallbackAndParsesCond() throws Exception {
+        var pinEngine = new dev.mythicexpansion.modules.pin.PinEngine(java.util.logging.Logger.getLogger("PinTest"));
+        java.util.UUID caster = java.util.UUID.randomUUID();
+        java.util.UUID other = java.util.UUID.randomUUID();
+
+        // Owner-scoped transient pin overrides global pin; global pin serves as fallback for other owners.
+        pinEngine.setLocationForOwner(null, "arena_pin", "world", 10.0, 64.0, 10.0, 0L);
+        pinEngine.setLocationForOwner(caster, "arena_pin", "world", 25.0, 70.0, 25.0, 5000L);
+        pinEngine.setLocationForOwner(caster, "combat_only", "world", 5.0, 64.0, 5.0, 5000L);
+
+        var cfgWithCond = Mockito.mock(io.lumine.mythic.api.config.MythicLineConfig.class);
+        Mockito.when(cfgWithCond.getString(ArgumentMatchers.any(String[].class), ArgumentMatchers.anyString())).thenAnswer(inv -> {
+            String[] keys = inv.getArgument(0);
+            String key = keys[0];
+            if ("pin".equals(key)) return "combat_only";
+            if ("conditions".equals(key)) return "isLiving&&!isCaster";
+            return inv.getArgument(1);
+        });
+        Mockito.when(cfgWithCond.getDouble(ArgumentMatchers.any(String[].class), ArgumentMatchers.anyDouble())).thenReturn(6.5);
+        Mockito.when(cfgWithCond.getBoolean(ArgumentMatchers.any(String[].class), ArgumentMatchers.anyBoolean())).thenAnswer(inv -> inv.getArgument(1));
+
+        var vr = new VariableResolver(ExpressionEngine.defaultEngine(), new VariableStore(), null);
+        var evaluator = new dev.mythicexpansion.modules.targeter.TargeterConditionEvaluator(vr);
+        var targeter = new dev.mythicexpansion.modules.pin.MxEntitiesNearPinTargeter(
+                null, new dev.mythicexpansion.core.scheduler.SchedulerAdapter(), pinEngine, evaluator, cfgWithCond
+        );
+
+        var resolvePin = dev.mythicexpansion.modules.pin.MxEntitiesNearPinTargeter.class.getDeclaredMethod("resolvePin", java.util.UUID.class);
+        resolvePin.setAccessible(true);
+        var isIncludeCaster = dev.mythicexpansion.modules.pin.MxEntitiesNearPinTargeter.class.getDeclaredMethod("isIncludeCaster");
+        isIncludeCaster.setAccessible(true);
+        var getConditionTree = dev.mythicexpansion.modules.pin.MxEntitiesNearPinTargeter.class.getDeclaredMethod("getConditionTree");
+        getConditionTree.setAccessible(true);
+
+        @SuppressWarnings("unchecked")
+        var casterCombat = (java.util.Optional<dev.mythicexpansion.modules.pin.PinDefinition.PinLocation>) resolvePin.invoke(targeter, caster);
+        assertTrue(casterCombat.isPresent(), "Expected owner-scoped combat_only pin to resolve for caster");
+        assertEquals(5.0, casterCombat.get().x(), 1e-6);
+
+        @SuppressWarnings("unchecked")
+        var otherCombat = (java.util.Optional<dev.mythicexpansion.modules.pin.PinDefinition.PinLocation>) resolvePin.invoke(targeter, other);
+        assertTrue(otherCombat.isEmpty(), "Expected owner-scoped combat_only pin to stay invisible to other casters");
+
+        assertEquals(false, isIncludeCaster.invoke(targeter), "Non-blank cond should default includeCaster to false");
+        assertTrue(getConditionTree.invoke(targeter) instanceof ConditionExpressionParser.ConditionNode.And);
+
+        var cfgFallback = Mockito.mock(io.lumine.mythic.api.config.MythicLineConfig.class);
+        Mockito.when(cfgFallback.getString(ArgumentMatchers.any(String[].class), ArgumentMatchers.anyString())).thenAnswer(inv -> {
+            String[] keys = inv.getArgument(0);
+            if ("pin".equals(keys[0])) return "arena_pin";
+            return inv.getArgument(1);
+        });
+        Mockito.when(cfgFallback.getDouble(ArgumentMatchers.any(String[].class), ArgumentMatchers.anyDouble())).thenReturn(8.0);
+        Mockito.when(cfgFallback.getBoolean(ArgumentMatchers.any(String[].class), ArgumentMatchers.anyBoolean())).thenAnswer(inv -> inv.getArgument(1));
+
+        var fallbackTargeter = new dev.mythicexpansion.modules.pin.MxEntitiesNearPinTargeter(
+                null, new dev.mythicexpansion.core.scheduler.SchedulerAdapter(), pinEngine, evaluator, cfgFallback
+        );
+        @SuppressWarnings("unchecked")
+        var casterArena = (java.util.Optional<dev.mythicexpansion.modules.pin.PinDefinition.PinLocation>) resolvePin.invoke(fallbackTargeter, caster);
+        @SuppressWarnings("unchecked")
+        var otherArena = (java.util.Optional<dev.mythicexpansion.modules.pin.PinDefinition.PinLocation>) resolvePin.invoke(fallbackTargeter, other);
+        assertEquals(25.0, casterArena.orElseThrow().x(), 1e-6);
+        assertEquals(10.0, otherArena.orElseThrow().x(), 1e-6);
+        assertEquals(true, isIncludeCaster.invoke(fallbackTargeter), "Blank cond should preserve includeCaster=true default");
+    }
 }

@@ -13,5 +13,7 @@ Tái dựng độc lập **Outer Gods Series: The Watcher's Shield** (*The Unbli
 1. Copy `MythicExpansion/weapons/watchers_shield.yml` → `plugins/MythicExpansion/weapons/`
 2. Copy `MythicMobs/*` → `plugins/MythicMobs/`
 3. Copy `BetterModel/models/ws_vfx_*.bbmodel` → `plugins/BetterModel/models/`
-4. Cài `resourcepack-final.zip` (Vanilla) **hoặc** giải nén `ItemsAdder.zip` vào `plugins/ItemsAdder/contents/`.
+4. Cài `resourcepack-final.zip` (Vanilla) **hoặc** giải nén `ItemsAdder.zip` vào `plugins/ItemsAdder/`. ZIP đã có thư mục `contents/`. Khi dùng ItemsAdder, cần thêm thư mục `sounds/` và `sounds.json` của namespace `watchers_shield` vào gói tài nguyên trước khi chạy `/iazip`.
 5. Chạy `/mm reload`, `/bm reload`, `/mx reload` và lấy vũ khí bằng `/mm items get WatchersShield`.
+
+Đọc [kế hoạch khắc phục và kiểm thử](KHAC_PHUC.md) trước khi triển khai. Bản mẫu còn lệch ID âm thanh, thời gian xả Ward và cách tính sát thương theo stack.

@@ -57,6 +57,21 @@ public final class WeaponRegistry {
         return weaponIdKey;
     }
 
+    public record Passive(String id, String skill, int durationTicks, boolean shadowHud, String hudFont, String hudStyle) {
+        public Passive(String id, String skill, int durationTicks) { this(id, skill, durationTicks, false, "", ""); }
+        public Passive(String id, String skill, int durationTicks, boolean shadowHud) { this(id, skill, durationTicks, shadowHud, shadowHud ? "shadowmancer:skills" : "", shadowHud ? "shadowmancer" : ""); }
+        public boolean hasHud() { return shadowHud || (hudFont != null && !hudFont.isBlank()); }
+    }
+    private final Map<String, Passive> passives = new LinkedHashMap<>();
+
+    public boolean hasPassives() {
+        return !passives.isEmpty();
+    }
+
+    public Passive passive(WeaponDefinition weapon) {
+        return passives.get(weapon.id());
+    }
+
     private String lastLoadError;
 
     public synchronized Optional<String> lastLoadError() {
@@ -65,6 +80,7 @@ public final class WeaponRegistry {
 
     public synchronized void clear() {
         byId.clear();
+        passives.clear();
         byMythicItem.clear();
         byItemsAdderId.clear();
         lastLoadError = null;
@@ -100,6 +116,7 @@ public final class WeaponRegistry {
         }
         clear();
         byId.putAll(staged.byId);
+        passives.putAll(staged.passives);
         byMythicItem.putAll(staged.byMythicItem);
         byItemsAdderId.putAll(staged.byItemsAdderId);
         return byId.size();
@@ -130,12 +147,25 @@ public final class WeaponRegistry {
             }
             WeaponDefinition def = parseDefinition(id, sec, defaultDoubleShiftMs, defaultHoldShiftTicks);
             register(def);
+            String passive = sec.getString("passive.skill", "").trim();
+            String key = sec.getString("passive.id", "").trim();
+            if (!passive.isEmpty() && !key.isEmpty()) {
+                boolean sh = sec.getBoolean("shadowHud", false);
+                String hudFont = sec.getString("hudFont", "").trim();
+                String hudStyle = sec.getString("hudStyle", "").trim();
+                if (sh && hudFont.isEmpty()) {
+                    hudFont = "shadowmancer:skills";
+                    if (hudStyle.isEmpty()) hudStyle = "shadowmancer";
+                }
+                passives.put(id, new Passive(key, passive, Math.max(10, sec.getInt("passive.durationTicks", 200)), sh, hudFont, hudStyle));
+            }
             loaded++;
         }
         return loaded;
     }
 
     public synchronized void register(WeaponDefinition definition) {
+        passives.remove(definition.id());
         byId.put(definition.id().toLowerCase(Locale.ROOT), definition);
         for (String itemId : definition.mythicItemIds()) {
             byMythicItem.put(itemId.toLowerCase(Locale.ROOT), definition);
@@ -285,9 +315,13 @@ public final class WeaponRegistry {
                 double baseCooldown = t.getDouble("cooldown", 0.0);
                 String tDisplay = t.getString("displayName", defaultSkill);
                 boolean cancelInteract = t.getBoolean("cancelInteract", true);
+                String releaseSkill = t.getString("releaseSkill", "").trim();
+                String releaseAura = t.getString("releaseAura", "").trim();
 
                 Map<String, String> formSkills = new LinkedHashMap<>();
                 Map<String, Double> formCooldowns = new LinkedHashMap<>();
+                Map<String, String> groups = new LinkedHashMap<>();
+                Map<String, String> labels = new LinkedHashMap<>();
                 ConfigurationSection formsSec = t.getConfigurationSection("forms");
                 if (formsSec != null) {
                     for (String fKey : formsSec.getKeys(false)) {
@@ -300,6 +334,11 @@ public final class WeaponRegistry {
                                 if (!sk.isBlank()) {
                                     formSkills.put(fKey, sk);
                                 }
+                                String normalized = fKey.trim().toUpperCase(Locale.ROOT);
+                                String group = fs.getString("cooldownGroup", "").trim();
+                                String label = fs.getString("displayName", "").trim();
+                                if (!group.isEmpty()) groups.put(normalized, group);
+                                if (!label.isEmpty()) labels.put(normalized, label);
                                 if (fs.contains("cooldown")) {
                                     formCooldowns.put(fKey, fs.getDouble("cooldown", baseCooldown));
                                 }
@@ -308,7 +347,8 @@ public final class WeaponRegistry {
                     }
                 }
                 bindings.put(trigOpt.get(), new WeaponSkillBinding(
-                        defaultSkill, formSkills, baseCooldown, formCooldowns, tDisplay, cancelInteract
+                        defaultSkill, formSkills, baseCooldown, formCooldowns, tDisplay, cancelInteract, groups, labels,
+                        releaseSkill, releaseAura
                 ));
             }
         }

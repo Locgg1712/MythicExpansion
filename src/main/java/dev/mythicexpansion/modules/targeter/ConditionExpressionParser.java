@@ -76,6 +76,7 @@ public final class ConditionExpressionParser {
                 || (trimmed.startsWith("'") && trimmed.endsWith("'")))) {
             trimmed = trimmed.substring(1, trimmed.length() - 1).trim();
         }
+        if (trimmed.isEmpty()) return new ConditionNode.Invalid("Empty quoted condition");
         // Strip optional surrounding MythicMobs bracket syntax: [cond1,cond2]
         if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
             trimmed = trimmed.substring(1, trimmed.length() - 1).trim();

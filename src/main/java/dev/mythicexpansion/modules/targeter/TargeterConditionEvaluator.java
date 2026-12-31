@@ -71,7 +71,7 @@ public final class TargeterConditionEvaluator {
     }
 
     private static final java.util.Set<String> ENTITY_FLAG_PREDICATES = java.util.Set.of(
-            "true", "false", "isliving", "living", "isplayer", "player", "ismob", "mob",
+            "true", "false", "isliving", "living", "isplayer", "player", "ismob", "mob", "ismonster",
             "ismythicmob", "mythicmob", "iscaster", "caster", "dead", "isdead", "stunned",
             "onground", "inwater", "onfire", "sneaking", "sprinting", "flying"
     );
@@ -224,6 +224,7 @@ public final class TargeterConditionEvaluator {
             case "isliving", "living" -> { return entity instanceof LivingEntity && !entity.isDead(); }
             case "isplayer", "player" -> { return entity instanceof Player; }
             case "ismob", "mob" -> { return entity instanceof Mob; }
+            case "ismonster" -> { return entity instanceof org.bukkit.entity.Monster; }
             case "ismythicmob", "mythicmob" -> {
                 return ctx.mythicMobCheck() != null && ctx.mythicMobCheck().test(entity);
             }

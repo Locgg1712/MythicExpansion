@@ -27,7 +27,10 @@ public final class MxWeaponCooldownPlaceholder extends AbstractMxPlaceholder {
         if (w.isEmpty()) return "0";
         Optional<WeaponTriggerType> trig = WeaponTriggerType.parse(extractArgument());
         if (trig.isEmpty()) return "0";
-        double rem = svc.weaponCooldownManager().getRemainingSeconds(player.getUniqueId(), w.get().id(), trig.get());
+        var binding = w.get().getBinding(trig.get());
+        String group = binding == null || svc.weaponSkillEngine() == null ? ""
+                : binding.cooldownGroup(svc.weaponSkillEngine().getForm(player.getUniqueId(), w.get()));
+        double rem = svc.weaponCooldownManager().getRemainingSeconds(player.getUniqueId(), w.get().id(), trig.get(), group);
         return String.format(Locale.ROOT, "%.1f", rem);
     }
 }

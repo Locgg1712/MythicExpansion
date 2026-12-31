@@ -168,9 +168,11 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         this.auraEngine = new AuraEngine(this, targeterConditionEvaluator, parameterService);
         this.auraEngine.setSchedulerAdapter(schedulerAdapter);
         this.auraEngine.setProfiler(engineProfiler);
+        this.variableResolver.setAuraEngine(this.auraEngine);
         this.projectileEngine = new ProjectileEngine(this, pluginConfig, damageEngine, targeterConditionEvaluator, parameterService);
         this.projectileEngine.setSchedulerAdapter(schedulerAdapter);
         this.projectileEngine.setProfiler(engineProfiler);
+        this.projectileEngine.setBetterModelBridge(betterModelBridge);
         this.bulletEngine = new BulletEngine(this, parameterService);
         this.bulletEngine.setSchedulerAdapter(schedulerAdapter);
         this.bulletEngine.setConditionEvaluator(targeterConditionEvaluator);
@@ -209,7 +211,10 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
                 weaponRegistry, weaponCooldownManager, variableStore, itemsAdderBridge, pluginConfig.isWeaponActionBarHud()
         );
         this.weaponSkillEngine.setLogger(getLogger());
+        this.weaponSkillEngine.configureFlight(this, schedulerAdapter);
         this.weaponSkillEngine.setSkillTraceEngine(skillTraceEngine);
+        this.weaponSkillEngine.setAuraActiveChecker(auraEngine::hasAura);
+        this.weaponSkillEngine.setAuraTerminator((pid, aura) -> auraEngine.removeAura(pid, aura, true));
         this.skillTraceEngine.setLateFailureListener(weaponSkillEngine::recordLateFailure);
         this.combatStateEngine = new dev.mythicexpansion.modules.combat.CombatStateEngine();
         this.weaponTriggerListener = new WeaponTriggerListener(this, weaponRegistry, weaponCooldownManager, weaponSkillEngine);
@@ -304,7 +309,10 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         if (betterModelBridge != null) betterModelBridge.shutdown();
         if (modelHitboxSyncEngine != null) modelHitboxSyncEngine.shutdown();
         if (weaponCooldownManager != null) weaponCooldownManager.clearAll();
-        if (weaponSkillEngine != null) weaponSkillEngine.clearAllDiagnostics();
+        if (weaponSkillEngine != null) {
+            weaponSkillEngine.cancelAllActiveReleases();
+            weaponSkillEngine.clearAllDiagnostics();
+        }
         if (skillTraceEngine != null) skillTraceEngine.clearAll();
         if (combatStateEngine != null) combatStateEngine.clearAll();
         if (commandSkillEngine != null) commandSkillEngine.clearAll();
@@ -346,6 +354,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         this.raytraceEngine.reload(pluginConfig);
         this.worldEditLimiter.reload(pluginConfig);
         this.aiAndBossEngine.reload(pluginConfig);
+        this.weaponSkillEngine.cancelAllActiveReleases();
         this.weaponSkillEngine.setActionBarHudEnabled(pluginConfig.isWeaponActionBarHud());
         loadWeapons();
         loadMenus(false);

@@ -1,12 +1,15 @@
 package dev.mythicexpansion.modules.variable;
 
 import dev.mythicexpansion.core.integration.PlaceholderApiBridge;
+import dev.mythicexpansion.modules.aura.AuraEngine;
 import dev.mythicexpansion.modules.math.ExpressionEngine;
 import dev.mythicexpansion.modules.math.ExpressionException;
 import dev.mythicexpansion.modules.math.MathFunctions;
+import dev.mythicexpansion.modules.skill.placeholders.MxPlaceholderServices;
 
 import java.util.Locale;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -23,11 +26,25 @@ public final class VariableResolver {
     private final ExpressionEngine expressionEngine;
     private final VariableStore store;
     private final PlaceholderApiBridge papiBridge;
+    private volatile AuraEngine auraEngine;
 
     public VariableResolver(ExpressionEngine expressionEngine, VariableStore store, PlaceholderApiBridge papiBridge) {
         this.expressionEngine = expressionEngine;
         this.store = store;
         this.papiBridge = papiBridge;
+    }
+
+    public void setAuraEngine(AuraEngine auraEngine) {
+        this.auraEngine = auraEngine;
+    }
+
+    private AuraEngine resolveAuraEngine() {
+        AuraEngine local = this.auraEngine;
+        if (local != null) {
+            return local;
+        }
+        MxPlaceholderServices svc = MxPlaceholderServices.current();
+        return svc != null ? svc.auraEngine() : null;
     }
 
     /**
@@ -179,6 +196,20 @@ public final class VariableResolver {
         }
         if (lowerKey.startsWith("caster.")) {
             String prop = lowerKey.substring("caster.".length());
+            if (prop.startsWith("mx.aura.stacks.")) {
+                String auraName = prop.substring("mx.aura.stacks.".length());
+                AuraEngine engine = resolveAuraEngine();
+                UUID id = context.getCasterId() != null ? context.getCasterId() : context.getTargetId();
+                return Optional.of(Integer.toString(engine != null && id != null && !auraName.isBlank()
+                        ? engine.getStacks(id, auraName) : 0));
+            }
+            if (prop.startsWith("mx.aura.has.")) {
+                String auraName = prop.substring("mx.aura.has.".length());
+                AuraEngine engine = resolveAuraEngine();
+                UUID id = context.getCasterId() != null ? context.getCasterId() : context.getTargetId();
+                return Optional.of(engine != null && id != null && !auraName.isBlank()
+                        && engine.hasAura(id, auraName) ? "1" : "0");
+            }
             Object v = context.getCasterVars().get(prop);
             if (v != null) return Optional.of(String.valueOf(v));
             return store.getEntity(context.getCasterId(), prop).map(String::valueOf);
@@ -190,6 +221,20 @@ public final class VariableResolver {
         }
         if (lowerKey.startsWith("target.")) {
             String prop = lowerKey.substring("target.".length());
+            if (prop.startsWith("mx.aura.stacks.")) {
+                String auraName = prop.substring("mx.aura.stacks.".length());
+                AuraEngine engine = resolveAuraEngine();
+                UUID id = context.getTargetId();
+                return Optional.of(Integer.toString(engine != null && id != null && !auraName.isBlank()
+                        ? engine.getStacks(id, auraName) : 0));
+            }
+            if (prop.startsWith("mx.aura.has.")) {
+                String auraName = prop.substring("mx.aura.has.".length());
+                AuraEngine engine = resolveAuraEngine();
+                UUID id = context.getTargetId();
+                return Optional.of(engine != null && id != null && !auraName.isBlank()
+                        && engine.hasAura(id, auraName) ? "1" : "0");
+            }
             Object v = context.getTargetVars().get(prop);
             if (v != null) return Optional.of(String.valueOf(v));
             return store.getEntity(context.getTargetId(), prop).map(String::valueOf);

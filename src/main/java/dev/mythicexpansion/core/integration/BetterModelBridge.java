@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.logging.Logger;
@@ -39,12 +40,37 @@ public final class BetterModelBridge {
             double offsetY,
             float yawOffset,
             boolean usePitch,
-            String fallbackParticle
-    ) {}
+            String fallbackParticle,
+            double forwardOffset,
+            double sideOffset,
+            Player viewer,
+            boolean viewerOnly,
+            boolean faceViewer
+    ) {
+        public VfxRequest(
+                String modelId,
+                String animation,
+                Location location,
+                Entity followEntity,
+                int durationTicks,
+                float scale,
+                boolean glow,
+                int glowColorRgb,
+                double offsetY,
+                float yawOffset,
+                boolean usePitch,
+                String fallbackParticle
+        ) {
+            this(modelId, animation, location, followEntity, durationTicks, scale, glow, glowColorRgb,
+                    offsetY, yawOffset, usePitch, fallbackParticle, 0.0, 0.0, null, false, false);
+        }
+    }
 
     public interface VfxHandle {
         boolean isUsingBetterModel();
         default void onClose(Runnable listener) {}
+        default void move(Location location) {}
+        default void animate(String clip) {}
         void close();
     }
 
@@ -74,6 +100,33 @@ public final class BetterModelBridge {
     private final Method trackerUpdateActionMethod;
     private final Method actionGlowMethod;
     private final Method actionGlowColorMethod;
+
+    private record Slot(UUID owner, String name) {}
+    private final ConcurrentHashMap<Slot, VfxHandle> slots = new ConcurrentHashMap<>();
+
+    public void playInSlot(UUID owner, String name, VfxRequest request) {
+        Slot slot = new Slot(owner, name);
+        VfxHandle next = spawnVfx(request);
+        VfxHandle previous = next.isUsingBetterModel() ? slots.put(slot, next) : slots.remove(slot);
+        if (previous != null) previous.close();
+        next.onClose(() -> slots.remove(slot, next));
+    }
+
+    public void animateSlot(UUID owner, String name, String animation) {
+        VfxHandle handle = slots.get(new Slot(owner, name));
+        if (handle != null) handle.animate(animation);
+    }
+
+    public void closeSlot(UUID owner, String name) {
+        VfxHandle handle = slots.remove(new Slot(owner, name));
+        if (handle != null) handle.close();
+    }
+
+    public void closeSlots(UUID owner) {
+        slots.forEach((slot, handle) -> {
+            if (slot.owner().equals(owner) && slots.remove(slot, handle)) handle.close();
+        });
+    }
 
     private final Set<ActiveTracker> activeTrackers = ConcurrentHashMap.newKeySet();
 
@@ -228,12 +281,22 @@ public final class BetterModelBridge {
                 }
             }
 
-            // Spawn for nearby players
+            // Spawn for viewer only (caster-private VFX) or nearby players
             World world = baseLoc.getWorld();
-            for (Player player : world.getPlayers()) {
-                if (player.getLocation().distanceSquared(baseLoc) <= DEFAULT_VIEW_DISTANCE_SQ) {
-                    Object pPlayer = adaptPlayerMethod.invoke(null, player);
+            if (request.viewerOnly()) {
+                Player viewer = request.viewer();
+                if (viewer != null && viewer.isOnline()
+                        && world.equals(viewer.getWorld())
+                        && viewer.getLocation().distanceSquared(baseLoc) <= DEFAULT_VIEW_DISTANCE_SQ) {
+                    Object pPlayer = adaptPlayerMethod.invoke(null, viewer);
                     trackerSpawnPlayerMethod.invoke(tracker, pPlayer);
+                }
+            } else {
+                for (Player player : world.getPlayers()) {
+                    if (player.getLocation().distanceSquared(baseLoc) <= DEFAULT_VIEW_DISTANCE_SQ) {
+                        Object pPlayer = adaptPlayerMethod.invoke(null, player);
+                        trackerSpawnPlayerMethod.invoke(tracker, pPlayer);
+                    }
                 }
             }
 
@@ -257,13 +320,8 @@ public final class BetterModelBridge {
                             return;
                         }
                         Location next = resolveBaseLocation(request);
-                        if (next != null) {
-                            try {
-                                trackerLocationMethod.invoke(tracker, adaptLocationMethod.invoke(null, next));
-                            } catch (Throwable ignored) {
-                            }
-                        }
-                    }, 1L, 1L);
+                        handle.move(next);
+                    }, handle::close, 1L, 1L);
                     handle.followTask = followTask;
                 }
 
@@ -273,7 +331,7 @@ public final class BetterModelBridge {
             return handle;
         } catch (Throwable ex) {
             if (logger != null) {
-                logger.fine("BetterModel VFX spawn failed for '" + request.modelId() + "': " + ex.getMessage());
+                logger.warning("BetterModel VFX spawn failed for '" + request.modelId() + "': " + ex.getMessage());
             }
             spawnFallbackParticles(baseLoc, request);
             return new NoOpHandle();
@@ -287,13 +345,36 @@ public final class BetterModelBridge {
         activeTrackers.clear();
     }
 
-    private Location resolveBaseLocation(VfxRequest request) {
+    public static Location resolveBaseLocation(VfxRequest request) {
         Location loc = request.followEntity() != null ? request.followEntity().getLocation() : request.location();
         if (loc == null) {
             return null;
         }
-        Location copy = loc.clone().add(0.0, request.offsetY(), 0.0);
-        copy.setYaw(copy.getYaw() + request.yawOffset());
+        Location copy = loc.clone();
+        if (Math.abs(request.forwardOffset()) > 1e-6 || Math.abs(request.sideOffset()) > 1e-6) {
+            org.bukkit.util.Vector delta = dev.mythicexpansion.modules.weapon.MxDashMechanic.computeVelocity(
+                    copy.getYaw(), 0.0, request.forwardOffset(), 0.0, request.sideOffset(), 64.0, false
+            );
+            copy.add(delta);
+        }
+        copy.add(0.0, request.offsetY(), 0.0);
+        if (request.faceViewer() && request.viewer() != null && request.viewer().isValid()) {
+            Location vLoc = request.viewer().getLocation();
+            if (vLoc != null && (copy.getWorld() == null || vLoc.getWorld() == null || copy.getWorld().equals(vLoc.getWorld()))) {
+                double dx = vLoc.getX() - copy.getX();
+                double dz = vLoc.getZ() - copy.getZ();
+                if (dx * dx + dz * dz > 1e-6) {
+                    float yawToViewer = (float) Math.toDegrees(Math.atan2(-dx, dz));
+                    copy.setYaw(yawToViewer + request.yawOffset());
+                } else {
+                    copy.setYaw(copy.getYaw() + request.yawOffset());
+                }
+            } else {
+                copy.setYaw(copy.getYaw() + request.yawOffset());
+            }
+        } else {
+            copy.setYaw(copy.getYaw() + request.yawOffset());
+        }
         if (!request.usePitch()) {
             copy.setPitch(0.0f);
         }
@@ -391,6 +472,26 @@ public final class BetterModelBridge {
         @Override
         public boolean isUsingBetterModel() {
             return true;
+        }
+
+        @Override
+        public void move(Location location) {
+            if (closed || location == null) return;
+            try {
+                trackerLocationMethod.invoke(tracker, adaptLocationMethod.invoke(null, location));
+            } catch (ReflectiveOperationException ex) {
+                close();
+            }
+        }
+
+        @Override
+        public void animate(String clip) {
+            if (closed || clip == null || clip.isBlank()) return;
+            try {
+                trackerAnimateMethod.invoke(tracker, clip);
+            } catch (ReflectiveOperationException ex) {
+                if (logger != null) logger.fine("Animation failed: " + clip + " " + ex.getMessage());
+            }
         }
 
         @Override

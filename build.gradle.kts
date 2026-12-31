@@ -110,7 +110,7 @@ val gameplayFiles = files("examples", "packs/amethyst-spear/MythicMobs",
 tasks.withType<Test>().configureEach {
     inputs.files(gameplayFiles).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.files(fileTree("packs") {
-        include("**/*.yml", "**/*.yaml", "**/*.json", "**/*.mcmeta", "**/*.bbmodel", "**/*.ogg", "**/*.png", "**/*.md")
+        include("**/*.yml", "**/*.yaml", "**/*.json", "**/*.mcmeta", "**/*.bbmodel", "**/*.ogg", "**/*.png", "**/*.md", "**/*.zip")
         exclude("**/renders/**", "**/renders_v2/**", "**/__pycache__/**")
     }).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.files(fileTree("src/main/java") { include("**/*.java") })

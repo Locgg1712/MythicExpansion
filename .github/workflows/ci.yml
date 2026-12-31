@@ -35,6 +35,10 @@ jobs:
         if: matrix.paper == '26.3.build.277-stable'
         run: ./gradlew clean quickCheck test jar jacocoTestReport mutationTest -PpaperApiVersion=${{ matrix.paper }} --no-daemon
 
+      - name: Check incremental test invalidation on pack YAML edits
+        if: matrix.paper == '26.3.build.277-stable'
+        run: python3 tools/paper-regressions/check_pack_inputs.py
+
       - name: Build, test, and package JAR on other Paper versions
         if: matrix.paper != '26.3.build.277-stable'
         run: ./gradlew clean test jar -PpaperApiVersion=${{ matrix.paper }} --no-daemon

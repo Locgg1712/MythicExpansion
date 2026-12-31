@@ -1,6 +1,8 @@
 package dev.mythicexpansion.modules.skill;
 
 import dev.mythicexpansion.core.context.OriginSpec;
+import dev.mythicexpansion.core.debug.SkillTraceEngine;
+import dev.mythicexpansion.modules.weapon.WeaponSkillEngine;
 import dev.mythicexpansion.core.integration.MythicMobsContextBuilder;
 import dev.mythicexpansion.modules.variable.VariableContext;
 import dev.mythicexpansion.modules.variable.VariableResolver;
@@ -16,6 +18,7 @@ import io.lumine.mythic.api.skills.ThreadSafetyLevel;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * Custom MetaSkill mechanic ({@code mxSkill}) supporting dynamic expression parameters,
@@ -46,12 +49,23 @@ public final class MxSkillMechanic implements ITargetedEntitySkill, ITargetedLoc
     private final String forwardExpr;
     private final String sideExpr;
     private final String upExpr;
+    private final WeaponSkillEngine weapons;
+    private final String ifFormCast;
+    private final boolean horizontal;
 
     public MxSkillMechanic(
             MetaSkillParameterService parameterService,
             VariableResolver variableResolver,
             MythicLineConfig config
     ) {
+        this(parameterService, variableResolver, config, null);
+    }
+
+    public MxSkillMechanic(MetaSkillParameterService parameterService, VariableResolver variableResolver,
+                           MythicLineConfig config, WeaponSkillEngine weapons) {
+        this.weapons = weapons;
+        this.horizontal = config.getBoolean(new String[]{"horizontal"}, false);
+        this.ifFormCast = config.getString(new String[]{"ifFormCast"}, "");
         this.parameterService = parameterService;
         this.variableResolver = variableResolver;
         this.skillName = config.getString(new String[]{"skill", "s"}, "");
@@ -90,6 +104,13 @@ public final class MxSkillMechanic implements ITargetedEntitySkill, ITargetedLoc
         if (skillName == null || skillName.isBlank()) {
             return SkillResult.INVALID_CONFIG;
         }
+        if (ifFormCast != null && !ifFormCast.isBlank()) {
+            AbstractEntity owner = data != null && data.getCaster() != null ? data.getCaster().getEntity() : null;
+            if (weapons == null || owner == null || data.getMetadata(String.class, SkillTraceEngine.CAST_ID_METADATA_KEY)
+                    .filter(id -> weapons.ownsForm(owner.getUniqueId(), ifFormCast, id)).isEmpty()) {
+                return SkillResult.CONDITION_FAILED;
+            }
+        }
         VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(data, targetEntity);
         String resolvedSkill = variableResolver.resolveString(skillName, ctx);
         Map<String, String> params = parseInlineParams(rawParamsSpec);
@@ -112,6 +133,12 @@ public final class MxSkillMechanic implements ITargetedEntitySkill, ITargetedLoc
                         emptyOriginPolicyRaw,
                         requireSameWorld
                 );
+                if (horizontal) {
+                    originSpec = new OriginSpec(originSpec.type(), originSpec.worldName(), originSpec.x(), originSpec.y(),
+                            originSpec.z(), originSpec.forward(), originSpec.side(), originSpec.up(), originSpec.yaw(), 0f,
+                            originSpec.targeterExpression(), originSpec.selectionMode(), originSpec.emptyPolicy(),
+                            originSpec.requireSameWorld());
+                }
             } catch (IllegalArgumentException ex) {
                 return SkillResult.INVALID_CONFIG;
             }
@@ -148,38 +175,15 @@ public final class MxSkillMechanic implements ITargetedEntitySkill, ITargetedLoc
             return map;
         }
 
-        int depth = 0;
-        char quote = 0;
-        boolean escaped = false;
         int start = 0;
-        for (int i = 0; i <= cleaned.length(); i++) {
-            if (i == cleaned.length()) {
-                putInlineSegment(map, cleaned.substring(start, i));
+        while (start < cleaned.length()) {
+            int end = findSeparator(cleaned, start, ',');
+            if (end < 0) {
+                putInlineSegment(map, cleaned.substring(start));
                 break;
             }
-            char c = cleaned.charAt(i);
-            if (escaped) {
-                escaped = false;
-                continue;
-            }
-            if (quote != 0) {
-                if (c == '\\') {
-                    escaped = true;
-                } else if (c == quote) {
-                    quote = 0;
-                }
-                continue;
-            }
-            if (c == '"' || c == '\'') {
-                quote = c;
-            } else if (c == '(' || c == '[' || c == '<' || c == '{') {
-                depth++;
-            } else if (c == ')' || c == ']' || c == '>' || c == '}') {
-                depth = Math.max(0, depth - 1);
-            } else if (c == ',' && depth == 0) {
-                putInlineSegment(map, cleaned.substring(start, i));
-                start = i + 1;
-            }
+            putInlineSegment(map, cleaned.substring(start, end));
+            start = end + 1;
         }
         return map;
     }
@@ -192,7 +196,7 @@ public final class MxSkillMechanic implements ITargetedEntitySkill, ITargetedLoc
         if (isWrappedInMatchingQuotes(segment)) {
             segment = unescapeQuotedContent(segment.substring(1, segment.length() - 1), segment.charAt(0)).trim();
         }
-        int eq = findTopLevelEquals(segment);
+        int eq = findSeparator(segment, 0, '=');
         if (eq <= 0) {
             return;
         }
@@ -206,27 +210,37 @@ public final class MxSkillMechanic implements ITargetedEntitySkill, ITargetedLoc
         }
     }
 
-    private static int findTopLevelEquals(String segment) {
+    // Only a complete placeholder can hide separators. A comparison like x<y must not
+    // consume the comma in the next argument or close the enclosing function call.
+    private static final Pattern PLACEHOLDER = Pattern.compile("<[^<>,=|\\s]+(?:\\|[^<>]*)?>");
+
+    private static int findSeparator(String text, int start, char separator) {
         char quote = 0;
-        boolean escaped = false;
         int depth = 0;
-        for (int i = 0; i < segment.length(); i++) {
-            char c = segment.charAt(i);
-            if (escaped) {
-                escaped = false;
-                continue;
-            }
+        for (int i = start; i < text.length(); i++) {
+            char c = text.charAt(i);
             if (quote != 0) {
-                if (c == '\\') escaped = true;
+                if (c == '\\') i++;
                 else if (c == quote) quote = 0;
                 continue;
             }
-            if (c == '"' || c == '\'') quote = c;
-            else if (c == '(' || c == '[' || c == '<' || c == '{') depth++;
-            else if (c == ')' || c == ']' || c == '>' || c == '}') depth = Math.max(0, depth - 1);
-            else if (c == '=' && depth == 0) return i;
+            if (c == '\'' && i > start && Character.isLetterOrDigit(text.charAt(i - 1))) {
+                continue; // Apostrophe in a name, e.g. O'Brien.
+            }
+            if (c == '"' || c == '\'') {
+                quote = c;
+            } else if (c == '<') {
+                var placeholder = PLACEHOLDER.matcher(text).region(i, text.length());
+                if (placeholder.lookingAt()) i = placeholder.end() - 1;
+            } else if (c == '(' || c == '[' || c == '{') {
+                depth++;
+            } else if (c == ')' || c == ']' || c == '}') {
+                depth = Math.max(0, depth - 1);
+            } else if (c == separator && depth == 0) {
+                return i;
+            }
         }
-        return segment.indexOf('=');
+        return -1;
     }
 
     private static boolean isWrappedInMatchingQuotes(String s) {

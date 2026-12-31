@@ -89,6 +89,13 @@ public final class MythicMobsComponentRegistrar implements Listener {
                 List.of("ParameterScopeAndOriginTest", "TargeterOriginAndBoundTest")
         ));
         registry.register(new ComponentDescriptor(
+                ComponentDescriptor.ComponentType.MECHANIC, "mxDragonBreath", List.of(),
+                "weapon-engine", CompatibilityLevel.HIGH,
+                "Mounted cone attack with per-target block occlusion and visible flame fan", "",
+                "5.14.0", false, "1.21.1", "26.x", PAPER_PLATFORM, ImplementationStatus.IMPLEMENTED,
+                List.of("DragonConeTest")
+        ));
+        registry.register(new ComponentDescriptor(
                 ComponentDescriptor.ComponentType.MECHANIC, "mxDamage", List.of("mxElementDamage"),
                 "damage-engine", CompatibilityLevel.HIGH,
                 "Elemental damage mechanic with math expressions, crits, ordered modifiers, resistances, and loop guard", "",
@@ -500,7 +507,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
         var cfg = event.getConfig();
         switch (name) {
             case "mxskill", "mxmetaskill" ->
-                    event.register(new MxSkillMechanic(plugin.getParameterService(), plugin.getVariableResolver(), cfg));
+                    event.register(new MxSkillMechanic(plugin.getParameterService(), plugin.getVariableResolver(), cfg, plugin.getWeaponSkillEngine()));
             case "mxexec", "mxrun", "mxdynamic" ->
                     event.register(new MxExecMechanic(plugin.getVariableResolver(), plugin.getTargeterConditionEvaluator(), plugin.getPinEngine(), cfg));
             case "mxvarskill", "mxmetavarskill" ->
@@ -536,6 +543,7 @@ public final class MythicMobsComponentRegistrar implements Listener {
                     event.register(new MissileEngine.MxMissileMechanic(plugin.getMissileEngine(), cfg));
             case "mxchainmissile", "mxchain", "mxcmi" ->
                     event.register(new ChainMissileEngine.MxChainMissileMechanic(plugin.getChainMissileEngine(), plugin.getVariableResolver(), cfg));
+            case "mxdragonbreath" -> event.register(new dev.mythicexpansion.modules.weapon.MxDragonBreathMechanic(plugin, cfg));
             case "mxraytrace" ->
                     event.register(new RaytraceEngine.MxRaytraceMechanic(plugin.getRaytraceEngine(), plugin.getVariableResolver(), cfg, false));
             case "mxraytraceto" ->

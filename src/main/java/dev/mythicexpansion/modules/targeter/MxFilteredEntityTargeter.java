@@ -38,6 +38,7 @@ public final class MxFilteredEntityTargeter implements IEntityTargeter {
     private final int limit;
     private final String sort;
     private final boolean includeCaster;
+    private final boolean atImpact;
 
     public MxFilteredEntityTargeter(
             TargeterConditionEvaluator evaluator,
@@ -63,6 +64,7 @@ public final class MxFilteredEntityTargeter implements IEntityTargeter {
         this.conditionTree = ConditionExpressionParser.parse(condRaw);
         this.limit = Math.max(1, Math.min(256, config.getInteger(new String[]{"limit", "max"}, 64)));
         this.sort = config.getString(new String[]{"sort", "s"}, "nearest").toLowerCase(Locale.ROOT);
+        this.atImpact = "impact".equalsIgnoreCase(config.getString(new String[]{"center"}, "origin"));
         this.includeCaster = config.getBoolean(new String[]{"includeCaster", "self"}, false);
     }
 
@@ -93,6 +95,12 @@ public final class MxFilteredEntityTargeter implements IEntityTargeter {
     }
 
     private Location resolveTargetOrigin(SkillMetadata data) {
+        // Explicit impact centers must never fall back to the caster on a missed projectile.
+        if (atImpact) {
+            var targets = data.getLocationTargets();
+            return targets == null || targets.isEmpty() ? null
+                    : MythicMobsContextBuilder.adaptLocation(targets.iterator().next());
+        }
         boolean customOrigin = Boolean.TRUE.equals(
                 data.getMetadata(Boolean.class, MythicMobsContextBuilder.CUSTOM_ORIGIN_SET_KEY).orElse(Boolean.FALSE)
         );

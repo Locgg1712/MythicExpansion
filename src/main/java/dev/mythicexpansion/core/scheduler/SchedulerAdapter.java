@@ -76,21 +76,46 @@ public final class SchedulerAdapter {
     }
 
     public CancellableTask runAtEntityRepeating(Plugin plugin, Entity entity, Runnable task, long delayTicks, long periodTicks) {
+        return runAtEntityRepeating(plugin, entity, task, null, delayTicks, periodTicks);
+    }
+
+    public CancellableTask runAtEntityRepeating(Plugin plugin, Entity entity, Runnable task, Runnable onRetired, long delayTicks, long periodTicks) {
         if (plugin == null || entity == null || task == null || !plugin.isEnabled() || Bukkit.getServer() == null) {
             return CancellableTask.NOOP;
         }
         long delay = Math.max(1L, delayTicks);
         long period = Math.max(1L, periodTicks);
         if (folia) {
-            var scheduled = entity.getScheduler().runAtFixedRate(plugin, st -> task.run(), null, delay, period);
-            return scheduled != null ? scheduled::cancel : CancellableTask.NOOP;
+            var scheduled = entity.getScheduler().runAtFixedRate(plugin, st -> task.run(), onRetired, delay, period);
+            if (scheduled == null) {
+                if (onRetired != null) {
+                    onRetired.run();
+                }
+                return CancellableTask.NOOP;
+            }
+            return scheduled::cancel;
         }
         AtomicBoolean cancelled = new AtomicBoolean(false);
+        java.util.concurrent.atomic.AtomicReference<BukkitTask> ref = new java.util.concurrent.atomic.AtomicReference<>();
         BukkitTask bt = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
-            if (!cancelled.get() && entity.isValid() && !entity.isDead()) {
-                task.run();
+            if (cancelled.get()) {
+                BukkitTask cur = ref.get();
+                if (cur != null) cur.cancel();
+                return;
             }
+            if (!entity.isValid() || entity.isDead()) {
+                if (cancelled.compareAndSet(false, true)) {
+                    BukkitTask cur = ref.get();
+                    if (cur != null) cur.cancel();
+                    if (onRetired != null) {
+                        onRetired.run();
+                    }
+                }
+                return;
+            }
+            task.run();
         }, delay, period);
+        ref.set(bt);
         return () -> {
             cancelled.set(true);
             bt.cancel();

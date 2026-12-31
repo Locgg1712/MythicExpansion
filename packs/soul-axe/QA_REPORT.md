@@ -145,3 +145,39 @@ Nguyên tắc chấm: **không bao giờ cộng gộp hoặc lấy trung bình R
 - **Âm thanh (30 file `.ogg` + `sounds.json`), resource pack & ItemsAdder packaging:** **~80%** (cấu trúc & đóng gói đầy đủ, 0 lỗi `validate-pack`).
 - **Tổng thể ước lượng so với video showcase:** **~82%** (đã đạt ngưỡng **80–85%** theo yêu cầu để dừng).
 - **Ranh giới kiểm thử trung thực:** Đã kiểm chứng đầy đủ server thật (`Paper 26.3-278` + `MythicMobs 5.14.0` + `BetterModel 3.10.0` + `MythicExpansion 3.3.1`), nhưng **chưa chạy Minecraft client có GPU** (chưa kiểm chứng shader bloom, độ mượt camera thực tế và phát âm thanh in-game trực tiếp trên client).
+
+---
+
+## Remediation Pass (`KHAC_PHUC.md`) — 2026-12-31
+
+- **Core `main` JAR commit:** `1b1ad1c` (`MythicExpansion-3.4.0-mc.26.x.jar`, containing `eb54d30` `AWAY` velocity fix, `e9995ad` inline params / pin TTL fix, `dc5c0f8` cooldown group isolation, `664b69f` early release / condition pre-check / `caster.mx.aura.*` / ZIP inputs, `d5dfd33` `SkillMetadataImpl.deeperClone(false)` isolation, and `1b1ad1c` atomic `AuraEngine.tickAll()` expiry removal).
+- **Server versions:** Paper `26.3-278-3ea487e` (MC `26.3`), MythicMobs `5.14.0-SNAPSHOT-local`, BetterModel `3.10.0-SNAPSHOT-567`.
+- **Static & ZIP validation:**
+  - `bbmodel_studio.py validate-pack packs/soul-axe --mc 1.21.4`: **`CLEAN (0 errors, 0 warnings)`** (26 defined, 24 referenced).
+  - `resourcepack-final.zip`: **`SA_RP_OK 23`**, 36 entries, `pack.mcmeta` dual-compatible (`pack_format: 46`, `supported_formats: [46, 98]`, `min_format: [46, 0]`, `max_format: [98, 0]`), all 23/23 `soul_axe:skill.*` sound IDs present and OGG headers verified (`OggS`).
+  - `ItemsAdder.zip`: **`SA_IA_OK 23`**, 35 entries, single `contents/` root (no double `contents/contents/`), includes `contents/soul_axe/resourcepack/assets/soul_axe/sounds.json` + all `.ogg` files.
+  - BetterModel static pairs: **`SA_BBMODEL_PAIRS_OK 11`** (11/11 `(model, anim)` pairs matched in `BetterModel/models/*.bbmodel`).
+
+### 1. JVM & Contract Test Verification (`@Tag("contract")`)
+- `./gradlew quickCheck test --no-daemon`: **`BUILD SUCCESSFUL`** (`SoulAxeClassPackContractTest` 4/4 PASS in XML report, including ZIP/OGG/dual `pack.mcmeta`, ItemsAdder audio, 23/23 sound IDs, 11/11 BetterModel pairs, and YAML combat parameters).
+
+### 2. Live Headless Paper `26.3-278` Verification (`SoulAxeLiveHarness v3`)
+- **Result:** **`failures=0`**, **0 ERROR / 0 Exception / 0 plugin WARN** in `logs/latest.log`.
+- **T1 — Soul Resonance `AWAY` Directional Knockback (`x=0.65;y=0.28`):**
+  - Applied velocity: `E=(0.40, 0.36, 0.00)`, `W=(-0.39, 0.36, 0.00)`, `S=(0.00, 0.35, 0.39)`, `N=(0.00, 0.35, -0.39)`, `Diag=(0.27, 0.35, 0.27)`, `Wall=(0.39, 0.35, 0.00)`, `SameXZ=(-0.39, 0.35, -0.03)`.
+  - E/W opposite X signs (`0.40` vs `-0.39`); velocity dots **`(1.19, 1.18, 1.18, 1.17, 1.21)`** > 0; post-collision displacement dots **`(E=3.60, W=7.99, S=7.98, N=7.98, D=8.27)`** > 0; wall & same-XZ finite (no NaN).
+- **T2 — Dragon's Requiem `AWAY` (`x=0.85;y=0.45`) & Grave Leap `ADD` (`y=0.35`):**
+  - Impact center `(0.50, 5.00)`: `S=(0.00, 0.85)`, `N=(0.00, -0.85)`, `E=(0.85, 0.06)`, `W=(-0.85, 0.06)`; N/S opposite Z signs; velocity dots **`(S=4.08, N=3.57, E=3.83, W=3.83)`** > 0; displacement dots **`(S=11.87, N=10.37, E=11.14, W=11.14)`** > 0.
+  - Grave Leap `ADD`: `vel=(0.00, 0.68, 0.58)` (finite, vertical impulse added).
+- **T3 — Reaper Cleave Combo & Reset (`4.8 / 5.0 / 5.4`):**
+  - 4 casts 10 ticks apart + 1 cast after 46 ticks: aura sequence **`[10, 01, 00, 10, 10]`** (`1 -> 2 -> 3 -> 1`, `>40t` reset to `1`), strictly 1 hit per cast (0 duplicate UUID hits), `dmgs=(10.0, 16.5[crit], 22.0, 10.0, 10.0)`.
+- **T4 — Soul Crusher (`hit=1,2,3`) & Wraith Rush (`forward=1.15`, `4.8 / 5.2`):**
+  - 2 casters staggered by 1 tick: C1 **`15.0 / 17.0 / 19.0`**, C2 **`15.0 / 17.0 / 19.0`** (zero parameter leakage).
+  - Wraith Rush: `4` distinct rapid hits (`hits=4`).
+- **T5 — Lifecycle Cleanup:**
+  - `mx.reloadPluginConfig()` + entity clear removed `soul_resonance` (`hadRes=true -> afterClear=false`); **`activeTrackers=0`**.
+
+### 3. Pending Live GPU Minecraft Client Checks (Not Automated on Headless Server)
+- Visual rendering of `soul_axe:soul_axe` in hand and resource pack load log on MC `26.3` client after clearing cache.
+- In-game `/playsound soul_axe:skill.*` and live player keybind playback (`LMB`, `RMB`, `2×Shift`, `Shift+LMB`, `Shift+RMB`, `Hold Shift`).
+- Visual review of live client VFX blending / animations with BetterModel.

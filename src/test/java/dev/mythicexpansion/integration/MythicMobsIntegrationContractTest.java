@@ -14,6 +14,7 @@ import dev.mythicexpansion.modules.variable.VariableStore;
 import io.lumine.mythic.api.config.MythicLineConfig;
 import io.lumine.mythic.core.config.MythicLineConfigImpl;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.io.StringReader;
@@ -26,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * Integration contract tests verifying real MythicMobs 5.14.0 config parsing ({@link MythicLineConfigImpl}),
  * config.yml validation, and MythicExpansion condition execution.
  */
+@Tag("contract")
 class MythicMobsIntegrationContractTest {
 
     @Test

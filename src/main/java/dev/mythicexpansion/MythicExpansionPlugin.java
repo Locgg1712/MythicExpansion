@@ -54,6 +54,7 @@ import org.bukkit.command.PluginCommand;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
@@ -415,27 +416,19 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         cleanupEntityState(id);
     }
 
-    @EventHandler(ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onEntityDamage(EntityDamageEvent event) {
         if (auraEngine == null) return;
         java.util.UUID id = event.getEntity().getUniqueId();
-        if (auraEngine.isInvulnerable(id)) {
-            event.setCancelled(true);
-            return;
-        }
-        double remaining = auraEngine.tryAbsorbDamage(id, event.getDamage());
-        if (remaining <= 1e-6) {
+        AuraEngine.DamageOutcome outcome = auraEngine.handleIncomingDamage(id, event.getDamage());
+        if (outcome.cancelled()) {
             event.setDamage(0.0);
             event.setCancelled(true);
-            auraEngine.onEntityDamagedSkill(id, event.getDamage());
-            auraEngine.onEntityDamaged(id);
             return;
         }
-        if (Math.abs(remaining - event.getDamage()) > 1e-6) {
-            event.setDamage(remaining);
+        if (Math.abs(outcome.remainingDamage() - outcome.originalDamage()) > 1e-6) {
+            event.setDamage(outcome.remainingDamage());
         }
-        auraEngine.onEntityDamagedSkill(id, remaining);
-        auraEngine.onEntityDamaged(id);
     }
 
     @EventHandler(ignoreCancelled = true)

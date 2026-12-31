@@ -125,18 +125,15 @@ public final class MxSkillMechanic implements ITargetedEntitySkill, ITargetedLoc
 
     /**
      * Parses comma-separated key=value parameter lists, e.g. {@code "dmg=<caster.level>*10,element=FIRE"}.
+     * Respects single/double quotes, backslash escapes, MythicMobs escape tokens ({@code <&cm>}, {@code <&eq>}, etc.),
+     * and bracket depth only outside quoted strings.
      */
     public static Map<String, String> parseInlineParams(String spec) {
         Map<String, String> map = new LinkedHashMap<>();
         if (spec == null || spec.isBlank()) {
             return map;
         }
-        String cleaned = spec.trim();
-        while (cleaned.length() >= 2
-                && ((cleaned.startsWith("\"") && cleaned.endsWith("\""))
-                || (cleaned.startsWith("'") && cleaned.endsWith("'")))) {
-            cleaned = cleaned.substring(1, cleaned.length() - 1).trim();
-        }
+        String cleaned = stripMatchingOuterQuotes(spec.trim()).trim();
         cleaned = cleaned
                 .replaceAll("(?i)<&eq>", "=")
                 .replaceAll("(?i)<&cm>", ",")
@@ -146,38 +143,132 @@ public final class MxSkillMechanic implements ITargetedEntitySkill, ITargetedLoc
                 .replaceAll("(?i)<&co>", ":")
                 .replaceAll("(?i)<&dq>", "\"")
                 .replaceAll("(?i)<&sq>", "'");
-        while (cleaned.length() >= 2
-                && ((cleaned.startsWith("\"") && cleaned.endsWith("\""))
-                || (cleaned.startsWith("'") && cleaned.endsWith("'")))) {
-            cleaned = cleaned.substring(1, cleaned.length() - 1).trim();
-        }
+        cleaned = stripMatchingOuterQuotes(cleaned.trim()).trim();
         if (cleaned.isEmpty()) {
             return map;
         }
+
         int depth = 0;
+        char quote = 0;
+        boolean escaped = false;
         int start = 0;
         for (int i = 0; i <= cleaned.length(); i++) {
-            char c = i < cleaned.length() ? cleaned.charAt(i) : ',';
-            if (c == '(' || c == '[' || c == '<' || c == '{') depth++;
-            else if (c == ')' || c == ']' || c == '>' || c == '}') depth = Math.max(0, depth - 1);
-            else if (c == ',' && depth == 0) {
-                String segment = cleaned.substring(start, i).trim();
-                int eq = segment.indexOf('=');
-                if (eq > 0) {
-                    String k = segment.substring(0, eq).trim();
-                    String v = segment.substring(eq + 1).trim();
-                    while (v.length() >= 2
-                            && ((v.startsWith("\"") && v.endsWith("\""))
-                            || (v.startsWith("'") && v.endsWith("'")))) {
-                        v = v.substring(1, v.length() - 1).trim();
-                    }
-                    if (!k.isEmpty()) {
-                        map.put(k, v);
-                    }
+            if (i == cleaned.length()) {
+                putInlineSegment(map, cleaned.substring(start, i));
+                break;
+            }
+            char c = cleaned.charAt(i);
+            if (escaped) {
+                escaped = false;
+                continue;
+            }
+            if (quote != 0) {
+                if (c == '\\') {
+                    escaped = true;
+                } else if (c == quote) {
+                    quote = 0;
                 }
+                continue;
+            }
+            if (c == '"' || c == '\'') {
+                quote = c;
+            } else if (c == '(' || c == '[' || c == '<' || c == '{') {
+                depth++;
+            } else if (c == ')' || c == ']' || c == '>' || c == '}') {
+                depth = Math.max(0, depth - 1);
+            } else if (c == ',' && depth == 0) {
+                putInlineSegment(map, cleaned.substring(start, i));
                 start = i + 1;
             }
         }
         return map;
+    }
+
+    private static void putInlineSegment(Map<String, String> map, String rawSegment) {
+        String segment = rawSegment.trim();
+        if (segment.isEmpty()) {
+            return;
+        }
+        if (isWrappedInMatchingQuotes(segment)) {
+            segment = unescapeQuotedContent(segment.substring(1, segment.length() - 1), segment.charAt(0)).trim();
+        }
+        int eq = findTopLevelEquals(segment);
+        if (eq <= 0) {
+            return;
+        }
+        String k = stripMatchingOuterQuotes(segment.substring(0, eq).trim()).trim();
+        String v = segment.substring(eq + 1).trim();
+        if (isWrappedInMatchingQuotes(v)) {
+            v = unescapeQuotedContent(v.substring(1, v.length() - 1), v.charAt(0));
+        }
+        if (!k.isEmpty()) {
+            map.put(k, v);
+        }
+    }
+
+    private static int findTopLevelEquals(String segment) {
+        char quote = 0;
+        boolean escaped = false;
+        int depth = 0;
+        for (int i = 0; i < segment.length(); i++) {
+            char c = segment.charAt(i);
+            if (escaped) {
+                escaped = false;
+                continue;
+            }
+            if (quote != 0) {
+                if (c == '\\') escaped = true;
+                else if (c == quote) quote = 0;
+                continue;
+            }
+            if (c == '"' || c == '\'') quote = c;
+            else if (c == '(' || c == '[' || c == '<' || c == '{') depth++;
+            else if (c == ')' || c == ']' || c == '>' || c == '}') depth = Math.max(0, depth - 1);
+            else if (c == '=' && depth == 0) return i;
+        }
+        return segment.indexOf('=');
+    }
+
+    private static boolean isWrappedInMatchingQuotes(String s) {
+        if (s.length() < 2) {
+            return false;
+        }
+        char open = s.charAt(0);
+        if ((open != '"' && open != '\'') || s.charAt(s.length() - 1) != open) {
+            return false;
+        }
+        boolean escaped = false;
+        for (int i = 1; i < s.length() - 1; i++) {
+            char c = s.charAt(i);
+            if (escaped) {
+                escaped = false;
+            } else if (c == '\\') {
+                escaped = true;
+            } else if (c == open) {
+                return false;
+            }
+        }
+        return !escaped;
+    }
+
+    private static String stripMatchingOuterQuotes(String s) {
+        return isWrappedInMatchingQuotes(s) ? s.substring(1, s.length() - 1) : s;
+    }
+
+    private static String unescapeQuotedContent(String content, char quote) {
+        StringBuilder out = new StringBuilder(content.length());
+        for (int i = 0; i < content.length(); i++) {
+            char c = content.charAt(i);
+            if (c == '\\' && i + 1 < content.length()) {
+                char next = content.charAt(i + 1);
+                if (next == '\\' || next == '"' || next == '\'' || next == quote) {
+                    out.append(next);
+                    i++;
+                    continue;
+                }
+            }
+            out.append(c);
+        }
+        return out.toString();
     }
 }

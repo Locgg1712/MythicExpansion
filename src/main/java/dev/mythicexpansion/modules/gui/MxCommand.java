@@ -830,8 +830,32 @@ public final class MxCommand implements CommandExecutor, TabCompleter {
     }
 
     private void handleVersion(CommandSender sender) {
+        String commit = readManifestCommit();
+        String commitSuffix = commit.isEmpty() ? "" : " @" + commit;
         sender.sendMessage(Component.text("MythicExpansion v" + plugin.getPluginMeta().getVersion()
+                + commitSuffix
                 + " (" + plugin.getPlatformProfile().shortSummary() + ")", NamedTextColor.AQUA));
+    }
+
+    private String readManifestCommit() {
+        try {
+            java.util.Enumeration<java.net.URL> manifests =
+                    plugin.getClass().getClassLoader().getResources("META-INF/MANIFEST.MF");
+            while (manifests.hasMoreElements()) {
+                java.net.URL url = manifests.nextElement();
+                try (java.io.InputStream in = url.openStream()) {
+                    java.util.jar.Manifest mf = new java.util.jar.Manifest(in);
+                    String title = mf.getMainAttributes().getValue("Implementation-Title");
+                    if (!"MythicExpansion".equals(title)) continue;
+                    String commit = mf.getMainAttributes().getValue("Git-Commit");
+                    if (commit == null || commit.isBlank() || "unknown".equalsIgnoreCase(commit)) continue;
+                    return commit.length() > 12 ? commit.substring(0, 12) : commit;
+                }
+            }
+            return "";
+        } catch (Exception ignored) {
+            return "";
+        }
     }
 
     private void sendUsage(CommandSender sender) {

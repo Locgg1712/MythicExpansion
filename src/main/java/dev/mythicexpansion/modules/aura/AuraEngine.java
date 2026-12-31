@@ -75,7 +75,8 @@ public final class AuraEngine {
             String onChatSkill,
             String onPlayerInputSkill,
             String onDamagedSkill,
-            double absorbAmount
+            double absorbAmount,
+            boolean triggerOnAbsorbed
     ) {
         public AuraConfig {
             name = (name == null || name.isBlank()) ? "mx_aura" : name.trim().toLowerCase(Locale.ROOT);
@@ -112,6 +113,26 @@ public final class AuraEngine {
                 String onAttackSkill, String onShootSkill, String onDeathSkill, boolean reboundProjectiles,
                 boolean deep, java.util.Set<String> components, Map<String, Double> statModifiers,
                 String parentAura, String onBlockBreakSkill, String onBlockPlaceSkill,
+                String onInteractSkill, String onLeftClickSkill, String onChatSkill, String onPlayerInputSkill,
+                String onDamagedSkill, double absorbAmount
+        ) {
+            this(name, durationTicks, intervalTicks, maxStacks, charges,
+                    onStartSkill, onTickSkill, onEndSkill, terminateConditionsRaw, onTerminateSkill,
+                    cancelOnDeath, cancelOnDamage, cancelOnMove,
+                    onAttackSkill, onShootSkill, onDeathSkill, reboundProjectiles,
+                    deep, components, statModifiers, parentAura,
+                    onBlockBreakSkill, onBlockPlaceSkill, onInteractSkill, onLeftClickSkill,
+                    onChatSkill, onPlayerInputSkill, onDamagedSkill, absorbAmount, true);
+        }
+
+        public AuraConfig(
+                String name, int durationTicks, int intervalTicks, int maxStacks, int charges,
+                String onStartSkill, String onTickSkill, String onEndSkill,
+                String terminateConditionsRaw, String onTerminateSkill,
+                boolean cancelOnDeath, boolean cancelOnDamage, boolean cancelOnMove,
+                String onAttackSkill, String onShootSkill, String onDeathSkill, boolean reboundProjectiles,
+                boolean deep, java.util.Set<String> components, Map<String, Double> statModifiers,
+                String parentAura, String onBlockBreakSkill, String onBlockPlaceSkill,
                 String onInteractSkill, String onLeftClickSkill, String onChatSkill, String onPlayerInputSkill
         ) {
             this(name, durationTicks, intervalTicks, maxStacks, charges,
@@ -120,7 +141,7 @@ public final class AuraEngine {
                     onAttackSkill, onShootSkill, onDeathSkill, reboundProjectiles,
                     deep, components, statModifiers, parentAura,
                     onBlockBreakSkill, onBlockPlaceSkill, onInteractSkill, onLeftClickSkill,
-                    onChatSkill, onPlayerInputSkill, "", 0.0);
+                    onChatSkill, onPlayerInputSkill, "", 0.0, true);
         }
 
         public AuraConfig(
@@ -215,6 +236,15 @@ public final class AuraEngine {
 
     public record AttributeModifierRecord(Attribute attribute, NamespacedKey key) {}
 
+    public record DamageOutcome(
+            double originalDamage,
+            double remainingDamage,
+            double absorbedDamage,
+            boolean fullyAbsorbed,
+            boolean cancelled,
+            List<String> triggeredSkills
+    ) {}
+
     private final Plugin plugin;
     private final TargeterConditionEvaluator conditionEvaluator;
     private final MetaSkillParameterService skillService;
@@ -223,6 +253,7 @@ public final class AuraEngine {
     private final Set<UUID> stunnedEntities = ConcurrentHashMap.newKeySet();
     private final Set<UUID> invulnerableEntities = ConcurrentHashMap.newKeySet();
     private final Set<UUID> silencedEntities = ConcurrentHashMap.newKeySet();
+    private final Set<UUID> damagedHookInProgress = ConcurrentHashMap.newKeySet();
     private SchedulerAdapter schedulerAdapter;
     private SchedulerAdapter.CancellableTask tickTask;
     private dev.mythicexpansion.core.perf.EngineProfiler profiler;
@@ -667,8 +698,105 @@ public final class AuraEngine {
      * Triggers {@code onDamagedSkill} for active auras on a damaged entity.
      */
     public List<String> onEntityDamagedSkill(UUID victimId, double damage) {
-        return dispatchAuraHook(victimId, cfg -> cfg.onDamagedSkill(),
-                Map.of("damage", String.valueOf(damage)));
+        return onEntityDamagedSkill(victimId, damage, damage, 0.0);
+    }
+
+    /**
+     * Re-entrancy-guarded {@code onDamagedSkill} dispatch carrying original, remaining, and absorbed damage.
+     */
+    public List<String> onEntityDamagedSkill(
+            UUID victimId,
+            double remainingDamage,
+            double originalDamage,
+            double absorbedDamage
+    ) {
+        if (victimId == null) {
+            return List.of();
+        }
+        Map<String, ActiveAura> map = activeByEntity.get(victimId);
+        if (map == null || map.isEmpty()) {
+            return List.of();
+        }
+        return dispatchDamagedSnapshot(
+                victimId,
+                new ArrayList<>(map.values()),
+                remainingDamage,
+                originalDamage,
+                absorbedDamage
+        );
+    }
+
+    /**
+     * Handles an incoming damage event end-to-end:
+     * invulnerability check, pre-depletion hook snapshot, shield absorption,
+     * re-entrancy-guarded {@code onDamagedSkill} dispatch respecting {@code triggerOnAbsorbed},
+     * and {@code cancelOnDamage} only when HP damage penetrates shields.
+     */
+    public DamageOutcome handleIncomingDamage(UUID victimId, double incomingDamage) {
+        double safeIncoming = Double.isFinite(incomingDamage) ? Math.max(0.0, incomingDamage) : 0.0;
+        if (victimId == null) {
+            return new DamageOutcome(safeIncoming, safeIncoming, 0.0, false, false, List.of());
+        }
+        if (isInvulnerable(victimId)) {
+            return new DamageOutcome(safeIncoming, 0.0, safeIncoming, false, true, List.of());
+        }
+        if (safeIncoming <= 1e-6) {
+            List<String> skills = onEntityDamagedSkill(victimId, 0.0, 0.0, 0.0);
+            return new DamageOutcome(0.0, 0.0, 0.0, false, false, skills);
+        }
+
+        Map<String, ActiveAura> map = activeByEntity.get(victimId);
+        List<ActiveAura> snapshot = (map == null || map.isEmpty()) ? List.of() : new ArrayList<>(map.values());
+
+        double remaining = tryAbsorbDamage(victimId, safeIncoming);
+        double absorbed = Math.max(0.0, safeIncoming - remaining);
+        boolean fullyAbsorbed = remaining <= 1e-6 && absorbed > 1e-6;
+
+        List<String> triggered = snapshot.isEmpty()
+                ? List.of()
+                : dispatchDamagedSnapshot(victimId, snapshot, remaining, safeIncoming, absorbed);
+
+        if (remaining > 1e-6) {
+            onEntityDamaged(victimId);
+        }
+        return new DamageOutcome(safeIncoming, remaining, absorbed, fullyAbsorbed, fullyAbsorbed, triggered);
+    }
+
+    private List<String> dispatchDamagedSnapshot(
+            UUID victimId,
+            List<ActiveAura> snapshot,
+            double remainingDamage,
+            double originalDamage,
+            double absorbedDamage
+    ) {
+        if (!damagedHookInProgress.add(victimId)) {
+            return List.of();
+        }
+        try {
+            long now = clockMillis.getAsLong();
+            boolean fullyAbsorbed = originalDamage > 1e-6 && remainingDamage <= 1e-6 && absorbedDamage > 1e-6;
+            Map<String, String> params = Map.of(
+                    "damage", String.valueOf(remainingDamage),
+                    "raw_damage", String.valueOf(originalDamage),
+                    "absorbed_damage", String.valueOf(absorbedDamage),
+                    "fully_absorbed", String.valueOf(fullyAbsorbed)
+            );
+            List<String> triggered = new ArrayList<>();
+            Entity entity = safeGetEntity(victimId);
+            for (ActiveAura aura : snapshot) {
+                if (now >= aura.expiresAtMillis) continue;
+                String skill = aura.config.onDamagedSkill();
+                if (skill == null || skill.isBlank()) continue;
+                if (fullyAbsorbed && !aura.config.triggerOnAbsorbed()) continue;
+                triggered.add(skill);
+                if (entity != null) {
+                    fireSkill(aura, skill, entity, params);
+                }
+            }
+            return triggered;
+        } finally {
+            damagedHookInProgress.remove(victimId);
+        }
     }
 
     public void clearEntity(UUID entityId) {
@@ -687,6 +815,7 @@ public final class AuraEngine {
         stunnedEntities.remove(entityId);
         invulnerableEntities.remove(entityId);
         silencedEntities.remove(entityId);
+        damagedHookInProgress.remove(entityId);
     }
 
     public void shutdown() {
@@ -703,6 +832,7 @@ public final class AuraEngine {
         stunnedEntities.clear();
         invulnerableEntities.clear();
         silencedEntities.clear();
+        damagedHookInProgress.clear();
     }
 
     public int getActiveCount() {

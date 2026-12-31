@@ -1,21 +1,22 @@
 # MythicExpansion
 
-**MythicExpansion `v3.3.1-mc.26.x`** là plugin mở rộng **độc lập, module hoá, zero-NMS** dành cho **Paper / Folia `26.x` (`26.1`–`26.4+`)**, hoạt động song hành cùng **MythicMobs `5.14.0`** để mang lại bộ công cụ toàn diện cho server RPG: biểu thức toán học & biến theo phạm vi, sát thương nguyên tố kèm khiên & audit log có giới hạn bộ nhớ, đạn vật lý 3D, chain projectile tự dẫn theo dõi UUID & đổi mục tiêu giữa đường, raytrace 3D DDA tách bước hạt khỏi va chạm, **10 AI Goals có điều kiện**, Boss Phase & Threat Table, Encounter isolation, RPG Class Weapon Engine, Aura v3.1, Custom YAML Menus phân trang & animation, Native Minecraft `26.x` Dialogs có validation & wizard, CommandSkills, Cinematic Camera Catmull-Rom spline, Pins đa hình học, Pack Validator đồng bộ schema vũ khí & Converter kèm dry-run preview, lớp tương thích đa phiên bản `26.x`, Engine Profiler (`p50`/`p95`/`p99`/`targets`) & TPS Guard, và trình chỉnh sửa GUI/CLI an toàn.
+**MythicExpansion v3.4.0-mc.26.x** mở rộng MythicMobs 5.14.0 cho máy chủ Minecraft 26.x chạy Java 25. Plugin hỗ trợ cấu hình kỹ năng, vũ khí theo dạng chiến đấu, đạn, aura và hiệu ứng bằng YAML.
 
-- **Phiên bản:** `3.3.1-mc.26.x` (`api-version: '1.21'`, `folia-supported: true` — kiểm chứng 100% định tuyến qua `SchedulerAdapter`)
-- **Tương thích MC `26.x`:** Một file JAR duy nhất chạy xuyên suốt Paper / Folia **`26.1.2`**, **`26.2`**, **`26.3`**, **`26.4.1+`** (tự dò runtime qua `ServerPlatformProfile`, `DataComponentBridge`, `AttributeCompat`, `NativeDialogAdapter`)
-- **Thành phần mở rộng:** **55** mechanic / condition / targeter / drop (tiền tố `mx*`, không xung đột định danh gốc)
-- **Placeholder:** **30** class `@MythicPlaceholder` chuẩn mới (`GenericPlaceholder<String>`, 0 cảnh báo API cũ)
-- **Kiểm thử tự động:** **249/249** ca JUnit 5 đã qua trên cả 4 phiên bản Paper API (`26.1.2`, `26.2`, `26.3`, `26.4.1`, OpenJDK `25`)
-- **CI tự động:** GitHub Actions (`.github/workflows/ci.yml`) matrix build/test 4 phiên bản Paper `26.x` & kiểm tra JAR sạch
-- **Kiến trúc:** 100% public API, zero-NMS, build sạch hoàn toàn từ Maven
+[Tải bản 3.4.0 cho Java 25](https://github.com/Locgg1712/MythicExpansion/releases/tag/v3.4.0-mc.26.x) · [Lịch sử thay đổi](CHANGELOG.md) · [Bản Minecraft 1.21 cho Java 21](https://github.com/Locgg1712/MythicExpansion/releases/tag/v3.3.1-mc.1.21.11)
+
+## Điểm mới trong 3.4.0
+
+- **Vũ khí và HUD.** Hiển thị hồi chiêu theo dạng chiến đấu, theo dõi nội tại khi cầm vũ khí và xử lý thao tác nhấp trái khi đánh trúng thực thể.
+- **Kỹ năng có thể xả sớm.** Khai báo `releaseSkill` và `releaseAura` để dùng lại cùng phím một lần khi aura còn hiệu lực. Lần xả giữ nguyên mốc hồi chiêu ban đầu. Xem [ví dụ cấu hình](CHANGELOG.md#cau-hinh-xa-som).
+- **Chiến đấu.** Hỗ trợ cưỡi rồng, phun lửa hình nón có kiểm tra vật cản, chọn mục tiêu tại điểm va chạm và đẩy lùi theo hướng từ người thi triển tới mục tiêu.
+- **Kiểm thử.** [CI](.github/workflows/ci.yml) chạy trên Java 25 với Paper API 26.1.2, 26.2, 26.3 và 26.4.1 beta. Cần kiểm tra thêm trên máy chủ và client thực tế khi thay đổi pack.
 
 ---
 
 ## Tính năng nổi bật
 
 ### Tương thích Đa phiên bản MC `26.x` (`dev.mythicexpansion.core.compat`)
-- `McVersion`: phân tích chính xác chuỗi CalVer `26.1.2.build.74-stable`, `26.2.build.135-stable`, `26.3-R0.1-SNAPSHOT`, `26.4.1.build.90-beta` và phiên bản cũ `1.21.x`.
+- `McVersion`: phân tích chính xác chuỗi CalVer `26.1.2.build.74-stable`, `26.2.build.135-stable`, `26.3.build.277-stable`, `26.4.1.build.90-beta` và phiên bản cũ `1.21.x`.
 - `ServerPlatformProfile` (`/mx debug compat`): tự nhận diện phiên bản MC, `Paper`/`Folia`, phiên bản `MythicMobs`, `DataComponentTypes`, `NativeDialog`, `MobGoals`, `DisplayEntity`, `RegistryAccess` khi khởi động.
 - `DataComponentBridge`: dò phản chiếu (reflection-probed) đủ **16 Data Components** kèm fallback `ItemMeta` an toàn nếu bản `26.x` cụ thể thiếu field mới.
 - `AttributeCompat`: ánh xạ alias chuẩn và dò động qua Paper `RegistryAccess` cho mọi thuộc tính `26.x`.
@@ -104,7 +105,7 @@ Xem thêm 6 bộ ví dụ đầy đủ tại:
 
 ## Yêu cầu hệ thống & Tích hợp tuỳ chọn
 
-- **Server:** Paper hoặc Folia **`26.x`** (đã kiểm chứng trên `26.1.2.build.74-stable`, `26.2.build.135-stable`, `26.3.build.277-stable`, `26.4.1.build.90-beta`)
+- Máy chủ Paper hoặc Folia 26.x. Bộ kiểm thử JVM dùng Paper API 26.1.2 build 74, 26.2 build 135, 26.3 build 277 và 26.4.1 build 90 beta.
 - **Plugin bắt buộc:** MythicMobs `5.14.0`
 - **Java:** OpenJDK `25`
 - **Build tool:** Gradle `9.2.1` (Wrapper đi kèm)
@@ -114,7 +115,7 @@ Xem thêm 6 bộ ví dụ đầy đủ tại:
 
 ## Cài đặt nhanh & Lệnh `/mx`
 
-1. Tải `MythicExpansion-3.3.1-mc.26.x.jar` (Java `25`) từ mục **Assets** tại [GitHub Releases](https://github.com/Locgg1712/MythicExpansion/releases) (bản Paper/Folia `1.21.4`–`1.21.11` / Java `21` cũng có sẵn tại nhánh `mc/1.21` / release `v3.3.1-mc.1.21.11`).
+1. Tải [MythicExpansion-3.4.0-mc.26.x.jar và file SHA-256](https://github.com/Locgg1712/MythicExpansion/releases/tag/v3.4.0-mc.26.x). Sao lưu cấu hình và dừng máy chủ trước khi thay JAR cũ.
 2. Đặt cùng `MythicMobs` (`5.14.0`) vào thư mục `plugins/` trên server Paper/Folia `26.x` (Java `25`).
 3. Khởi động server và kiểm tra bằng `/mx version`, `/mx validate`, `/mx debug`, `/mx debug compat`, `/mx debug registry`, `/mx debug perf`.
 
@@ -153,7 +154,7 @@ Xem [kiểm thử sớm và so sánh trước/sau refactor](docs/KIEM_THU_SHIFT_
 ./gradlew clean test -PpaperApiVersion=26.4.1.build.90-beta --no-daemon
 ```
 
-Artifact sau khi build: `build/libs/MythicExpansion-3.3.1-mc.26.x.jar` (bản phát hành được tự động build & gắn kèm trong mục **Assets** của [GitHub Releases](https://github.com/Locgg1712/MythicExpansion/releases) bởi `.github/workflows/release.yml`).
+Gradle tạo `build/libs/MythicExpansion-3.4.0-mc.26.x.jar`. Khi đẩy tag phiên bản, [Release Assets](.github/workflows/release.yml) đóng gói JAR và file SHA-256 cho GitHub Releases.
 
 ---
 

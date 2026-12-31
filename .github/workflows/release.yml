@@ -15,6 +15,11 @@ on:
         required: false
         default: ''
         type: string
+      allow_overwrite:
+        description: 'Allow overwriting an existing release tag asset'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -62,6 +67,8 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build, test, and package JAR
+        env:
+          RELEASE_BUILD_REF: ${{ steps.meta.outputs.ref }}
         run: ./gradlew clean test jar --no-daemon
 
       - name: Verify JAR metadata, bytecode, and compute SHA-256
@@ -79,6 +86,8 @@ jobs:
           test "$COUNT" -eq 0
           unzip -p "$JAR" plugin.yml | grep -q "folia-supported: true"
           unzip -p "$JAR" plugin.yml | grep -q "api-version: '1.21'"
+          unzip -p "$JAR" META-INF/MANIFEST.MF | grep -q "^Git-Commit: "
+          unzip -p "$JAR" META-INF/MANIFEST.MF | grep -q "^Paper-Api-Version: "
           python3 - "$JAR" "$MAX_MAJOR" <<'PY'
           import struct, sys, zipfile
           jar_path = sys.argv[1]
@@ -102,12 +111,24 @@ jobs:
       - name: Upload JAR and SHA-256 to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          ALLOW_OVERWRITE: ${{ inputs.allow_overwrite }}
           TAG: ${{ steps.meta.outputs.tag }}
+          REF: ${{ steps.meta.outputs.ref }}
+          JAVA_VER: ${{ steps.java.outputs.version }}
           JAR: ${{ steps.artifact.outputs.jar }}
           SHA256: ${{ steps.artifact.outputs.sha256 }}
         run: |
+          SOURCE_SHA=$(git rev-parse --short=12 HEAD)
+          PROV="Built from ref \`${REF}\` at commit \`${SOURCE_SHA}\` (Java ${JAVA_VER})."
           if gh release view "$TAG" >/dev/null 2>&1; then
+            if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$ALLOW_OVERWRITE" != "true" ]; then
+              echo "Release $TAG already exists. Set allow_overwrite=true to replace its assets." >&2
+              exit 1
+            fi
             gh release upload "$TAG" "$JAR" "$SHA256" --clobber
+            EXISTING_NOTES=$(gh release view "$TAG" --json body -q .body)
+            gh release edit "$TAG" --notes "${EXISTING_NOTES}"$'\n\n'"${PROV}"
           else
-            gh release create "$TAG" "$JAR" "$SHA256" --title "MythicExpansion $TAG" --generate-notes
+            gh release create "$TAG" "$JAR" "$SHA256" --title "MythicExpansion $TAG" --generate-notes --notes "$PROV"
           fi

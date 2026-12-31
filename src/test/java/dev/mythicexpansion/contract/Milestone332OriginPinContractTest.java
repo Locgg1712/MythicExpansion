@@ -178,6 +178,60 @@ class Milestone332OriginPinContractTest {
     }
 
     @Test
+    void expiredOwnerPinFallsBackOnTheFirstRead() {
+        AtomicLong now = new AtomicLong(1_000);
+        var pins = new PinEngine(java.util.logging.Logger.getAnonymousLogger(), now::get);
+        var owner = UUID.randomUUID();
+        var other = UUID.randomUUID();
+        pins.setLocation("arena", "world", 10, 64, 0);
+        pins.setLocationForOwner(owner, "arena", "world", 25, 64, 0, 50);
+        pins.setLocationForOwner(other, "arena", "world", 50, 64, 0, 100);
+        for (int elapsed : new int[]{49, 50, 51}) {
+            now.set(1_000 + elapsed);
+            for (int read = 0; read < 2; read++) {
+                assertEquals(elapsed < 50 ? 25.0 : 10.0, pins.getLocationForOwner(owner, "arena").orElseThrow().x());
+                assertEquals(50.0, pins.getLocationForOwner(other, "arena").orElseThrow().x());
+            }
+        }
+    }
+
+    @Test
+    void awayVelocityPushesEveryTargetOutwardAndRejectsUndefinedDirections() {
+        World world = mock(World.class);
+        when(world.getName()).thenReturn("arena");
+        Location center = new Location(world, 10, 64, 20);
+        var data = mockMeta(world, UUID.randomUUID(), center, center);
+        var velocity = new MxCommonMechanics.MxVelocityMechanic(variables(),
+                mockLineConfig(Map.of("mode", "AWAY", "x", "0.65", "y", "0.28")));
+        for (int[] offset : new int[][]{{1,0}, {-1,0}, {0,1}, {0,-1}, {3,4}, {0,0}}) {
+            var victim = mock(Entity.class);
+            var target = mock(AbstractEntity.class);
+            when(target.getBukkitEntity()).thenReturn(victim);
+            when(target.getUniqueId()).thenReturn(UUID.randomUUID());
+            when(victim.getWorld()).thenReturn(world);
+            var loc = center.clone().add(offset[0], 2, offset[1]);
+            when(victim.getLocation()).thenAnswer(inv -> loc.clone());
+            var result = velocity.castAtEntity(data, target);
+            double distance = Math.hypot(offset[0], offset[1]);
+            if (distance == 0) {
+                assertEquals(SkillResult.CONDITION_FAILED, result);
+                verify(victim, never()).setVelocity(any());
+                continue;
+            }
+            assertEquals(SkillResult.SUCCESS, result);
+            var captured = ArgumentCaptor.forClass(org.bukkit.util.Vector.class);
+            verify(victim).setVelocity(captured.capture());
+            var out = captured.getValue();
+            assertEquals(.65 * offset[0] / distance, out.getX(), 1e-8);
+            assertEquals(.65 * offset[1] / distance, out.getZ(), 1e-8);
+            assertEquals(.28, out.getY(), 1e-8);
+            when(victim.getWorld()).thenReturn(mock(World.class));
+            assertEquals(SkillResult.INVALID_TARGET, velocity.castAtEntity(data, target));
+            verify(victim, times(1)).setVelocity(any());
+        }
+    }
+
+    @Test
     void pinEngineSupportsTtlExpiryOwnerIsolationAndGlobalFallback() {
         AtomicLong clock = new AtomicLong(10_000L);
         PinEngine engine = new PinEngine(null, clock::get);

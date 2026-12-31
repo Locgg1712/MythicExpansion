@@ -1,5 +1,6 @@
 package dev.mythicexpansion.modules.projectile;
 
+import dev.mythicexpansion.core.integration.SyncMechanic;
 import dev.mythicexpansion.core.context.OriginResolver;
 import dev.mythicexpansion.core.context.OriginSpec;
 import dev.mythicexpansion.core.integration.MythicMobsContextBuilder;
@@ -35,11 +36,14 @@ import java.util.concurrent.ThreadLocalRandom;
  * {@code targetYOffset}/{@code tyo}, {@code accuracy}/{@code ac}, {@code horizontalNoise}/{@code hn},
  * {@code verticalNoise}/{@code vn}, {@code hugSurface}, and {@code immuneDelay}/{@code id}.
  */
-public final class MxProjectileMechanic implements ITargetedEntitySkill, ITargetedLocationSkill, INoTargetSkill {
+public final class MxProjectileMechanic implements SyncMechanic, ITargetedEntitySkill, ITargetedLocationSkill, INoTargetSkill {
 
     private final ProjectileEngine projectileEngine;
     private final VariableResolver variableResolver;
 
+    private final boolean hitAsTrigger;
+    private final String model;
+    private final String animation;
     private final String velocityExpr;
     private final String gravityExpr;
     private final String bouncesExpr;
@@ -60,6 +64,7 @@ public final class MxProjectileMechanic implements ITargetedEntitySkill, ITarget
     private final Particle trailParticle;
     private final boolean stopAtBlock;
     private final boolean fromOrigin;
+    private final boolean useEyeDirection;
     private final boolean hitPlayers;
     private final boolean hitNonPlayers;
     private final boolean hitSelf;
@@ -90,6 +95,9 @@ public final class MxProjectileMechanic implements ITargetedEntitySkill, ITarget
     ) {
         this.projectileEngine = projectileEngine;
         this.variableResolver = variableResolver;
+        this.hitAsTrigger = config.getBoolean(new String[]{"hitAsTrigger"}, false);
+        this.model = config.getString(new String[]{"model"}, "");
+        this.animation = config.getString(new String[]{"anim"}, "");
         this.velocityExpr = config.getString(new String[]{"velocity", "v", "speed"}, "1.5");
         this.gravityExpr = config.getString(new String[]{"gravity", "g"}, "0.03");
         this.bouncesExpr = config.getString(new String[]{"bounces", "bounce"}, "0");
@@ -117,6 +125,7 @@ public final class MxProjectileMechanic implements ITargetedEntitySkill, ITarget
         this.elementExpr = config.getString(new String[]{"element", "type"}, "PHYSICAL");
         this.trailParticle = parseParticle(config.getString(new String[]{"particle", "trail"}, "CRIT"));
         this.stopAtBlock = config.getBoolean(new String[]{"stopAtBlock", "sB"}, true);
+        this.useEyeDirection = config.getBoolean(new String[]{"useEyeDirection"}, false);
         this.fromOrigin = config.getBoolean(new String[]{"fromOrigin", "fo", "sourceIsOrigin"}, false);
         this.hitPlayers = config.getBoolean(new String[]{"hitPlayers", "hp"}, true);
         this.hitNonPlayers = config.getBoolean(new String[]{"hitNonPlayers", "hnp"}, true);
@@ -201,7 +210,8 @@ public final class MxProjectileMechanic implements ITargetedEntitySkill, ITarget
             start = OriginResolver.applyOffsets(start.clone(), offsetSpec);
         }
 
-        Location adjustedTarget = targetLoc != null ? targetLoc.clone() : null;
+        // Delayed volleys often inherit @self as a target. Never aim back at the launch point.
+        Location adjustedTarget = !useEyeDirection && targetLoc != null ? targetLoc.clone() : null;
         if (adjustedTarget != null) {
             double tyo = variableResolver.resolveDouble(targetYOffsetExpr, ctx, 0.0);
             if (tyo != 0.0) {
@@ -261,7 +271,8 @@ public final class MxProjectileMechanic implements ITargetedEntitySkill, ITarget
                 maxTurnDegPerTick
         );
 
-        boolean launched = projectileEngine.launch(data, start, direction, targetEntity, projCfg);
+        boolean launched = projectileEngine.launch(data, start, direction, targetEntity, projCfg,
+                model, animation, hitAsTrigger);
         return launched ? SkillResult.SUCCESS : SkillResult.ERROR;
     }
 

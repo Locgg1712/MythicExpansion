@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "dev.mythicexpansion"
-version = "3.3.1-mc.26.x"
+version = "3.4.0-mc.26.x"
 
 val paperApiVersion = providers.gradleProperty("paperApiVersion").orElse("26.3.build.277-stable").get()
 
@@ -70,16 +70,49 @@ tasks.test {
     }
 }
 
+fun resolveGitOutput(vararg args: String): String = try {
+    val proc = ProcessBuilder(args.toList())
+        .directory(rootDir)
+        .redirectErrorStream(true)
+        .start()
+    val text = proc.inputStream.bufferedReader().readText().trim()
+    if (proc.waitFor() == 0 && text.isNotBlank()) text else "unknown"
+} catch (_: Exception) {
+    "unknown"
+}
+
+val gitHeadCommit = resolveGitOutput("git", "rev-parse", "--short=12", "HEAD")
+val buildGitCommit = (gitHeadCommit.takeUnless { it == "unknown" }
+    ?: System.getenv("GITHUB_SHA")?.takeIf { it.isNotBlank() }
+    ?: "unknown").take(12)
+val buildGitRef = System.getenv("RELEASE_BUILD_REF")?.takeIf { it.isNotBlank() }
+    ?: System.getenv("GITHUB_REF_NAME")?.takeIf { it.isNotBlank() }
+    ?: resolveGitOutput("git", "rev-parse", "--abbrev-ref", "HEAD")
+
 tasks.jar {
     archiveBaseName.set("MythicExpansion")
     archiveVersion.set(project.version.toString())
+    manifest {
+        attributes(
+            "Implementation-Title" to "MythicExpansion",
+            "Implementation-Version" to project.version.toString(),
+            "Git-Commit" to buildGitCommit,
+            "Git-Ref" to buildGitRef,
+            "Paper-Api-Version" to paperApiVersion,
+            "Build-Java-Version" to "25"
+        )
+    }
 }
 
-// The JVM tests read these files directly. Gradle must invalidate cached results on YAML edits.
+// The JVM tests read these files directly. Gradle must invalidate cached results on pack/YAML edits.
 val gameplayFiles = files("examples", "packs/amethyst-spear/MythicMobs",
     "packs/amethyst-spear/MythicExpansion", "src/main/resources")
 tasks.withType<Test>().configureEach {
     inputs.files(gameplayFiles).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(fileTree("packs") {
+        include("**/*.yml", "**/*.yaml", "**/*.json", "**/*.mcmeta", "**/*.bbmodel", "**/*.ogg", "**/*.png", "**/*.md", "**/*.zip")
+        exclude("**/renders/**", "**/renders_v2/**", "**/__pycache__/**")
+    }).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.files(fileTree("src/main/java") { include("**/*.java") })
         .withPathSensitivity(PathSensitivity.RELATIVE)
 }

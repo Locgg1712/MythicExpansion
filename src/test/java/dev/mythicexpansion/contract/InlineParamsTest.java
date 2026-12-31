@@ -100,4 +100,26 @@ class InlineParamsTest {
         verify(service).invokeSkill("Child", data, null, null,
                 Map.of("label", "A,B", "hit", "2"), Map.of("label", "C,D", "range", "6"), true, null);
     }
+
+    @Test
+    void siblingCallsDoNotMutateParentScopeOrExceedDepthLimit() {
+        var resolver = new VariableResolver(
+                new dev.mythicexpansion.modules.math.ExpressionEngine(64, 128, 32, 0.0),
+                new dev.mythicexpansion.modules.variable.VariableStore(),
+                null
+        );
+        var service = new MetaSkillParameterService(resolver);
+        var caster = mock(io.lumine.mythic.api.skills.SkillCaster.class);
+        var entity = mock(io.lumine.mythic.api.adapters.AbstractEntity.class);
+        var parent = new io.lumine.mythic.core.skills.SkillMetadataImpl(
+                io.lumine.mythic.core.skills.SkillTriggers.API, caster, entity);
+
+        for (int i = 0; i < 40; i++) {
+            var children = service.prepareChildMetadataList(
+                    parent, entity, null, Map.of("idx", String.valueOf(i)), Map.of(), true, null, null);
+            assertEquals(1, children.size());
+            assertEquals(2, service.getScope(children.get(0)).depth(), "child depth on iteration " + i);
+            assertEquals(1, service.getScope(parent).depth(), "parent depth leaked on iteration " + i);
+        }
+    }
 }

@@ -1,5 +1,77 @@
 # MythicExpansion trên Paper — kế hoạch sau 3.3.1
 
+## Ưu tiên hiện tại · Giữ hai bản sửa Paper qua các lần cập nhật
+
+Mốc tái hiện là [dfd7596](https://github.com/Locgg1712/MythicExpansion/commit/dfd7596). Trong lúc lập bộ test, [d74fbd3](https://github.com/Locgg1712/MythicExpansion/commit/d74fbd3) đã sửa cả hai lỗi trên `main`. Khi đồng bộ nhánh ví dụ, giữ các thay đổi dưới đây. Các mục đánh số từ 1 đến 4 phía sau lưu kế hoạch cũ.
+
+### Chạy lại từ thư mục gốc
+
+Dùng JDK 25, Python 3 và Gradle Wrapper của repo trên Linux. Lần chạy đầu cần tải phụ thuộc. Nếu máy đã có cache, có thể thêm `--offline` vào từng lệnh.
+
+```bash
+python3 tools/paper-regressions/check_pack_inputs.py
+./gradlew test --tests '*InlineParamsTest'
+./gradlew quickCheck test jar
+```
+
+[CI](../.github/workflows/ci.yml) chạy phép thử YAML riêng trên Paper API 26.3. Lớp [InlineParamsTest](../src/test/java/dev/mythicexpansion/contract/InlineParamsTest.java) có tag `contract` nên chạy trong cả `test` và `quickCheck`. Đếm từng nhóm riêng vì có test trùng.
+
+### P0 · Gradle bỏ sót thay đổi YAML của pack
+
+**Tác động.** Ở nhánh Soul Axe, đổi riêng tên skill của LEFT_CLICK trong YAML vẫn có thể nhận kết quả xanh từ lần chạy trước. CI chạy `clean` sẽ khó phát hiện lỗi này. Trên bản cũ, Gradle chỉ theo dõi một số thư mục đã liệt kê, trong đó có Amethyst Spear. Một pack mới nằm ngoài danh sách sẽ không làm thay đổi đầu vào của task.
+
+**Cách sửa trong [build.gradle.kts](../build.gradle.kts).** Trong `tasks.withType<Test>().configureEach`, giữ đầu vào Java, resources và các ví dụ hiện có. Khai báo thêm cây file tương đối bắt đầu từ `packs` để cả hai task theo dõi cả pack mới. Đây là phiên bản đang dùng tại d74fbd3.
+
+```kotlin
+inputs.files(fileTree("packs") {
+    include("**/*.yml", "**/*.yaml", "**/*.json", "**/*.mcmeta", "**/*.bbmodel", "**/*.ogg", "**/*.png", "**/*.md")
+    exclude("**/renders/**", "**/renders_v2/**", "**/__pycache__/**")
+}).withPathSensitivity(PathSensitivity.RELATIVE)
+```
+
+**Phép thử.** [Script Python](../tools/paper-regressions/check_pack_inputs.py) tạo project Gradle tạm từ mã hiện tại. [PackInputTest](../tools/paper-regressions/PackInputTest.java) dùng WeaponRegistry thật để đọc vũ khí thử ở `packs/regression-probe/MythicExpansion/weapons/`. Không cần tải nhánh Soul Axe hoặc sửa file của người chơi.
+
+1. Nạp hai file đúng và xác nhận LEFT_CLICK gọi `Probe_Cleave`.
+2. Chỉ thay một file thành `Wrong_yml` hoặc `Wrong_yaml`. Giữ nguyên tên thư mục, mã test, lệnh Gradle và kết quả lần trước. Dùng `--no-build-cache` để cô lập kiểm tra `UP-TO-DATE` tại máy.
+3. Mỗi task phải tự chạy lại và báo đúng tên skill sai trong XML JUnit. Lỗi biên dịch, mất báo cáo hoặc thất bại vì lý do khác đều làm script báo lỗi. Nếu Gradle bỏ qua, script ép chạy riêng task đó để xác minh test có bắt được lỗi, rồi vẫn trả về trạng thái thất bại.
+4. Khôi phục dữ liệu đúng, yêu cầu cả hai task xanh, lặp lại với phần mở rộng còn lại. Bốn dòng PASS và mã thoát 0 xác nhận hai task đều phát hiện hai thay đổi độc lập. Không thêm `clean` giữa các lần chạy hoặc dùng `--rerun-tasks` để che lỗi.
+
+### P0 · mxSkill cắt chuỗi ở dấu phẩy trong ngoặc kép
+
+**Tác động.** Với `label="A,B",hit=2`, bản cũ chỉ giữ `"A`. Với `label="A,extra=42",hit=2`, nó tạo nhầm tham số `extra`. Với `label='(',hit=2`, dấu ngoặc trong chuỗi làm lệch bộ đếm và mất cả `hit`. Lỗi ảnh hưởng cả `params` lẫn `defaults` khi gọi skill con.
+
+**Cách sửa trong [MxSkillMechanic.java](../src/main/java/dev/mythicexpansion/modules/skill/MxSkillMechanic.java).**
+
+1. Chỉ tháo cặp nháy bao trọn danh sách. Chuẩn hóa các token MythicMobs như `<&dq>`, `<&sq>`, `<&cm>`, `<&eq>`, rồi kiểm tra lại lớp nháy ngoài.
+2. Khi quét, lưu loại nháy đang mở, trạng thái escape và độ sâu ngoặc. Bên trong chuỗi, bỏ qua dấu phẩy và ngoặc. Một dấu nháy được escape không kết thúc chuỗi.
+3. Chỉ tách ở dấu phẩy ngoài chuỗi khi độ sâu bằng 0. Xử lý đoạn cuối kể cả khi đầu vào thiếu nháy đóng. Tách khóa và giá trị ở dấu bằng phù hợp, giữ nguyên dấu bằng bên trong giá trị, sau đó tháo nháy và giải escape.
+4. Kiểm tra toàn bộ map để phát hiện khóa dư. Dùng Mockito kiểm tra hai map tới `MetaSkillParameterService.invokeSkill` qua `MxSkillMechanic.cast`. Không suy ra kết quả hiển thị trong game từ test Java.
+
+| Đầu vào | Kết quả phải giữ |
+|---|---|
+| `label=<&dq>A<&cm>B<&dq>,hit=2` | `label` là `A,B`, `hit` là `2` |
+| `label="A,extra=42",hit=2` | Đúng hai khóa `label` và `hit` |
+| `label='(',hit=2` | Dấu ngoặc là dữ liệu, `hit` vẫn tồn tại |
+| `damage=max(1,min(2,<caster.level\|1>)),hit=2` | Giữ nguyên biểu thức lồng |
+| `"a<&eq>1<&cm>b<&eq>2"` | Hai tham số độc lập |
+
+### Kết quả đối chiếu và bước tiếp theo
+
+| Kiểm tra | Trước sửa · dfd7596 | Sau sửa · d74fbd3 kèm bộ test mới |
+|---|---|---|
+| Đổi một file .yml và một file .yaml, mỗi file thử hai task | Cả 4 lần bỏ qua, chạy ép mới thấy YAML sai | Cả 4 lần tự phát hiện YAML sai và chạy xanh sau khôi phục |
+| InlineParamsTest | 8/11 ca thất bại | 11/11 đạt trong cả hai task |
+
+Chạy cục bộ với JDK 25, Paper API 26.3 build 277 và Mythic-Dist 5.14.0. Trên bản mới có 325/325 test chính và 190/190 quickCheck đạt, build JAR thành công. Phép thử YAML độc lập với hai tổng này. Chưa kiểm tra trên Minecraft client hoặc máy chủ thật ở lần này.
+
+- [ ] Khi đưa các bản sửa vào nhánh ví dụ, chạy lại ca Soul Axe thật trong bản sao làm việc. Đổi riêng `SoulAxe_ReaperCleave` ở LEFT_CLICK, kiểm tra task `test --tests '*SoulAxeClassPackContractTest'` bắt được tên sai rồi khôi phục. Chỉ thêm test pack vào quickCheck khi đã gắn tag contract.
+- [ ] Thêm thử nghiệm thay đổi font JSON và model bbmodel. Bộ test hiện xác nhận hai đuôi YAML. Những loại tài sản còn lại đã khai báo đầu vào nhưng cần phép thử riêng.
+- [ ] Trước khi phát hành, kiểm tra một skill cha truyền cả params và defaults qua YAML trên Paper, ghi giá trị chiêu con nhận được. Đối chiếu commit nguồn trong manifest JAR, đặc biệt khi tag phát hành cũ hơn commit sửa lỗi.
+
+---
+
+## Kế hoạch ban đầu · Mốc 3.3.1
+
 **Mục tiêu của đợt đầu** Chạy Shadowmancer với YAML gốc, xác định chính xác bước nào làm kỹ năng dừng và phát hiện lỗi đó trong CI trước khi vào game. Các số phiên bản bên dưới là mốc đề xuất. Tài liệu này chưa xác nhận bất kỳ bản sửa mới nào.
 
 Mốc đối chiếu là [main f1fc685](https://github.com/Locgg1712/MythicExpansion/commit/f1fc685) và [Shadowmancer e62f93c](https://github.com/Locgg1712/MythicExpansion/blob/e62f93c/packs/shadowmancer/MythicMobs/Skills/ShadowmancerSkills.yml). Pack nằm trên nhánh ví dụ. Dùng bản cố định này để tái hiện, tránh phụ thuộc vào HEAD thay đổi.

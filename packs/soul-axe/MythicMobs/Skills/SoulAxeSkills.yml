@@ -1,0 +1,267 @@
+# ==============================================================================
+# Soul Axe — Anime RPG Class Pack (MythicMobs Free + MythicExpansion + BetterModel)
+# Clean-room v3.1 reimplementation verified live on Paper 26.3 + MythicMobs 5.14.0
+# + BetterModel 3.10.0. Zero Premium dependencies!
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 01. PASSIVE / HOLD SHIFT — Soul Resonance
+#     Gain 1 stack on hit taken (max 5). On the 5th stack hit, consume stacks,
+#     grant Resistance + Speed, unleash wide low cylindrical shockwave burst
+#     that damages & slows nearby enemies!
+# ------------------------------------------------------------------------------
+SoulAxe_SoulResonance_Prime:
+  Skills:
+    - mxAura{name=soul_resonance;duration=600;interval=20;components=GLOW;onTickSkill=SoulAxe_ResonanceOrbit;onDamagedSkill=SoulAxe_SoulResonance_OnHit} @self
+    - mxVfx{model=soul_axe_vfx_resonance;anim=orbit_idle;duration=22;scale=0.95;follow=true;glow=true;glowColor=#1AE5A0;fallbackParticle=SOUL_FIRE_FLAME} @self
+    - sound{s=soul_axe:skill.resonance.windup;v=0.75;p=1.15} @self
+
+SoulAxe_EnsureResonance:
+  Conditions:
+    - mxHasAura{name=soul_resonance;stacks=1} false
+  Skills:
+    - mxAura{name=soul_resonance;duration=600;interval=20;components=GLOW;onTickSkill=SoulAxe_ResonanceOrbit;onDamagedSkill=SoulAxe_SoulResonance_OnHit} @self
+
+SoulAxe_ResonanceOrbit:
+  Skills:
+    - mxVfx{model=soul_axe_vfx_resonance;anim=orbit_idle;duration=20;scale=0.9;follow=true;fallbackParticle=SOUL} @self
+
+SoulAxe_SoulResonance_OnHit:
+  Conditions:
+    - mxHasAura{name=soul_resonance_cd;stacks=1} false
+  Skills:
+    - mxAura{name=soul_resonance_stack;duration=240;interval=20;maxStacks=5} @self
+    - sound{s=soul_axe:skill.resonance.windup;v=0.55;p=1.35} @self
+    - particles{p=soul_fire_flame;a=6;hS=0.6;vS=0.2;speed=0.04} @self
+    - mxSkill{skill=SoulAxe_SoulResonance_Burst} @self
+
+SoulAxe_SoulResonance_Burst:
+  Conditions:
+    - mxHasAura{name=soul_resonance_stack;stacks=5} true
+  Skills:
+    - mxRemoveAura{name=soul_resonance_stack} @self
+    - mxAura{name=soul_resonance_cd;duration=40;interval=20} @self
+    - mxPotion{type=RESISTANCE;duration=100;level=1} @self
+    - mxPotion{type=SPEED;duration=100;level=1} @self
+    - mxVfx{model=soul_axe_vfx_resonance;anim=shockwave_burst;duration=18;scale=1.65;glow=true;glowColor=#42F5C4;fallbackParticle=SOUL_FIRE_FLAME} @self
+    - sound{s=soul_axe:skill.resonance.slash;v=0.95;p=1.0} @self
+    - delay 2
+    - mxDamage{amount=14+<caster.level|1>*0.9;element=SOUL;preventImmunity=true;tags=aoe,soul} @mxEntitiesInRadius{r=5.5;cond=isLiving&&!isCaster}
+    - mxPotion{type=SLOWNESS;duration=60;level=1} @mxEntitiesInRadius{r=5.5;cond=isLiving&&!isCaster}
+    - mxVelocity{mode=AWAY;x=0.65;y=0.28} @mxEntitiesInRadius{r=5.5;cond=isLiving&&!isCaster}
+    - sound{s=soul_axe:skill.resonance.impact;v=0.95;p=0.95} @self
+    - sound{s=soul_axe:skill.resonance.shatter;v=0.8;p=1.05} @self
+    - particles{p=soul_fire_flame;a=28;hS=3.2;vS=0.9;speed=0.12} @self
+
+# ------------------------------------------------------------------------------
+# 02. LMB — Reaper Cleave (3-step combo: wide R -> wide L -> overhead slam)
+#     Uses a 2-tick single-step lock aura so Step 3 never re-fires Step 1!
+# ------------------------------------------------------------------------------
+SoulAxe_ReaperCleave:
+  Skills:
+    - mxSkill{skill=SoulAxe_EnsureResonance} @self
+    - mxSkill{skill=SoulAxe_ReaperCleave_Dispatch3} @self
+    - mxSkill{skill=SoulAxe_ReaperCleave_Dispatch2} @self
+    - mxSkill{skill=SoulAxe_ReaperCleave_Dispatch1} @self
+
+SoulAxe_ReaperCleave_Dispatch3:
+  Conditions:
+    - mxHasAura{name=soul_cleave_lock;stacks=1} false
+    - mxHasAura{name=soul_cleave_c2;stacks=1} true
+  Skills:
+    - mxAura{name=soul_cleave_lock;duration=2;interval=2} @self
+    - mxRemoveAura{name=soul_cleave_c2} @self
+    - mxSkill{skill=SoulAxe_ReaperCleave_Step3} @self
+
+SoulAxe_ReaperCleave_Dispatch2:
+  Conditions:
+    - mxHasAura{name=soul_cleave_lock;stacks=1} false
+    - mxHasAura{name=soul_cleave_c1;stacks=1} true
+    - mxHasAura{name=soul_cleave_c2;stacks=1} false
+  Skills:
+    - mxAura{name=soul_cleave_lock;duration=2;interval=2} @self
+    - mxRemoveAura{name=soul_cleave_c1} @self
+    - mxAura{name=soul_cleave_c2;duration=40;interval=10} @self
+    - mxSkill{skill=SoulAxe_ReaperCleave_Step2} @self
+
+SoulAxe_ReaperCleave_Dispatch1:
+  Conditions:
+    - mxHasAura{name=soul_cleave_lock;stacks=1} false
+    - mxHasAura{name=soul_cleave_c1;stacks=1} false
+    - mxHasAura{name=soul_cleave_c2;stacks=1} false
+  Skills:
+    - mxAura{name=soul_cleave_lock;duration=2;interval=2} @self
+    - mxAura{name=soul_cleave_c1;duration=40;interval=10} @self
+    - mxSkill{skill=SoulAxe_ReaperCleave_Step1} @self
+
+SoulAxe_ReaperCleave_Step1:
+  Skills:
+    - sound{s=soul_axe:skill.cleave.slash;v=0.9;p=1.08} @self
+    - mxVfx{model=soul_axe_vfx_slash;anim=cleave_wide_r;duration=10;scale=1.15;forward=1.3;up=0.2;glow=true;glowColor=#1AE5A0;fallbackParticle=SOUL_FIRE_FLAME} @self
+    - delay 2
+    - mxSkill{skill=SoulAxe_ReaperCleave_HitConfirm} @mxEntitiesInRadius{r=4.8;cond=isLiving&&!isCaster}
+
+SoulAxe_ReaperCleave_Step2:
+  Skills:
+    - sound{s=soul_axe:skill.cleave.slash;v=0.95;p=0.96} @self
+    - mxVfx{model=soul_axe_vfx_slash;anim=cleave_wide_l;duration=10;scale=1.2;forward=1.35;up=0.25;glow=true;glowColor=#42F5C4;fallbackParticle=SOUL_FIRE_FLAME} @self
+    - delay 2
+    - mxSkill{skill=SoulAxe_ReaperCleave_HitConfirm} @mxEntitiesInRadius{r=5.0;cond=isLiving&&!isCaster}
+
+SoulAxe_ReaperCleave_Step3:
+  Skills:
+    - sound{s=soul_axe:skill.cleave.windup;v=0.8;p=0.95} @self
+    - delay 2
+    - sound{s=soul_axe:skill.cleave.slash;v=1.05;p=0.85} @self
+    - mxVfx{model=soul_axe_vfx_slash;anim=cleave_overhead;duration=12;scale=1.45;forward=1.6;up=0.1;glow=true;glowColor=#8CFFE4;fallbackParticle=SOUL_FIRE_FLAME} @self
+    - delay 2
+    - mxVfx{model=soul_axe_vfx_ground;anim=fissure_slam;duration=20;scale=1.15;forward=2.2;glow=true;glowColor=#1AE5A0} @self
+    - mxSkill{skill=SoulAxe_ReaperCleave_SlamHit} @mxEntitiesInRadius{r=5.4;cond=isLiving&&!isCaster}
+
+SoulAxe_ReaperCleave_HitConfirm:
+  Skills:
+    - mxDamage{amount=10+<caster.level|1>*0.6;element=SOUL;critChance=0.18;critMultiplier=1.65;preventImmunity=true;preventKnockback=true;tags=melee,soul}
+    - sound{s=soul_axe:skill.cleave.impact;v=0.85;p=1.05}
+    - particles{p=soul_fire_flame;a=8;hS=0.35;vS=0.6;speed=0.06}
+
+SoulAxe_ReaperCleave_SlamHit:
+  Skills:
+    - mxDamage{amount=22+<caster.level|1>*1.25;element=SOUL;critChance=0.30;critMultiplier=1.8;preventImmunity=true;tags=melee,slam,soul}
+    - sound{s=soul_axe:skill.cleave.impact;v=1.05;p=0.85}
+    - sound{s=soul_axe:skill.cleave.shatter;v=0.8;p=0.95}
+    - particles{p=soul_fire_flame;a=14;hS=0.55;vS=0.95;speed=0.1}
+
+# ------------------------------------------------------------------------------
+# 03. RMB — Grave Leap (leap ~4.5m vertical slam -> follow-up wide slash)
+# ------------------------------------------------------------------------------
+SoulAxe_GraveLeap:
+  Skills:
+    - mxSkill{skill=SoulAxe_EnsureResonance} @self
+    - sound{s=soul_axe:skill.leap.windup;v=0.85;p=1.05} @self
+    - mxDash{forward=0.58;up=0.68;maxSpeed=2.8;resetFall=true;mode=SET;facing=HORIZONTAL} @self
+    - delay 7
+    - mxDash{forward=0.38;up=-1.15;maxSpeed=3.2;resetFall=true;mode=SET;facing=HORIZONTAL} @self
+    - sound{s=soul_axe:skill.leap.slash;v=1.0;p=0.92} @self
+    - delay 3
+    - mxVfx{model=soul_axe_vfx_slash;anim=cleave_overhead;duration=12;scale=1.65;forward=1.7;up=0.1;glow=true;glowColor=#1AE5A0;fallbackParticle=SOUL_FIRE_FLAME} @self
+    - mxVfx{model=soul_axe_vfx_ground;anim=fissure_slam;duration=20;scale=1.45;forward=1.8;glow=true;glowColor=#42F5C4} @self
+    - mxSkill{skill=SoulAxe_GraveLeap_SlamHit} @mxEntitiesInRadius{r=5.6;cond=isLiving&&!isCaster}
+    - delay 6
+    - sound{s=soul_axe:skill.leap.slash;v=0.95;p=1.18} @self
+    - mxVfx{model=soul_axe_vfx_slash;anim=cleave_followup_wide;duration=12;scale=1.7;forward=1.5;up=0.2;glow=true;glowColor=#94FFE8} @self
+    - mxSkill{skill=SoulAxe_GraveLeap_FollowupHit} @mxEntitiesInRadius{r=6.0;cond=isLiving&&!isCaster}
+
+SoulAxe_GraveLeap_SlamHit:
+  Skills:
+    - mxDamage{amount=18+<caster.level|1>*1.1;element=SOUL;preventImmunity=true;tags=slam,soul}
+    - mxVelocity{mode=ADD;x=0;y=0.35;z=0}
+    - sound{s=soul_axe:skill.leap.impact;v=1.0;p=0.9}
+    - particles{p=soul_fire_flame;a=14;hS=0.6;vS=0.8;speed=0.09}
+
+SoulAxe_GraveLeap_FollowupHit:
+  Skills:
+    - mxDamage{amount=16+<caster.level|1>*1.0;element=SOUL;critChance=0.25;critMultiplier=1.75;preventImmunity=true;tags=slash,soul}
+    - sound{s=soul_axe:skill.leap.shatter;v=0.85;p=1.05}
+    - particles{p=soul;a=12;hS=0.6;vS=0.5;speed=0.08}
+
+# ------------------------------------------------------------------------------
+# 04. DOUBLE SHIFT — Soul Crusher
+#     Jump high & slam down -> 2-phase spike eruption (crown + tall forest)
+#     Deals damage 3 distinct times at impact point (preventImmunity=true)!
+# ------------------------------------------------------------------------------
+SoulAxe_SoulCrusher:
+  Skills:
+    - mxSkill{skill=SoulAxe_EnsureResonance} @self
+    - sound{s=soul_axe:skill.crusher.windup;v=0.9;p=0.95} @self
+    - mxDash{forward=0.25;up=0.92;maxSpeed=3.0;resetFall=true;mode=SET;facing=HORIZONTAL} @self
+    - delay 7
+    - mxDash{forward=0.25;up=-1.35;maxSpeed=3.4;resetFall=true;mode=SET;facing=HORIZONTAL} @self
+    - delay 3
+    - sound{s=soul_axe:skill.crusher.slash;v=1.0;p=0.85} @self
+    - mxVfx{model=soul_axe_vfx_crusher;anim=spike_eruption;duration=24;scale=1.75;glow=true;glowColor=#1AE5A0;fallbackParticle=SOUL_FIRE_FLAME} @self
+    - mxSkill{skill=SoulAxe_SoulCrusher_ImpactTick;params="hit=1"} @self
+    - delay 5
+    - mxSkill{skill=SoulAxe_SoulCrusher_ImpactTick;params="hit=2"} @self
+    - delay 5
+    - mxSkill{skill=SoulAxe_SoulCrusher_ImpactTick;params="hit=3"} @self
+
+SoulAxe_SoulCrusher_ImpactTick:
+  Skills:
+    - mxDamage{amount=13+<mx.param.hit>*2+<caster.level|1>*0.75;element=SOUL;ignoreArmor=true;preventImmunity=true;tags=aoe,crusher,soul} @mxBound{shape=cylinder;r=5.8;h=5.0;cond=isLiving&&!isCaster}
+    - sound{s=soul_axe:skill.crusher.impact;v=0.95;p=0.92} @self
+    - sound{s=soul_axe:skill.crusher.shatter;v=0.75;p=1.05} @self
+    - particles{p=soul_fire_flame;a=18;hS=3.4;vS=1.4;speed=0.14} @self
+
+# ------------------------------------------------------------------------------
+# 05. SHIFT + LMB — Wraith Rush
+#     Dash ~5.5m ahead & deliver 4 rapid alternating cleaves with dorsal spikes
+#     and curved flanking wind ribbons!
+# ------------------------------------------------------------------------------
+SoulAxe_WraithRush:
+  Skills:
+    - mxSkill{skill=SoulAxe_EnsureResonance} @self
+    - sound{s=soul_axe:skill.rush.windup;v=0.85;p=1.2} @self
+    - mxDash{forward=1.15;up=0.06;maxSpeed=3.2;resetFall=true;mode=SET;facing=HORIZONTAL} @self
+    - mxVfx{model=soul_axe_vfx_wraith;anim=rush_spike_wake;duration=16;scale=1.55;forward=1.2;glow=true;glowColor=#42F5C4;fallbackParticle=END_ROD} @self
+    - mxSkill{skill=SoulAxe_WraithRush_CleaveR} @self
+    - delay 3
+    - mxSkill{skill=SoulAxe_WraithRush_CleaveL} @self
+    - delay 3
+    - mxSkill{skill=SoulAxe_WraithRush_CleaveR} @self
+    - delay 3
+    - mxSkill{skill=SoulAxe_WraithRush_CleaveWide} @self
+
+SoulAxe_WraithRush_CleaveR:
+  Skills:
+    - sound{s=soul_axe:skill.rush.slash;v=0.95;p=1.10} @self
+    - mxVfx{model=soul_axe_vfx_slash;anim=cleave_wide_r;duration=10;scale=1.4;forward=1.5;up=0.2;glow=true;glowColor=#1AE5A0} @self
+    - mxSkill{skill=SoulAxe_WraithRush_CleaveHit} @mxEntitiesInRadius{r=4.8;cond=isLiving&&!isCaster}
+
+SoulAxe_WraithRush_CleaveL:
+  Skills:
+    - sound{s=soul_axe:skill.rush.slash;v=0.95;p=1.18} @self
+    - mxVfx{model=soul_axe_vfx_slash;anim=cleave_wide_l;duration=10;scale=1.45;forward=1.5;up=0.25;glow=true;glowColor=#42F5C4} @self
+    - mxSkill{skill=SoulAxe_WraithRush_CleaveHit} @mxEntitiesInRadius{r=4.8;cond=isLiving&&!isCaster}
+
+SoulAxe_WraithRush_CleaveWide:
+  Skills:
+    - sound{s=soul_axe:skill.rush.slash;v=1.0;p=0.96} @self
+    - mxVfx{model=soul_axe_vfx_slash;anim=cleave_followup_wide;duration=12;scale=1.55;forward=1.6;up=0.2;glow=true;glowColor=#94FFE8} @self
+    - mxSkill{skill=SoulAxe_WraithRush_CleaveHit} @mxEntitiesInRadius{r=5.2;cond=isLiving&&!isCaster}
+
+SoulAxe_WraithRush_CleaveHit:
+  Skills:
+    - mxDamage{amount=11+<caster.level|1>*0.65;element=SOUL;preventImmunity=true;tags=dash,cleave,soul}
+    - sound{s=soul_axe:skill.rush.impact;v=0.85;p=1.05}
+    - particles{p=end_rod;a=6;hS=0.5;vS=0.5;speed=0.14}
+
+# ------------------------------------------------------------------------------
+# 06. SHIFT + RMB — ULTIMATE: Dragon's Requiem
+#     Leap high together with an articulated cel-shaded Phantom Soul Dragon,
+#     crash down at hit_tick=18 -> dual tiered cylindrical shockwave rings +
+#     tapered energy spire + comic-ink crystal spikes + massive spiderweb crater!
+# ------------------------------------------------------------------------------
+SoulAxe_DragonsRequiem:
+  Skills:
+    - mxSkill{skill=SoulAxe_EnsureResonance} @self
+    - sound{s=soul_axe:skill.requiem.windup;v=1.05;p=0.92} @self
+    - mxDash{forward=0.30;up=1.05;maxSpeed=3.4;resetFall=true;mode=SET;facing=HORIZONTAL} @self
+    - delay 4
+    - mxVfx{model=soul_axe_vfx_dragon;anim=dragon_dive;duration=42;scale=2.35;glow=true;glowColor=#1AE5A0;fallbackParticle=SOUL_FIRE_FLAME} @self
+    - delay 8
+    - mxDash{forward=0.42;up=-1.45;maxSpeed=3.8;resetFall=true;mode=SET;facing=HORIZONTAL} @self
+    - sound{s=soul_axe:skill.requiem.slash;v=1.1;p=0.85} @self
+    - delay 6
+    # Grand Finale — Exact hit_tick=18: dual shockwave rings + crater + AoE burst!
+    - mxVfx{model=soul_axe_vfx_ground;anim=requiem_crater;duration=38;scale=2.4;glow=true;glowColor=#42F5C4} @self
+    - sound{s=soul_axe:skill.requiem.impact;v=1.15;p=0.8} @self
+    - sound{s=soul_axe:skill.requiem.shatter;v=1.0;p=0.9} @self
+    - mxSkill{skill=SoulAxe_DragonsRequiem_ImpactHit} @mxEntitiesInRadius{r=9.5;cond=isLiving&&!isCaster}
+    - particles{p=soul_fire_flame;a=48;hS=4.8;vS=2.4;speed=0.22} @self
+    - particles{p=end_rod;a=24;hS=4.2;vS=2.0;speed=0.18} @self
+
+SoulAxe_DragonsRequiem_ImpactHit:
+  Skills:
+    - mxDamage{amount=58+<caster.level|1>*3.2;element=VOID;ignoreArmor=true;preventImmunity=true;critChance=0.45;critMultiplier=1.95;tags=ultimate,dragon,soul}
+    - mxPotion{type=SLOWNESS;duration=80;level=1}
+    - mxVelocity{mode=AWAY;x=0.85;y=0.45}

@@ -1,0 +1,43 @@
+# MythicMobs Free Items — Soul Axe Class Pack
+# Copy into plugins/MythicMobs/Items/SoulAxeItems.yml
+# Supports Vanilla Paper 1.21.4+/26.x resource pack OR ItemsAdder 4.x (no MMOItems/MythicLib required!)
+
+SoulAxe:
+  Id: NETHERITE_AXE
+  Display: '&a&lSoul Axe &7[&2Phantom Reaper&7]'
+  Lore:
+    - '&7An asymmetrical spectral greataxe that devours fallen souls.'
+    - '&8'
+    - '&a✦ Soul Resonance &8(Passive / Hold Shift)&7: 5-stack soul burst, Resistance + Speed'
+    - '&b✦ Reaper Cleave &8(LMB)&7: 2 wide ink-emerald sweeps + overhead slam'
+    - '&b✦ Grave Leap &8(RMB)&7: Leap vertical slam + wide follow-up cleave'
+    - '&b✦ Soul Crusher &8(2x Shift)&7: 2-phase spike eruption, 3 impact hits'
+    - '&b✦ Wraith Rush &8(Shift+LMB)&7: High-speed dash + 4 massive cleaves'
+    - '&2✦ Dragon''s Requiem &8(Shift+RMB)&7: Spectral dragon dive + dual shockwaves'
+  Options:
+    ItemModel: soul_axe:soul_axe
+    Unbreakable: true
+    HideFlags: true
+  Attributes:
+    MainHand:
+      Damage: 11
+      AttackSpeed: -2.4
+  MythicExpansion:
+    Attributes:
+      MainHand:
+        MovementSpeed: "0.04 MULTIPLY"
+
+SoulAxe_NoCool:
+  Id: NETHERITE_AXE
+  Display: '&a&lSoul Axe &8(&eNo Cooldown Test&8)'
+  Lore:
+    - '&eNo-cooldown showcase version for testing all 6 skills.'
+    - '&a✦ Hold Shift 0.6s&7: Prime Soul Resonance passive ward'
+  Options:
+    ItemModel: soul_axe:soul_axe
+    Unbreakable: true
+    HideFlags: true
+  Attributes:
+    MainHand:
+      Damage: 13
+      AttackSpeed: -2.0

@@ -1,0 +1,107 @@
+# MythicExpansion RPG Class Weapon Definitions — Soul Axe
+# Copy into plugins/MythicExpansion/weapons/soul_axe.yml
+
+weapons:
+  SoulAxe:
+    displayName: "&a&lSoul Axe &7[&2Phantom Reaper&7]"
+    fallbackMaterial: NETHERITE_AXE
+    mythicItems:
+      - SoulAxe
+      - LOSTASSETS_Soul_Axe
+    itemsAdderItems:
+      - soul_axe:soul_axe
+    forms:
+      - DEFAULT
+    defaultForm: DEFAULT
+    formVariable: soul_axe_form
+    formItemModels:
+      DEFAULT: soul_axe:soul_axe
+    formItemsAdderIds:
+      DEFAULT: soul_axe:soul_axe
+    doubleShiftWindowMillis: 350
+    holdShiftTicks: 12
+    noCooldown: false
+    actionBar: true
+    triggers:
+      HOLD_SHIFT:
+        skill: SoulAxe_SoulResonance_Prime
+        cooldown: 0.8
+        displayName: "Soul Resonance"
+        cancelInteract: false
+      LEFT_CLICK:
+        skill: SoulAxe_ReaperCleave
+        cooldown: 0.45
+        displayName: "Reaper Cleave"
+        cancelInteract: true
+      RIGHT_CLICK:
+        skill: SoulAxe_GraveLeap
+        cooldown: 5.0
+        displayName: "Grave Leap"
+        cancelInteract: true
+      DOUBLE_SHIFT:
+        skill: SoulAxe_SoulCrusher
+        cooldown: 7.0
+        displayName: "Soul Crusher"
+        cancelInteract: false
+      SHIFT_LEFT_CLICK:
+        skill: SoulAxe_WraithRush
+        cooldown: 6.0
+        displayName: "Wraith Rush"
+        cancelInteract: true
+      SHIFT_RIGHT_CLICK:
+        skill: SoulAxe_DragonsRequiem
+        cooldown: 20.0
+        displayName: "Dragon's Requiem"
+        cancelInteract: true
+
+  SoulAxe_NoCool:
+    displayName: "&a&lSoul Axe &8(&eNo Cooldown Test&8)"
+    fallbackMaterial: NETHERITE_AXE
+    mythicItems:
+      - SoulAxe_NoCool
+      - LOSTASSETS_Soul_Axe_nocool
+    itemsAdderItems:
+      - soul_axe:soul_axe_nocool
+    forms:
+      - DEFAULT
+    defaultForm: DEFAULT
+    formVariable: soul_axe_form
+    formItemModels:
+      DEFAULT: soul_axe:soul_axe
+    formItemsAdderIds:
+      DEFAULT: soul_axe:soul_axe
+    doubleShiftWindowMillis: 350
+    holdShiftTicks: 12
+    noCooldown: true
+    actionBar: true
+    triggers:
+      HOLD_SHIFT:
+        skill: SoulAxe_SoulResonance_Prime
+        cooldown: 0.0
+        displayName: "Soul Resonance"
+        cancelInteract: false
+      LEFT_CLICK:
+        skill: SoulAxe_ReaperCleave
+        cooldown: 0.0
+        displayName: "Reaper Cleave"
+        cancelInteract: true
+      RIGHT_CLICK:
+        skill: SoulAxe_GraveLeap
+        cooldown: 0.0
+        displayName: "Grave Leap"
+        cancelInteract: true
+      DOUBLE_SHIFT:
+        skill: SoulAxe_SoulCrusher
+        cooldown: 0.0
+        displayName: "Soul Crusher"
+        cancelInteract: false
+      SHIFT_LEFT_CLICK:
+        skill: SoulAxe_WraithRush
+        cooldown: 0.0
+        displayName: "Wraith Rush"
+        cancelInteract: true
+      SHIFT_RIGHT_CLICK:
+        skill: SoulAxe_DragonsRequiem
+        cooldown: 0.0
+        displayName: "Dragon's Requiem"
+        cancelInteract: true

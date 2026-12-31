@@ -1,0 +1,23 @@
+info:
+  namespace: soul_axe
+items:
+  soul_axe:
+    name: "&b&lSoul Axe &7[&3Phantom Reaper&7]"
+    material: NETHERITE_AXE
+    graphics:
+      model: item/soul_axe
+    lore:
+      - "&7Dai riu linh hon hai luoi tach manh phat sang."
+      - "&bPassive / Hold Shift: &fSoul Resonance &7(Vong chan xung kich)"
+      - "&bLMB: &fReaper Cleave &7(Combo 3 nhip chem ngang/cheo)"
+      - "&bRMB: &fGrave Leap &7(Nhay bo doc + nut dat)"
+      - "&b2x Shift: &fSoul Crusher &7(Cum gai nang luong AoE)"
+      - "&bShift+LMB: &fWraith Rush &7(Luot gai + tia xe gio)"
+      - "&3Shift+RMB: &fDragons Requiem &7(Rong linh hon Ultimate)"
+  soul_axe_nocool:
+    name: "&b&lSoul Axe &8(&eNo Cooldown Test&8)"
+    material: NETHERITE_AXE
+    graphics:
+      model: item/soul_axe
+    lore:
+      - "&ePhien ban test khong hoi chieu cho du 6 ky nang."

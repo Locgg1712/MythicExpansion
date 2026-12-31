@@ -30,6 +30,54 @@ class WeaponContractTest {
     private final WeaponCooldownManager cd = new WeaponCooldownManager(now::get);
     private final UUID a = new UUID(0, 1), b = new UUID(0, 2);
 
+    @Test
+    void perFormLabelsAndCooldownsKeepTheDefaultBindingIndependent() throws Exception {
+        var yaml = new YamlConfiguration();
+        yaml.loadFromString("""
+                weapons:
+                  Orb:
+                    forms: [BASE, DRAGON]
+                    triggers:
+                      RIGHT_CLICK:
+                        displayName: Ward
+                        skill: Ward
+                        forms:
+                          dragon: {skill: Fire, cooldownGroup: flame, displayName: Breath}
+                """);
+        var registry = new WeaponRegistry(null, null);
+        assertEquals(1, registry.loadFromConfiguration(yaml, 350, 20));
+        var binding = registry.getById("Orb").orElseThrow().getBinding(RIGHT_CLICK);
+        assertEquals("flame", binding.cooldownGroup("DRAGON"));
+        assertEquals("Breath", binding.displayName("DRAGON"));
+        assertEquals("", binding.cooldownGroup("BASE"));
+        assertEquals("Ward", binding.displayName("BASE"));
+        cd.setCooldown(a, "Orb", RIGHT_CLICK, "flame", 2);
+        cd.setCooldown(a, "Orb", RIGHT_CLICK, 5);
+        now.addAndGet(2000);
+        assertEquals(0, cd.getRemainingSeconds(a, "Orb", RIGHT_CLICK, "flame"));
+        assertEquals(3, cd.getRemainingSeconds(a, "Orb", RIGHT_CLICK));
+    }
+
+    @Test
+    void sneakPairsCannotCrossWeaponsOrSurviveGestureReset() {
+        assertFalse(cd.recordSneakPress(a, "Axe", 350));
+        assertFalse(cd.recordSneakPress(a, "Orb", 350));
+        assertTrue(cd.recordSneakPress(a, "Orb", 350));
+        for (UUID id : List.of(a, b)) {
+            cd.startHoldShift(id, "Orb");
+            assertFalse(cd.recordSneakPress(id, "Orb", 350));
+        }
+        cd.cancelGestures(a);
+        assertNull(cd.getHoldState(a));
+        assertNotNull(cd.getHoldState(b));
+        assertFalse(cd.recordSneakPress(a, "Orb", 350));
+        cd.setCooldown(b, "Orb", RIGHT_CLICK, 5);
+        cd.clearGestures();
+        assertNull(cd.getHoldState(b));
+        assertFalse(cd.recordSneakPress(b, "Orb", 350));
+        assertTrue(cd.isOnCooldown(b, "Orb", RIGHT_CLICK));
+    }
+
     private WeaponRegistry loadPack() {
         var registry = new WeaponRegistry(null, null);
         assertEquals(2, registry.loadFromDirectory(WEAPONS, 350, 20));

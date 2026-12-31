@@ -71,6 +71,11 @@ public final class ConditionExpressionParser {
             return new ConditionNode.AlwaysTrue();
         }
         String trimmed = raw.trim();
+        while (trimmed.length() >= 2
+                && ((trimmed.startsWith("\"") && trimmed.endsWith("\""))
+                || (trimmed.startsWith("'") && trimmed.endsWith("'")))) {
+            trimmed = trimmed.substring(1, trimmed.length() - 1).trim();
+        }
         // Strip optional surrounding MythicMobs bracket syntax: [cond1,cond2]
         if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
             trimmed = trimmed.substring(1, trimmed.length() - 1).trim();

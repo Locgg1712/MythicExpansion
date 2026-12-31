@@ -131,18 +131,46 @@ public final class MxSkillMechanic implements ITargetedEntitySkill, ITargetedLoc
         if (spec == null || spec.isBlank()) {
             return map;
         }
+        String cleaned = spec.trim();
+        while (cleaned.length() >= 2
+                && ((cleaned.startsWith("\"") && cleaned.endsWith("\""))
+                || (cleaned.startsWith("'") && cleaned.endsWith("'")))) {
+            cleaned = cleaned.substring(1, cleaned.length() - 1).trim();
+        }
+        cleaned = cleaned
+                .replaceAll("(?i)<&eq>", "=")
+                .replaceAll("(?i)<&cm>", ",")
+                .replaceAll("(?i)<&sc>", ";")
+                .replaceAll("(?i)<&da>", "-")
+                .replaceAll("(?i)<&sp>", " ")
+                .replaceAll("(?i)<&co>", ":")
+                .replaceAll("(?i)<&dq>", "\"")
+                .replaceAll("(?i)<&sq>", "'");
+        while (cleaned.length() >= 2
+                && ((cleaned.startsWith("\"") && cleaned.endsWith("\""))
+                || (cleaned.startsWith("'") && cleaned.endsWith("'")))) {
+            cleaned = cleaned.substring(1, cleaned.length() - 1).trim();
+        }
+        if (cleaned.isEmpty()) {
+            return map;
+        }
         int depth = 0;
         int start = 0;
-        for (int i = 0; i <= spec.length(); i++) {
-            char c = i < spec.length() ? spec.charAt(i) : ',';
+        for (int i = 0; i <= cleaned.length(); i++) {
+            char c = i < cleaned.length() ? cleaned.charAt(i) : ',';
             if (c == '(' || c == '[' || c == '<' || c == '{') depth++;
             else if (c == ')' || c == ']' || c == '>' || c == '}') depth = Math.max(0, depth - 1);
             else if (c == ',' && depth == 0) {
-                String segment = spec.substring(start, i).trim();
+                String segment = cleaned.substring(start, i).trim();
                 int eq = segment.indexOf('=');
                 if (eq > 0) {
                     String k = segment.substring(0, eq).trim();
                     String v = segment.substring(eq + 1).trim();
+                    while (v.length() >= 2
+                            && ((v.startsWith("\"") && v.endsWith("\""))
+                            || (v.startsWith("'") && v.endsWith("'")))) {
+                        v = v.substring(1, v.length() - 1).trim();
+                    }
                     if (!k.isEmpty()) {
                         map.put(k, v);
                     }

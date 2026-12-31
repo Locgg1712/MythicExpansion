@@ -162,10 +162,10 @@ public final class MxBoundTargeter implements IEntityTargeter {
 
     @Override
     public Collection<AbstractEntity> getEntities(SkillMetadata data) {
-        if (data == null || data.getOrigin() == null) {
+        if (data == null) {
             return List.of();
         }
-        Location origin = MythicMobsContextBuilder.adaptLocation(data.getOrigin());
+        Location origin = resolveTargetOrigin(data);
         World world = origin != null ? origin.getWorld() : null;
         if (world == null) {
             return List.of();
@@ -189,6 +189,22 @@ public final class MxBoundTargeter implements IEntityTargeter {
                 () -> collectEntities(data, origin, world, volume, center, dx, dy, dz, casterId),
                 List.of()
         );
+    }
+
+    private Location resolveTargetOrigin(SkillMetadata data) {
+        boolean customOrigin = Boolean.TRUE.equals(
+                data.getMetadata(Boolean.class, MythicMobsContextBuilder.CUSTOM_ORIGIN_SET_KEY).orElse(Boolean.FALSE)
+        );
+        if (customOrigin && data.getOrigin() != null) {
+            return MythicMobsContextBuilder.adaptLocation(data.getOrigin());
+        }
+        if (data.getCaster() != null && data.getCaster().getEntity() != null) {
+            Entity casterEntity = data.getCaster().getEntity().getBukkitEntity();
+            if (casterEntity != null) {
+                return casterEntity.getLocation();
+            }
+        }
+        return MythicMobsContextBuilder.adaptLocation(data.getOrigin());
     }
 
     private Collection<AbstractEntity> collectEntities(

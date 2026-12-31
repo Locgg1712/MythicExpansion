@@ -8,6 +8,7 @@ import io.lumine.mythic.api.config.MythicLineConfig;
 import io.lumine.mythic.api.skills.ITargetedEntitySkill;
 import io.lumine.mythic.api.skills.SkillMetadata;
 import io.lumine.mythic.api.skills.SkillResult;
+import io.lumine.mythic.api.skills.ThreadSafetyLevel;
 import io.lumine.mythic.api.skills.conditions.IEntityCondition;
 import io.lumine.mythic.bukkit.MythicBukkit;
 import io.lumine.mythic.core.mobs.ActiveMob;
@@ -26,6 +27,11 @@ import java.util.Set;
  * MythicMobs 5.13.1+ {@code bonusDamage}, {@code bonusDamageModifiers}, and {@code tags}.
  */
 public final class MxDamageMechanic implements ITargetedEntitySkill {
+
+    @Override
+    public ThreadSafetyLevel getThreadSafetyLevel() {
+        return ThreadSafetyLevel.SYNC_ONLY;
+    }
 
     private final DamageEngine damageEngine;
     private final VariableResolver variableResolver;

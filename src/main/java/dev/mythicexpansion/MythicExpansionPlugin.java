@@ -427,6 +427,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         if (remaining <= 1e-6) {
             event.setDamage(0.0);
             event.setCancelled(true);
+            auraEngine.onEntityDamagedSkill(id, event.getDamage());
             auraEngine.onEntityDamaged(id);
             return;
         }

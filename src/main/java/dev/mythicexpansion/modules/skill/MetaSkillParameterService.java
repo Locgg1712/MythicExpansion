@@ -187,8 +187,7 @@ public final class MetaSkillParameterService {
 
         if (targetEntity != null) {
             childMeta.setEntityTarget(targetEntity);
-        }
-        if (targetLocation != null) {
+        } else if (targetLocation != null) {
             childMeta.setLocationTarget(targetLocation);
         }
         if (resolvedOrigin != null) {

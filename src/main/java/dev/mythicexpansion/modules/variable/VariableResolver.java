@@ -61,6 +61,11 @@ public final class VariableResolver {
             return defaultValue;
         }
         String resolved = resolveString(input, context).trim();
+        while (resolved.length() >= 2
+                && ((resolved.startsWith("\"") && resolved.endsWith("\""))
+                || (resolved.startsWith("'") && resolved.endsWith("'")))) {
+            resolved = resolved.substring(1, resolved.length() - 1).trim();
+        }
         if (resolved.isEmpty()) {
             return defaultValue;
         }

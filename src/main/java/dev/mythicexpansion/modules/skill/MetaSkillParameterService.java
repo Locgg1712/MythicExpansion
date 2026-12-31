@@ -159,6 +159,22 @@ public final class MetaSkillParameterService {
         return evaluated;
     }
 
+    /**
+     * Clones MythicMobs {@link SkillMetadata} with an isolated metadata map so child
+     * {@link ParameterScope} writes never mutate the parent's scope or nesting depth.
+     * In MythicMobs 5.14.0, {@code deepClone()} shares the metadata map whereas
+     * {@code deeperClone(false)} copies it via {@code Maps.newHashMap}.
+     */
+    public static SkillMetadata cloneWithIsolatedMetadata(SkillMetadata source) {
+        if (source == null) {
+            return null;
+        }
+        if (source instanceof io.lumine.mythic.core.skills.SkillMetadataImpl impl) {
+            return impl.deeperClone(false);
+        }
+        return source.deepClone();
+    }
+
     private SkillMetadata buildChildClone(
             SkillMetadata parentData,
             AbstractEntity targetEntity,
@@ -167,7 +183,7 @@ public final class MetaSkillParameterService {
             boolean inheritParentParams,
             Location resolvedOrigin
     ) {
-        SkillMetadata childMeta = parentData.deepClone();
+        SkillMetadata childMeta = cloneWithIsolatedMetadata(parentData);
         childMeta.setMetadata(MythicMobsContextBuilder.PARAMETER_SCOPE_METADATA_KEY, childScope);
         parentData.getMetadata(String.class, dev.mythicexpansion.core.debug.SkillTraceEngine.CAST_ID_METADATA_KEY)
                 .ifPresent(castId -> childMeta.setMetadata(

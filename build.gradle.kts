@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "dev.mythicexpansion"
-version = "3.3.1-mc.26.x"
+version = "3.4.0-mc.26.x"
 
 val paperApiVersion = providers.gradleProperty("paperApiVersion").orElse("26.3.build.277-stable").get()
 

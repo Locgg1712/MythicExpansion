@@ -360,7 +360,9 @@ public final class AuraEngine {
         ConditionExpressionParser.ConditionNode node = config.terminateConditionsRaw().isBlank()
                 ? null
                 : ConditionExpressionParser.parse(config.terminateConditionsRaw());
-        SkillMetadata clonedMeta = originMeta != null ? originMeta.deepClone() : null;
+        SkillMetadata clonedMeta = originMeta != null
+                ? dev.mythicexpansion.modules.skill.MetaSkillParameterService.cloneWithIsolatedMetadata(originMeta)
+                : null;
         ActiveAura created = new ActiveAura(targetId, config, clonedMeta, node, now, startLocation);
         map.put(key, created);
         applyComponents(created);

@@ -16,11 +16,23 @@ public record WeaponSkillBinding(
         String displayName,
         boolean cancelVanillaInteract,
         Map<String, String> cooldownGroups,
-        Map<String, String> formLabels
+        Map<String, String> formLabels,
+        String releaseSkill,
+        String releaseAura
 ) {
     public WeaponSkillBinding(String skill, Map<String, String> skills, double cooldown,
                               Map<String, Double> cooldowns, String label, boolean cancel) {
-        this(skill, skills, cooldown, cooldowns, label, cancel, Map.of(), Map.of());
+        this(skill, skills, cooldown, cooldowns, label, cancel, Map.of(), Map.of(), "", "");
+    }
+
+    public WeaponSkillBinding(String skill, Map<String, String> skills, double cooldown,
+                              Map<String, Double> cooldowns, String label, boolean cancel,
+                              Map<String, String> cooldownGroups, Map<String, String> formLabels) {
+        this(skill, skills, cooldown, cooldowns, label, cancel, cooldownGroups, formLabels, "", "");
+    }
+
+    public boolean hasEarlyRelease() {
+        return !releaseSkill.isBlank() && !releaseAura.isBlank();
     }
 
     public String cooldownGroup(String form) {
@@ -55,6 +67,8 @@ public record WeaponSkillBinding(
         cooldownSeconds = Math.max(0.0, cooldownSeconds);
         formCooldowns = Collections.unmodifiableMap(normalizedCooldowns);
         displayName = (displayName == null || displayName.isBlank()) ? defaultSkill : displayName.trim();
+        releaseSkill = releaseSkill != null ? releaseSkill.trim() : "";
+        releaseAura = releaseAura != null ? releaseAura.trim().toLowerCase(Locale.ROOT) : "";
     }
 
     public String resolveSkill(String form) {

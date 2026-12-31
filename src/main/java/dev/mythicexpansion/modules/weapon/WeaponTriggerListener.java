@@ -6,6 +6,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -244,17 +245,34 @@ public final class WeaponTriggerListener implements Listener {
         cooldownManager.cancelGestures(pid);
         activeHolders.remove(pid);
         endPassive(pid);
+        String newWeaponId = registry.resolveItem(player.getInventory().getItem(event.getNewSlot()))
+                .map(WeaponDefinition::id)
+                .orElse("");
+        engine.cancelActiveReleasesExceptWeapon(pid, newWeaponId);
         if (combatStateEngine != null) {
-            String newWeaponId = registry.resolveItem(player.getInventory().getItem(event.getNewSlot()))
-                    .map(WeaponDefinition::id)
-                    .orElse("");
             combatStateEngine.onWeaponSwap(pid, newWeaponId);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onDropItem(PlayerDropItemEvent event) {
+        Player player = event.getPlayer();
+        UUID pid = player.getUniqueId();
+        Optional<WeaponDefinition> dropped = registry.resolveItem(event.getItemDrop().getItemStack());
+        String heldId = registry.resolveItem(player.getInventory().getItemInMainHand())
+                .map(WeaponDefinition::id)
+                .orElse("");
+        if (dropped.isPresent() && !dropped.get().id().equalsIgnoreCase(heldId)) {
+            engine.cancelActiveReleasesExceptWeapon(pid, heldId);
+        } else if (heldId.isEmpty()) {
+            engine.cancelActiveReleases(pid);
         }
     }
 
     private void clearTransientState(UUID pid) {
         activeHolders.remove(pid);
         cooldownManager.cancelGestures(pid);
+        engine.cancelActiveReleases(pid);
         engine.clearTemporaryForms(pid);
         endPassive(pid);
         if (plugin instanceof dev.mythicexpansion.MythicExpansionPlugin mx) {

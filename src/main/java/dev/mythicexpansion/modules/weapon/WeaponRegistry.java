@@ -315,6 +315,8 @@ public final class WeaponRegistry {
                 double baseCooldown = t.getDouble("cooldown", 0.0);
                 String tDisplay = t.getString("displayName", defaultSkill);
                 boolean cancelInteract = t.getBoolean("cancelInteract", true);
+                String releaseSkill = t.getString("releaseSkill", "").trim();
+                String releaseAura = t.getString("releaseAura", "").trim();
 
                 Map<String, String> formSkills = new LinkedHashMap<>();
                 Map<String, Double> formCooldowns = new LinkedHashMap<>();
@@ -345,7 +347,8 @@ public final class WeaponRegistry {
                     }
                 }
                 bindings.put(trigOpt.get(), new WeaponSkillBinding(
-                        defaultSkill, formSkills, baseCooldown, formCooldowns, tDisplay, cancelInteract, groups, labels
+                        defaultSkill, formSkills, baseCooldown, formCooldowns, tDisplay, cancelInteract, groups, labels,
+                        releaseSkill, releaseAura
                 ));
             }
         }

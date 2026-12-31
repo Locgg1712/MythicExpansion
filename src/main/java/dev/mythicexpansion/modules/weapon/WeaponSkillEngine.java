@@ -3,7 +3,13 @@ package dev.mythicexpansion.modules.weapon;
 import dev.mythicexpansion.core.integration.ItemsAdderBridge;
 import dev.mythicexpansion.core.scheduler.SchedulerAdapter;
 import dev.mythicexpansion.modules.variable.VariableStore;
+import io.lumine.mythic.api.adapters.AbstractEntity;
+import io.lumine.mythic.api.skills.Skill;
+import io.lumine.mythic.api.skills.SkillMetadata;
+import io.lumine.mythic.bukkit.BukkitAdapter;
 import io.lumine.mythic.bukkit.MythicBukkit;
+import io.lumine.mythic.core.skills.SkillMetadataImpl;
+import io.lumine.mythic.core.skills.SkillTriggers;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
@@ -25,7 +31,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BiConsumer;
+import java.util.function.BiPredicate;
 import java.util.function.LongSupplier;
 import java.util.logging.Logger;
 
@@ -45,6 +54,9 @@ public final class WeaponSkillEngine {
         DispatchResult invoke(Player player, String skillName, String castId);
     }
 
+    private record ReleaseKey(UUID playerId, String weaponId, WeaponTriggerType trigger, String cooldownGroup) {}
+    private record ReleaseGrant(String castId, String releaseSkill, String releaseAura, AtomicBoolean consumed) {}
+
     private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacyAmpersand();
 
     private final WeaponRegistry registry;
@@ -53,6 +65,9 @@ public final class WeaponSkillEngine {
     private final ItemsAdderBridge itemsAdderBridge;
     private boolean actionBarHudEnabled;
     private SkillInvoker skillInvoker = WeaponSkillEngine::defaultInvokeMythicSkill;
+    private BiPredicate<UUID, String> auraActiveChecker = (id, aura) -> false;
+    private BiConsumer<UUID, String> auraTerminator = (id, aura) -> {};
+    private final Map<ReleaseKey, ReleaseGrant> activeReleases = new ConcurrentHashMap<>();
     private Logger logger;
     private LongSupplier clockMillis = System::currentTimeMillis;
     private long failureLogIntervalMillis = 5_000L;
@@ -237,6 +252,55 @@ public final class WeaponSkillEngine {
         this.skillTraceEngine = skillTraceEngine;
     }
 
+    public void setAuraActiveChecker(BiPredicate<UUID, String> auraActiveChecker) {
+        this.auraActiveChecker = auraActiveChecker != null ? auraActiveChecker : (id, aura) -> false;
+    }
+
+    public void setAuraTerminator(BiConsumer<UUID, String> auraTerminator) {
+        this.auraTerminator = auraTerminator != null ? auraTerminator : (id, aura) -> {};
+    }
+
+    public void cancelActiveReleases(UUID playerId) {
+        if (playerId == null) {
+            return;
+        }
+        cancelActiveReleasesExceptWeapon(playerId, null);
+    }
+
+    public void cancelActiveReleasesExceptWeapon(UUID playerId, String heldWeaponId) {
+        if (playerId == null) {
+            return;
+        }
+        String keep = heldWeaponId == null ? "" : heldWeaponId.trim().toLowerCase(Locale.ROOT);
+        for (Map.Entry<ReleaseKey, ReleaseGrant> entry : activeReleases.entrySet()) {
+            ReleaseKey key = entry.getKey();
+            if (!playerId.equals(key.playerId())) {
+                continue;
+            }
+            if (!keep.isEmpty() && keep.equals(key.weaponId())) {
+                continue;
+            }
+            ReleaseGrant grant = entry.getValue();
+            if (activeReleases.remove(key, grant) && grant.consumed().compareAndSet(false, true)) {
+                if (auraActiveChecker.test(playerId, grant.releaseAura())) {
+                    auraTerminator.accept(playerId, grant.releaseAura());
+                }
+            }
+        }
+    }
+
+    public void cancelAllActiveReleases() {
+        for (Map.Entry<ReleaseKey, ReleaseGrant> entry : activeReleases.entrySet()) {
+            ReleaseKey key = entry.getKey();
+            ReleaseGrant grant = entry.getValue();
+            if (activeReleases.remove(key, grant) && grant.consumed().compareAndSet(false, true)) {
+                if (auraActiveChecker.test(key.playerId(), grant.releaseAura())) {
+                    auraTerminator.accept(key.playerId(), grant.releaseAura());
+                }
+            }
+        }
+    }
+
     public String getForm(UUID playerId, WeaponDefinition weapon) {
         if (playerId == null || weapon == null) {
             return "DEFAULT";
@@ -379,6 +443,66 @@ public final class WeaponSkillEngine {
 
         double cooldown = weapon.noCooldown() ? 0.0 : binding.resolveCooldown(form);
         String group = binding.cooldownGroup(form);
+        ReleaseKey releaseKey = new ReleaseKey(
+                playerId,
+                weaponId.toLowerCase(Locale.ROOT),
+                trigger,
+                group == null ? "" : group.toLowerCase(Locale.ROOT)
+        );
+        if (binding.hasEarlyRelease()) {
+            ReleaseGrant grant = activeReleases.get(releaseKey);
+            if (grant != null) {
+                if (auraActiveChecker.test(playerId, grant.releaseAura())) {
+                    if (grant.consumed().compareAndSet(false, true)) {
+                        activeReleases.remove(releaseKey, grant);
+                        if (skillTraceEngine != null) {
+                            skillTraceEngine.beginCast(castId, playerId, player.getName(), weaponId, grant.releaseSkill());
+                        }
+                        DispatchResult releaseDispatch;
+                        try {
+                            releaseDispatch = skillInvoker.invoke(player, grant.releaseSkill(), castId);
+                            if (releaseDispatch == null || releaseDispatch.outcome() == null) {
+                                releaseDispatch = new DispatchResult(
+                                        WeaponCastResult.CastOutcome.API_UNAVAILABLE, "Skill invoker returned null");
+                            }
+                        } catch (Exception ex) {
+                            releaseDispatch = new DispatchResult(
+                                    WeaponCastResult.CastOutcome.EXCEPTION_BEFORE_ACCEPT,
+                                    ex.getClass().getSimpleName() + (ex.getMessage() != null ? ": " + ex.getMessage() : "")
+                            );
+                        }
+                        String detail = "early-release from " + grant.castId()
+                                + (releaseDispatch.detail() != null ? " (" + releaseDispatch.detail() + ")" : "");
+                        if (skillTraceEngine != null) {
+                            skillTraceEngine.recordStep(
+                                    castId,
+                                    "dispatch",
+                                    releaseDispatch.outcome() == WeaponCastResult.CastOutcome.ACCEPTED
+                                            ? dev.mythicexpansion.core.debug.SkillTraceEngine.StepStatus.OK
+                                            : dev.mythicexpansion.core.debug.SkillTraceEngine.StepStatus.FAILED,
+                                    detail
+                            );
+                        }
+                        return recordAttempt(new WeaponCastResult.CastAttemptResult(
+                                castId, playerId, weaponId, trigger, form, grant.releaseSkill(),
+                                releaseDispatch.outcome(),
+                                releaseDispatch.outcome() == WeaponCastResult.CastOutcome.ACCEPTED
+                                        ? WeaponCastResult.CompletionState.UNKNOWN
+                                        : WeaponCastResult.CompletionState.NOT_STARTED,
+                                detail, now
+                        ));
+                    }
+                    return recordAttempt(new WeaponCastResult.CastAttemptResult(
+                            castId, playerId, weaponId, trigger, form, grant.releaseSkill(),
+                            WeaponCastResult.CastOutcome.ON_COOLDOWN,
+                            WeaponCastResult.CompletionState.NOT_STARTED,
+                            "Early release already consumed for " + grant.castId(), now
+                    ));
+                } else {
+                    activeReleases.remove(releaseKey, grant);
+                }
+            }
+        }
         double rem = cooldown > 0 ? cooldownManager.getRemainingSeconds(playerId, weaponId, trigger, group) : 0;
         if (rem > 0) {
             if (actionBarHudEnabled && weapon.actionBarEnabled() && !usesShadowHud(weapon)) {
@@ -415,6 +539,10 @@ public final class WeaponSkillEngine {
         if (dispatch.outcome() == WeaponCastResult.CastOutcome.ACCEPTED) {
             if (cooldown > 0.0) {
                 cooldownManager.setCooldown(playerId, weaponId, trigger, group, cooldown);
+            }
+            if (binding.hasEarlyRelease()) {
+                activeReleases.put(releaseKey, new ReleaseGrant(
+                        castId, binding.releaseSkill(), binding.releaseAura(), new AtomicBoolean(false)));
             }
             if (skillTraceEngine != null) {
                 skillTraceEngine.recordStep(castId, "dispatch",
@@ -685,14 +813,31 @@ public final class WeaponSkillEngine {
     private static DispatchResult defaultInvokeMythicSkill(Player player, String skillName, String castId) {
         try {
             MythicBukkit mythic = MythicBukkit.inst();
-            if (mythic == null || mythic.getAPIHelper() == null) {
-                return new DispatchResult(WeaponCastResult.CastOutcome.API_UNAVAILABLE, "MythicMobs APIHelper unavailable");
+            if (mythic == null || mythic.getSkillManager() == null) {
+                return new DispatchResult(WeaponCastResult.CastOutcome.API_UNAVAILABLE, "MythicMobs SkillManager unavailable");
             }
-            boolean ok = mythic.getAPIHelper().castSkill(player, skillName, metadata ->
-                    metadata.setMetadata(dev.mythicexpansion.core.debug.SkillTraceEngine.CAST_ID_METADATA_KEY, castId));
-            return ok
-                    ? new DispatchResult(WeaponCastResult.CastOutcome.ACCEPTED, "castId=" + castId + " accepted")
-                    : new DispatchResult(WeaponCastResult.CastOutcome.REJECTED_BY_API, "APIHelper.castSkill returned false");
+            Optional<Skill> skillOpt = mythic.getSkillManager().getSkill(skillName);
+            if (skillOpt.isEmpty()) {
+                return new DispatchResult(WeaponCastResult.CastOutcome.REJECTED_BY_API, "Skill not found: " + skillName);
+            }
+            Skill skill = skillOpt.get();
+            AbstractEntity absPlayer = BukkitAdapter.adapt(player);
+            var caster = mythic.getSkillManager().getCaster(absPlayer);
+            SkillMetadata meta = new SkillMetadataImpl(
+                    SkillTriggers.API,
+                    caster,
+                    absPlayer,
+                    absPlayer.getLocation(),
+                    List.of(absPlayer),
+                    List.of(absPlayer.getLocation()),
+                    1.0f
+            );
+            meta.setMetadata(dev.mythicexpansion.core.debug.SkillTraceEngine.CAST_ID_METADATA_KEY, castId);
+            if (!skill.isUsable(meta)) {
+                return new DispatchResult(WeaponCastResult.CastOutcome.REJECTED_BY_API, "Skill conditions not met: " + skillName);
+            }
+            skill.execute(meta);
+            return new DispatchResult(WeaponCastResult.CastOutcome.ACCEPTED, "castId=" + castId + " accepted");
         } catch (Exception ex) {
             return new DispatchResult(
                     WeaponCastResult.CastOutcome.EXCEPTION_BEFORE_ACCEPT,

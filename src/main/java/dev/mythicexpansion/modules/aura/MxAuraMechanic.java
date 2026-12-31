@@ -1,5 +1,6 @@
 package dev.mythicexpansion.modules.aura;
 
+import dev.mythicexpansion.core.integration.SyncMechanic;
 import io.lumine.mythic.api.adapters.AbstractEntity;
 import io.lumine.mythic.api.config.MythicLineConfig;
 import io.lumine.mythic.api.skills.INoTargetSkill;
@@ -18,7 +19,7 @@ import org.bukkit.entity.Entity;
  *     <li>{@code mxHasAura} condition (aliases: {@code mxAuraActive}, {@code mxAuraStacks})</li>
  * </ul>
  */
-public final class MxAuraMechanic implements ITargetedEntitySkill, INoTargetSkill {
+public final class MxAuraMechanic implements SyncMechanic, ITargetedEntitySkill, INoTargetSkill {
 
     private final AuraEngine engine;
     private final AuraEngine.AuraConfig config;
@@ -117,7 +118,7 @@ public final class MxAuraMechanic implements ITargetedEntitySkill, INoTargetSkil
         return SkillResult.SUCCESS;
     }
 
-    public static final class MxRemoveAuraMechanic implements ITargetedEntitySkill, INoTargetSkill {
+    public static final class MxRemoveAuraMechanic implements SyncMechanic, ITargetedEntitySkill, INoTargetSkill {
         private final AuraEngine engine;
         private final String auraName;
         private final boolean terminated;

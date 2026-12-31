@@ -171,6 +171,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
         this.projectileEngine = new ProjectileEngine(this, pluginConfig, damageEngine, targeterConditionEvaluator, parameterService);
         this.projectileEngine.setSchedulerAdapter(schedulerAdapter);
         this.projectileEngine.setProfiler(engineProfiler);
+        this.projectileEngine.setBetterModelBridge(betterModelBridge);
         this.bulletEngine = new BulletEngine(this, parameterService);
         this.bulletEngine.setSchedulerAdapter(schedulerAdapter);
         this.bulletEngine.setConditionEvaluator(targeterConditionEvaluator);
@@ -209,6 +210,7 @@ public final class MythicExpansionPlugin extends JavaPlugin implements Listener 
                 weaponRegistry, weaponCooldownManager, variableStore, itemsAdderBridge, pluginConfig.isWeaponActionBarHud()
         );
         this.weaponSkillEngine.setLogger(getLogger());
+        this.weaponSkillEngine.configureFlight(this, schedulerAdapter);
         this.weaponSkillEngine.setSkillTraceEngine(skillTraceEngine);
         this.skillTraceEngine.setLateFailureListener(weaponSkillEngine::recordLateFailure);
         this.combatStateEngine = new dev.mythicexpansion.modules.combat.CombatStateEngine();

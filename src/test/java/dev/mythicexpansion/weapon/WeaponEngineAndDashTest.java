@@ -166,4 +166,30 @@ class WeaponEngineAndDashTest {
         assertTrue(ia.createItemStack("amethyst_spear:amethyst_spear_melee").isEmpty());
         assertFalse(ia.applyVisualFromCustomStack(null, "amethyst_spear:amethyst_spear_ranged"));
     }
+
+    @Test
+    void onEntityAttackSkipsGuardedSkillDamage() {
+        WeaponRegistry registry = mock(WeaponRegistry.class);
+        WeaponCooldownManager cd = mock(WeaponCooldownManager.class);
+        WeaponSkillEngine engine = mock(WeaponSkillEngine.class);
+        dev.mythicexpansion.modules.weapon.WeaponTriggerListener listener =
+                new dev.mythicexpansion.modules.weapon.WeaponTriggerListener(null, registry, cd, engine);
+        dev.mythicexpansion.modules.damage.DamageEventGuard guard = new dev.mythicexpansion.modules.damage.DamageEventGuard();
+        listener.setDamageEventGuard(guard);
+
+        org.bukkit.entity.Player attacker = mock(org.bukkit.entity.Player.class);
+        org.bukkit.entity.Entity victim = mock(org.bukkit.entity.Entity.class);
+        UUID victimId = UUID.randomUUID();
+        when(victim.getUniqueId()).thenReturn(victimId);
+
+        org.bukkit.event.entity.EntityDamageByEntityEvent event = mock(org.bukkit.event.entity.EntityDamageByEntityEvent.class);
+        when(event.getDamager()).thenReturn(attacker);
+        when(event.getEntity()).thenReturn(victim);
+        when(event.getCause()).thenReturn(org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_ATTACK);
+
+        guard.runGuarded(victimId, () -> listener.onEntityAttack(event));
+
+        org.mockito.Mockito.verify(event, org.mockito.Mockito.never()).setCancelled(true);
+        org.mockito.Mockito.verifyNoInteractions(registry, engine);
+    }
 }

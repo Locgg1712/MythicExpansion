@@ -23,6 +23,7 @@ import dev.mythicexpansion.core.perf.EngineProfiler;
 import dev.mythicexpansion.core.scheduler.SchedulerAdapter;
 import org.bukkit.util.Vector;
 
+import dev.mythicexpansion.core.integration.BetterModelBridge;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -52,6 +53,9 @@ public final class ProjectileEngine {
         double distanceTraveled;
         final java.util.Map<UUID, Integer> lastHitTickByEntity = new java.util.HashMap<>();
 
+        BetterModelBridge.VfxHandle model;
+        boolean hitAsTrigger;
+
         ActiveProjectile(SkillMetadata originMeta, ProjectileConfig config, Location start, Vector velocity, Entity initialTarget) {
             this.originMeta = originMeta.deepClone();
             this.config = config;
@@ -77,6 +81,11 @@ public final class ProjectileEngine {
     private SchedulerAdapter.CancellableTask tickTask;
     private SchedulerAdapter schedulerAdapter = new SchedulerAdapter();
     private EngineProfiler profiler;
+    private BetterModelBridge models;
+
+    public void setBetterModelBridge(BetterModelBridge models) {
+        this.models = models;
+    }
 
     public void setSchedulerAdapter(SchedulerAdapter schedulerAdapter) {
         if (schedulerAdapter != null) this.schedulerAdapter = schedulerAdapter;
@@ -105,6 +114,16 @@ public final class ProjectileEngine {
     }
 
     public boolean launch(SkillMetadata data, Location start, Vector direction, Entity initialTarget, ProjectileConfig rawConfig) {
+        return launch(data, start, direction, initialTarget, rawConfig, "", "");
+    }
+
+    public boolean launch(SkillMetadata data, Location start, Vector direction, Entity initialTarget,
+                          ProjectileConfig rawConfig, String model, String animation) {
+        return launch(data, start, direction, initialTarget, rawConfig, model, animation, false);
+    }
+
+    public boolean launch(SkillMetadata data, Location start, Vector direction, Entity initialTarget,
+                          ProjectileConfig rawConfig, String model, String animation, boolean hitAsTrigger) {
         if (start == null || start.getWorld() == null || direction == null) {
             return false;
         }
@@ -150,7 +169,14 @@ public final class ProjectileEngine {
         Vector vel = direction.lengthSquared() < 1e-8
                 ? new Vector(0, 0, clamped.velocity())
                 : direction.clone().normalize().multiply(clamped.velocity());
-        active.add(new ActiveProjectile(data, clamped, start, vel, initialTarget));
+        ActiveProjectile projectile = new ActiveProjectile(data, clamped, start, vel, initialTarget);
+        projectile.hitAsTrigger = hitAsTrigger;
+        if (models != null && models.isAvailable() && model != null && !model.isBlank()) {
+            projectile.model = models.spawnVfx(new BetterModelBridge.VfxRequest(
+                    model, animation, start.clone().setDirection(vel), null, clamped.maxLifetimeTicks(),
+                    1.0f, false, -1, 0, 0, true, "SMOKE"));
+        }
+        active.add(projectile);
         ensureTaskRunning();
         return true;
     }
@@ -215,6 +241,7 @@ public final class ProjectileEngine {
             tickTask.cancel();
             tickTask = null;
         }
+        for (var projectile : active) if (projectile.model != null) projectile.model.close();
         active.clear();
     }
 
@@ -250,6 +277,10 @@ public final class ProjectileEngine {
         while (it.hasNext()) {
             ActiveProjectile proj = it.next();
             boolean alive = stepProjectile(proj);
+            if (proj.model != null) {
+                if (alive) proj.model.move(proj.position.clone().setDirection(proj.velocity));
+                else proj.model.close();
+            }
             if (!alive) {
                 fireLocationCallback(proj, proj.config.onEndSkill(), proj.position, null);
                 it.remove();
@@ -634,9 +665,16 @@ public final class ProjectileEngine {
             return;
         }
         AbstractEntity absTarget = target != null ? BukkitAdapter.adapt(target) : null;
+        // A ricochet may hit an entity outside the caster's line of sight.
+        SkillMetadata callback = proj.originMeta;
+        if (proj.hitAsTrigger && absTarget != null) {
+            callback = proj.originMeta.deepCloneNoTargets();
+            callback.setTrigger(absTarget);
+            callback.setOrigin(BukkitAdapter.adapt(loc));
+        }
         skillService.invokeSkill(
                 skillName,
-                proj.originMeta,
+                callback,
                 absTarget,
                 BukkitAdapter.adapt(loc),
                 Map.of("bounces_left", String.valueOf(proj.remainingBounces)),

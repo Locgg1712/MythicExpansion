@@ -14,9 +14,26 @@ public record WeaponSkillBinding(
         double cooldownSeconds,
         Map<String, Double> formCooldowns,
         String displayName,
-        boolean cancelVanillaInteract
+        boolean cancelVanillaInteract,
+        Map<String, String> cooldownGroups,
+        Map<String, String> formLabels
 ) {
+    public WeaponSkillBinding(String skill, Map<String, String> skills, double cooldown,
+                              Map<String, Double> cooldowns, String label, boolean cancel) {
+        this(skill, skills, cooldown, cooldowns, label, cancel, Map.of(), Map.of());
+    }
+
+    public String cooldownGroup(String form) {
+        return cooldownGroups.getOrDefault(form, "");
+    }
+
+    public String displayName(String form) {
+        return formLabels.getOrDefault(form, displayName);
+    }
+
     public WeaponSkillBinding {
+        cooldownGroups = Map.copyOf(cooldownGroups);
+        formLabels = Map.copyOf(formLabels);
         Map<String, String> normalizedSkills = new LinkedHashMap<>();
         if (formSkills != null) {
             formSkills.forEach((k, v) -> {

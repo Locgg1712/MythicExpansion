@@ -1,5 +1,6 @@
 package dev.mythicexpansion.modules.weapon;
 
+import dev.mythicexpansion.core.integration.SyncMechanic;
 import io.lumine.mythic.api.adapters.AbstractEntity;
 import io.lumine.mythic.api.config.MythicLineConfig;
 import io.lumine.mythic.api.skills.INoTargetSkill;
@@ -12,14 +13,13 @@ import org.bukkit.entity.Player;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 
 /**
  * {@code mxForm} / {@code mxSwitchForm} / {@code mxStance} mechanic to switch or toggle
  * a player's active weapon form and automatically swap the held item's {@code item_model}.
  * Also contains {@link MxFormCondition} for MythicMobs skill condition checks.
  */
-public final class MxFormMechanic implements INoTargetSkill, ITargetedEntitySkill {
+public final class MxFormMechanic implements SyncMechanic, INoTargetSkill, ITargetedEntitySkill {
 
     private final WeaponRegistry weaponRegistry;
     private final WeaponSkillEngine weaponEngine;
@@ -27,6 +27,11 @@ public final class MxFormMechanic implements INoTargetSkill, ITargetedEntitySkil
     private final String targetForm;
     private final List<String> forms;
     private final String varName;
+    private final String requiredForm;
+    private final boolean trackCast;
+    private final int flightTicks;
+    private final String mountModel;
+    private final boolean explicitVariable;
     private final boolean updateItemModel;
     private final boolean notify;
 
@@ -44,7 +49,13 @@ public final class MxFormMechanic implements INoTargetSkill, ITargetedEntitySkil
                 .map(s -> s.trim().toUpperCase(Locale.ROOT))
                 .filter(s -> !s.isEmpty())
                 .toList();
-        this.varName = config.getString(new String[]{"var", "v", "variable"}, "amethyst_form").trim();
+        String variable = config.getString(new String[]{"var", "v", "variable"}, "").trim();
+        this.explicitVariable = !variable.isEmpty();
+        this.varName = explicitVariable ? variable : "amethyst_form";
+        this.requiredForm = config.getString(new String[]{"from", "requireForm"}, "").trim();
+        this.mountModel = config.getString(new String[]{"mountModel"}, "");
+        this.flightTicks = config.getInteger(new String[]{"flightTicks"}, 0);
+        this.trackCast = config.getBoolean(new String[]{"trackCast"}, false);
         this.updateItemModel = config.getBoolean(new String[]{"updateItemModel", "swapModel", "model"}, true);
         this.notify = config.getBoolean(new String[]{"notify", "hud"}, true);
     }
@@ -52,36 +63,49 @@ public final class MxFormMechanic implements INoTargetSkill, ITargetedEntitySkil
     @Override
     public SkillResult cast(SkillMetadata data) {
         AbstractEntity caster = data != null && data.getCaster() != null ? data.getCaster().getEntity() : null;
-        return apply(caster);
+        return apply(data, caster);
     }
 
     @Override
     public SkillResult castAtEntity(SkillMetadata data, AbstractEntity target) {
-        return apply(target);
+        return apply(data, target);
     }
 
-    private SkillResult apply(AbstractEntity entity) {
+    private SkillResult apply(SkillMetadata data, AbstractEntity entity) {
         if (entity == null || entity.getBukkitEntity() == null) {
             return SkillResult.CONDITION_FAILED;
         }
-        if (entity.getBukkitEntity() instanceof Player player) {
-            Optional<WeaponDefinition> weaponOpt = weaponRegistry.resolveItem(player.getInventory().getItemInMainHand());
-            if (weaponOpt.isPresent()) {
-                WeaponDefinition w = weaponOpt.get();
-                if ("SET".equals(mode) && !targetForm.isEmpty()) {
-                    weaponEngine.setForm(player, w, targetForm, updateItemModel, notify);
-                } else {
-                    weaponEngine.toggleForm(player, w, updateItemModel, notify);
-                }
-                return SkillResult.SUCCESS;
-            }
+        Player player = entity.getBukkitEntity() instanceof Player p ? p : null;
+        WeaponDefinition weapon = player == null ? null :
+                weaponRegistry.resolveItem(player.getInventory().getItemInMainHand())
+                        .filter(w -> !explicitVariable || varName.equalsIgnoreCase(w.formVariable()))
+                        .orElse(null);
+        String variable = weapon == null ? varName : weapon.formVariable();
+        var id = entity.getUniqueId();
+        if (!requiredForm.isEmpty() && !requiredForm.equalsIgnoreCase(weaponEngine.getForm(id, variable, ""))) {
+            return SkillResult.SUCCESS; // A later cast already changed the form.
         }
-
-        // Fallback for mobs or players not holding a registered weapon
-        if ("SET".equals(mode) && !targetForm.isEmpty()) {
-            weaponEngine.setFormRaw(entity.getUniqueId(), varName, targetForm);
+        boolean set = "SET".equals(mode) && !targetForm.isEmpty();
+        if (weapon != null) {
+            if (set) weaponEngine.setForm(player, weapon, targetForm, updateItemModel, notify);
+            else weaponEngine.toggleForm(player, weapon, updateItemModel, notify);
+        } else if (set) {
+            weaponEngine.setFormRaw(id, variable, targetForm);
         } else {
-            weaponEngine.toggleFormRaw(entity.getUniqueId(), varName, forms);
+            weaponEngine.toggleFormRaw(id, variable, forms);
+        }
+        if (trackCast && data != null) {
+            data.getMetadata(String.class, dev.mythicexpansion.core.debug.SkillTraceEngine.CAST_ID_METADATA_KEY)
+                    .ifPresent(cast -> {
+                        weaponEngine.trackForm(id, variable, weaponEngine.getForm(id, variable, ""), cast);
+                        if (player != null && flightTicks > 0) {
+                            if (mountModel == null || mountModel.isBlank()) {
+                                weaponEngine.startFlight(player, variable, cast, flightTicks);
+                            } else {
+                                weaponEngine.mountDragon(player, variable, cast, flightTicks, mountModel);
+                            }
+                        }
+                    });
         }
         return SkillResult.SUCCESS;
     }

@@ -1,6 +1,8 @@
 package dev.mythicexpansion.modules.skill;
 
 import dev.mythicexpansion.core.context.OriginSpec;
+import dev.mythicexpansion.core.debug.SkillTraceEngine;
+import dev.mythicexpansion.modules.weapon.WeaponSkillEngine;
 import dev.mythicexpansion.core.integration.MythicMobsContextBuilder;
 import dev.mythicexpansion.modules.variable.VariableContext;
 import dev.mythicexpansion.modules.variable.VariableResolver;
@@ -46,12 +48,23 @@ public final class MxSkillMechanic implements ITargetedEntitySkill, ITargetedLoc
     private final String forwardExpr;
     private final String sideExpr;
     private final String upExpr;
+    private final WeaponSkillEngine weapons;
+    private final String ifFormCast;
+    private final boolean horizontal;
 
     public MxSkillMechanic(
             MetaSkillParameterService parameterService,
             VariableResolver variableResolver,
             MythicLineConfig config
     ) {
+        this(parameterService, variableResolver, config, null);
+    }
+
+    public MxSkillMechanic(MetaSkillParameterService parameterService, VariableResolver variableResolver,
+                           MythicLineConfig config, WeaponSkillEngine weapons) {
+        this.weapons = weapons;
+        this.horizontal = config.getBoolean(new String[]{"horizontal"}, false);
+        this.ifFormCast = config.getString(new String[]{"ifFormCast"}, "");
         this.parameterService = parameterService;
         this.variableResolver = variableResolver;
         this.skillName = config.getString(new String[]{"skill", "s"}, "");
@@ -90,6 +103,13 @@ public final class MxSkillMechanic implements ITargetedEntitySkill, ITargetedLoc
         if (skillName == null || skillName.isBlank()) {
             return SkillResult.INVALID_CONFIG;
         }
+        if (ifFormCast != null && !ifFormCast.isBlank()) {
+            AbstractEntity owner = data != null && data.getCaster() != null ? data.getCaster().getEntity() : null;
+            if (weapons == null || owner == null || data.getMetadata(String.class, SkillTraceEngine.CAST_ID_METADATA_KEY)
+                    .filter(id -> weapons.ownsForm(owner.getUniqueId(), ifFormCast, id)).isEmpty()) {
+                return SkillResult.CONDITION_FAILED;
+            }
+        }
         VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(data, targetEntity);
         String resolvedSkill = variableResolver.resolveString(skillName, ctx);
         Map<String, String> params = parseInlineParams(rawParamsSpec);
@@ -112,6 +132,12 @@ public final class MxSkillMechanic implements ITargetedEntitySkill, ITargetedLoc
                         emptyOriginPolicyRaw,
                         requireSameWorld
                 );
+                if (horizontal) {
+                    originSpec = new OriginSpec(originSpec.type(), originSpec.worldName(), originSpec.x(), originSpec.y(),
+                            originSpec.z(), originSpec.forward(), originSpec.side(), originSpec.up(), originSpec.yaw(), 0f,
+                            originSpec.targeterExpression(), originSpec.selectionMode(), originSpec.emptyPolicy(),
+                            originSpec.requireSameWorld());
+                }
             } catch (IllegalArgumentException ex) {
                 return SkillResult.INVALID_CONFIG;
             }

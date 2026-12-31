@@ -62,6 +62,21 @@ class InlineParamsTest {
         assertEquals(Map.of(), MxSkillMechanic.parseInlineParams("  "));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"if(1<2,3,4)", "if(1>2,3,4)", "if(1<=2,3,4)", "if(2>=1,3,4)",
+            "if(<caster.level|1><5,3,4)", "if(a<b,3,4)", "1<2", "O'Brien", "Dragon's Requiem",
+            "<skill.var.note|a,b>", "max(1,min(2,3))"})
+    void separatesValuesFromTheFollowingParam(String value) {
+        assertEquals(Map.of("value", value, "hit", "2"),
+                MxSkillMechanic.parseInlineParams("value=" + value + ",hit=2"));
+    }
+
+    @Test
+    void comparisonsInDifferentParamsDoNotFormAPlaceholder() {
+        assertEquals(Map.of("a", "x<y", "b", "y>z", "hit", "2"),
+                MxSkillMechanic.parseInlineParams("a=x<y,b=y>z,hit=2"));
+    }
+
     @Test
     void passesBothParamsAndDefaultsToChildSkill() {
         var config = mock(MythicLineConfig.class);

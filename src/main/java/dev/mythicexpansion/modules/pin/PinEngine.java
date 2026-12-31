@@ -176,7 +176,7 @@ public final class PinEngine {
             if (scoped != null) {
                 if (scoped.isExpired(clockMillis.getAsLong())) {
                     scopedLocations.remove(scopedKey, scoped);
-                    return Optional.empty();
+                    return getLocation(normalized);
                 }
                 return Optional.of(scoped);
             }

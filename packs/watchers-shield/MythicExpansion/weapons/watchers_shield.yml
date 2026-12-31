@@ -1,0 +1,123 @@
+# MythicExpansion RPG Class Weapon Definitions — The Watcher's Shield
+# Zero-Premium Stack: Paper 26.3 + MythicMobs Free 5.14.0 + BetterModel 3.10.0 + MythicExpansion 3.3.1
+
+weapons:
+  WatchersShield:
+    displayName: "&5&lThe Watcher's Shield &7[&6Outer Gods&7]"
+    fallbackMaterial: NETHERITE_SWORD
+    mythicItems:
+      - WatchersShield
+      - EldritchGauntlet
+    itemsAdderItems:
+      - watchers_shield:eldritch_gauntlet
+      - watchers_shield:eldritch_gauntlet_rift
+    forms:
+      - WARDEN
+      - RIFT
+    defaultForm: WARDEN
+    formVariable: watchers_form
+    formItemModels:
+      WARDEN: watchers_shield:eldritch_gauntlet
+      RIFT: watchers_shield:eldritch_gauntlet_rift
+    formItemsAdderIds:
+      WARDEN: watchers_shield:eldritch_gauntlet
+      RIFT: watchers_shield:eldritch_gauntlet_rift
+    doubleShiftWindowMillis: 350
+    holdShiftTicks: 20
+    noCooldown: false
+    actionBar: true
+    triggers:
+      LEFT_CLICK:
+        displayName: "Perihelion / Rift Thrust"
+        cancelInteract: true
+        forms:
+          WARDEN:
+            skill: WS_Perihelion
+            cooldown: 0.5
+          RIFT:
+            skill: WS_RiftRipper_Thrust
+            cooldown: 0.55
+      RIGHT_CLICK:
+        skill: WS_EldritchWard
+        cooldown: 8.0
+        displayName: "Eldritch Ward"
+        cancelInteract: true
+      SHIFT_LEFT_CLICK:
+        skill: WS_Singularity
+        cooldown: 10.0
+        displayName: "Singularity"
+        cancelInteract: true
+      DOUBLE_SHIFT:
+        skill: WS_GazeOfTheLurker
+        cooldown: 9.0
+        displayName: "Gaze of the Lurker"
+        cancelInteract: false
+      HOLD_SHIFT:
+        skill: WS_RiftRipper_Toggle
+        cooldown: 0.8
+        displayName: "Rift Ripper"
+        cancelInteract: false
+      SHIFT_RIGHT_CLICK:
+        skill: WS_Awakening
+        cooldown: 20.0
+        displayName: "Awakening"
+        cancelInteract: true
+
+  WatchersShield_NoCool:
+    displayName: "&5&lThe Watcher's Shield &8(&eNo Cooldown Test&8)"
+    fallbackMaterial: NETHERITE_SWORD
+    mythicItems:
+      - WatchersShield_NoCool
+    itemsAdderItems:
+      - watchers_shield:eldritch_gauntlet_nocool
+    forms:
+      - WARDEN
+      - RIFT
+    defaultForm: WARDEN
+    formVariable: watchers_form
+    formItemModels:
+      WARDEN: watchers_shield:eldritch_gauntlet
+      RIFT: watchers_shield:eldritch_gauntlet_rift
+    formItemsAdderIds:
+      WARDEN: watchers_shield:eldritch_gauntlet
+      RIFT: watchers_shield:eldritch_gauntlet_rift
+    doubleShiftWindowMillis: 350
+    holdShiftTicks: 20
+    noCooldown: true
+    actionBar: true
+    triggers:
+      LEFT_CLICK:
+        displayName: "Perihelion / Rift Thrust"
+        cancelInteract: true
+        forms:
+          WARDEN:
+            skill: WS_Perihelion
+            cooldown: 0.0
+          RIFT:
+            skill: WS_RiftRipper_Thrust
+            cooldown: 0.0
+      RIGHT_CLICK:
+        skill: WS_EldritchWard
+        cooldown: 0.0
+        displayName: "Eldritch Ward"
+        cancelInteract: true
+      SHIFT_LEFT_CLICK:
+        skill: WS_Singularity
+        cooldown: 0.0
+        displayName: "Singularity"
+        cancelInteract: true
+      DOUBLE_SHIFT:
+        skill: WS_GazeOfTheLurker
+        cooldown: 0.0
+        displayName: "Gaze of the Lurker"
+        cancelInteract: false
+      HOLD_SHIFT:
+        skill: WS_RiftRipper_Toggle
+        cooldown: 0.0
+        displayName: "Rift Ripper"
+        cancelInteract: false
+      SHIFT_RIGHT_CLICK:
+        skill: WS_Awakening
+        cooldown: 0.0
+        displayName: "Awakening"
+        cancelInteract: true

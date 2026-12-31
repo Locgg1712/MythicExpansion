@@ -1,0 +1,24 @@
+info:
+  namespace: watchers_shield
+items:
+  eldritch_gauntlet:
+    display_name: "&5&lThe Watcher's Shield"
+    permission: watchers_shield.use
+    resource:
+      material: NETHERITE_SWORD
+      generate: false
+      model_path: item/eldritch_gauntlet
+  eldritch_gauntlet_rift:
+    display_name: "&b&lThe Watcher's Shield &7[&bRIFT&7]"
+    permission: watchers_shield.use
+    resource:
+      material: NETHERITE_SWORD
+      generate: false
+      model_path: item/eldritch_gauntlet_rift
+  eldritch_gauntlet_nocool:
+    display_name: "&5&lThe Watcher's Shield &8(&eNo Cooldown&8)"
+    permission: watchers_shield.admin
+    resource:
+      material: NETHERITE_SWORD
+      generate: false
+      model_path: item/eldritch_gauntlet

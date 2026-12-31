@@ -1,0 +1,222 @@
+# The Watcher's Shield — Zero-Premium MythicMobs 5.14.0 + MythicExpansion 3.3.1 Skills
+# STRICT RULES: ZERO whitespace inside {...}, ZERO @target inside AoE hit-callbacks, preventImmunity=true on mxDamage
+
+# ---------------------------------------------------------------------------
+# PASSIVE: Resonance (Triggered when any spent shield slot aura ends)
+# ---------------------------------------------------------------------------
+WS_ShieldReturn_Resonance:
+  Skills:
+    - mxHeal{amount=2.5} @self
+    - sound{s=watchers_shield:skills.resonance.impact;v=0.6;p=1.15} @self
+    - mxParticle{p=END_ROD;a=8;hs=0.6;vs=0.6;s=0.05;y=1.1} @self
+
+# ---------------------------------------------------------------------------
+# 1. PERIHELION [LMB in WARDEN] — Spends 1 of 4 levitating tower shields
+# ---------------------------------------------------------------------------
+WS_Perihelion:
+  Skills:
+    - skill{s=WS_Perihelion_UseSlot1} @self
+    - skill{s=WS_Perihelion_UseSlot2} @self
+    - skill{s=WS_Perihelion_UseSlot3} @self
+    - skill{s=WS_Perihelion_UseSlot4} @self
+
+WS_Perihelion_UseSlot1:
+  Conditions:
+    - mxHasAura{auraName=ws_s1_out;minStacks=1} false
+    - mxHasAura{auraName=ws_perihelion_cast_lock;minStacks=1} false
+  Skills:
+    - mxAura{auraName=ws_perihelion_cast_lock;duration=3;maxStacks=1} @self
+    - mxAura{auraName=ws_s1_out;duration=35;maxStacks=1;onEndSkill=WS_ShieldReturn_Resonance} @self
+    - actionmessage{m=<&b><&l>Shields:<&sp><&9>|||<&8>|<&sp><&7>(3/4)} @self
+    - skill{s=WS_Perihelion_Fire} @self
+
+WS_Perihelion_UseSlot2:
+  Conditions:
+    - mxHasAura{auraName=ws_s2_out;minStacks=1} false
+    - mxHasAura{auraName=ws_perihelion_cast_lock;minStacks=1} false
+  Skills:
+    - mxAura{auraName=ws_perihelion_cast_lock;duration=3;maxStacks=1} @self
+    - mxAura{auraName=ws_s2_out;duration=35;maxStacks=1;onEndSkill=WS_ShieldReturn_Resonance} @self
+    - actionmessage{m=<&b><&l>Shields:<&sp><&9>||<&8>||<&sp><&7>(2/4)} @self
+    - skill{s=WS_Perihelion_Fire} @self
+
+WS_Perihelion_UseSlot3:
+  Conditions:
+    - mxHasAura{auraName=ws_s3_out;minStacks=1} false
+    - mxHasAura{auraName=ws_perihelion_cast_lock;minStacks=1} false
+  Skills:
+    - mxAura{auraName=ws_perihelion_cast_lock;duration=3;maxStacks=1} @self
+    - mxAura{auraName=ws_s3_out;duration=35;maxStacks=1;onEndSkill=WS_ShieldReturn_Resonance} @self
+    - actionmessage{m=<&b><&l>Shields:<&sp><&9>|<&8>|||<&sp><&7>(1/4)} @self
+    - skill{s=WS_Perihelion_Fire} @self
+
+WS_Perihelion_UseSlot4:
+  Conditions:
+    - mxHasAura{auraName=ws_s4_out;minStacks=1} false
+    - mxHasAura{auraName=ws_perihelion_cast_lock;minStacks=1} false
+  Skills:
+    - mxAura{auraName=ws_perihelion_cast_lock;duration=3;maxStacks=1} @self
+    - mxAura{auraName=ws_s4_out;duration=35;maxStacks=1;onEndSkill=WS_ShieldReturn_Resonance} @self
+    - actionmessage{m=<&b><&l>Shields:<&sp><&8>||||<&sp><&c>(0/4)} @self
+    - skill{s=WS_Perihelion_Fire} @self
+
+WS_Perihelion_Fire:
+  Skills:
+    - sound{s=watchers_shield:skills.perihelion.slash;v=0.9;p=1.05} @self
+    - mxVfx{model=ws_vfx_perihelion;anim=perihelion_throw;duration=10;scale=1.0;follow=true;forward=1.2;up=0.2} @self
+    - delay 4
+    - sound{s=watchers_shield:skills.perihelion.impact;v=0.95;p=1.0} @self
+    - mxVfx{model=ws_vfx_perihelion;anim=perihelion_impact;duration=12;scale=1.0;follow=false;forward=5.0;up=0.0} @self
+    - mxPin{id=ws_perihelion;duration=20} @forward{f=5}
+    - mxSkill{skill=WS_Perihelion_Hit} @mxEntitiesNearPin{pin=ws_perihelion;r=3.2;cond=isLiving&&!isCaster}
+
+WS_Perihelion_Hit:
+  Skills:
+    - mxDamage{amount=12.0;element=VOID;ignoreArmor=true;preventImmunity=true}
+    - mxParticle{p=SOUL_FIRE_FLAME;a=8;hs=0.3;vs=0.5;s=0.04}
+
+# ---------------------------------------------------------------------------
+# 2. ELDRITCH WARD [RMB] — Defensive aura + hit-charge + AoE discharge
+# ---------------------------------------------------------------------------
+WS_EldritchWard:
+  Skills:
+    - skill{s=WS_Ward_ToggleOff} @self
+    - skill{s=WS_Ward_Activate} @self
+
+WS_Ward_ToggleOff:
+  Conditions:
+    - mxHasAura{auraName=ws_ward_active;minStacks=1} true
+  Skills:
+    - mxRemoveAura{auraName=ws_ward_active;terminated=false} @self
+
+WS_Ward_Activate:
+  Conditions:
+    - mxHasAura{auraName=ws_ward_active;minStacks=1} false
+    - mxHasAura{auraName=ws_ward_just_ended;minStacks=1} false
+  Skills:
+    - sound{s=watchers_shield:skills.ward.windup;v=0.9;p=1.0} @self
+    - potion{type=RESISTANCE;duration=55;level=1;p=false} @self
+    - mxAura{auraName=ws_ward_active;duration=50;interval=10;maxStacks=1;onDamagedSkill=WS_Ward_OnHit;onEndSkill=WS_Ward_Discharge;components=GLOW} @self
+    - mxVfx{model=ws_vfx_shields;anim=ward_orbit;duration=50;scale=0.95;follow=true} @self
+    - mxVfx{model=ws_vfx_ward;anim=ward_arcs;duration=50;scale=1.0;follow=true} @self
+
+WS_Ward_OnHit:
+  Skills:
+    - mxAura{auraName=ws_ward_charge;duration=60;maxStacks=5} @self
+    - sound{s=watchers_shield:skills.ward.slash;v=0.7;p=1.2} @self
+    - mxParticle{p=ELECTRIC_SPARK;a=8;hs=0.5;vs=0.5;s=0.06;y=1.0} @self
+
+WS_Ward_Discharge:
+  Skills:
+    - mxAura{auraName=ws_ward_just_ended;duration=4;maxStacks=1} @self
+    - sound{s=watchers_shield:skills.ward.shatter;v=1.0;p=0.95} @self
+    - mxVfx{model=ws_vfx_ward;anim=ward_discharge;duration=16;scale=1.2;follow=false} @self
+    - mxSkill{skill=WS_Ward_DischargeHit} @mxEntitiesInRadius{r=5.5;cond=isLiving&&!isCaster}
+    - mxRemoveAura{auraName=ws_ward_charge;terminated=false} @self
+
+WS_Ward_DischargeHit:
+  Skills:
+    - mxDamage{amount=14.0;element=VOID;ignoreArmor=true;preventImmunity=true}
+    - mxParticle{p=SOUL_FIRE_FLAME;a=10;hs=0.4;vs=0.5;s=0.05}
+
+# ---------------------------------------------------------------------------
+# 3. SINGULARITY [Shift+LMB] — Mini blackhole pull + 4 periodic VOID pulses
+# ---------------------------------------------------------------------------
+WS_Singularity:
+  Skills:
+    - mxAura{auraName=ws_s1_out;duration=70;maxStacks=1;onEndSkill=WS_ShieldReturn_Resonance} @self
+    - mxAura{auraName=ws_s2_out;duration=70;maxStacks=1;onEndSkill=WS_ShieldReturn_Resonance} @self
+    - sound{s=watchers_shield:skills.singularity.windup;v=1.0;p=0.9} @self
+    - mxPin{id=ws_singularity;duration=90} @forward{f=5}
+    - mxVfx{model=ws_vfx_singularity;anim=singularity_loop;duration=80;scale=1.0;follow=false;forward=5.0;up=0.0} @self
+    - skill{s=WS_Singularity_Pulse} @self
+    - delay 20
+    - skill{s=WS_Singularity_Pulse} @self
+    - delay 20
+    - skill{s=WS_Singularity_Pulse} @self
+    - delay 20
+    - skill{s=WS_Singularity_Pulse} @self
+
+WS_Singularity_Pulse:
+  Skills:
+    - sound{s=watchers_shield:skills.singularity.impact;v=0.85;p=0.85} @self
+    - mxSkill{skill=WS_Singularity_Hit} @mxEntitiesNearPin{pin=ws_singularity;r=6.5;cond=isLiving&&!isCaster}
+
+WS_Singularity_Hit:
+  Skills:
+    - mxDamage{amount=10.0;element=VOID;ignoreArmor=true;preventImmunity=true}
+    - potion{type=SLOWNESS;duration=25;level=1;p=false}
+    - pull{velocity=0.55;toOrigin=true}
+    - mxParticle{p=PORTAL;a=12;hs=0.5;vs=0.5;s=0.1}
+
+# ---------------------------------------------------------------------------
+# 4. GAZE OF THE LURKER [Double Shift] — Charge-up + piercing long beam
+# ---------------------------------------------------------------------------
+WS_GazeOfTheLurker:
+  Skills:
+    - sound{s=watchers_shield:skills.lurker.windup;v=1.0;p=1.0} @self
+    - mxVfx{model=ws_vfx_lurker_beam;anim=lurker_beam;duration=28;scale=1.0;follow=true;forward=0.6;up=0.2;usePitch=true} @self
+    - delay 8
+    - sound{s=watchers_shield:skills.lurker.full;v=1.0;p=1.0} @self
+    - mxRaytrace{range=20;width=1.5;pierce=true;maxTargets=12;damage=0;startYOffset=1.2;onHitSkill=WS_Lurker_Hit;cond=isLiving&&!isCaster} @self
+
+WS_Lurker_Hit:
+  Skills:
+    - mxDamage{amount=36.0;element=VOID;ignoreArmor=true;preventImmunity=true}
+    - mxParticle{p=FLAME;a=12;hs=0.3;vs=0.4;s=0.05}
+    - sound{s=watchers_shield:skills.lurker.impact;v=0.8;p=1.1} @self
+
+# ---------------------------------------------------------------------------
+# 5. RIFT RIPPER [Hold Shift -> LMB] — Form switch + frontal claw cone thrust
+# ---------------------------------------------------------------------------
+WS_RiftRipper_Toggle:
+  Skills:
+    - mxForm{mode=TOGGLE;forms=WARDEN,RIFT;var=watchers_form;updateItemModel=true;notify=true} @self
+    - sound{s=watchers_shield:skills.rift.windup;v=0.95;p=1.15} @self
+    - mxVfx{model=ws_vfx_shields;anim=rift_shift;duration=12;scale=1.0;follow=true} @self
+
+WS_RiftRipper_Thrust:
+  Skills:
+    - sound{s=watchers_shield:skills.rift.slash;v=0.95;p=1.1} @self
+    - mxVfx{model=ws_vfx_shields;anim=rift_thrust;duration=12;scale=1.0;follow=true} @self
+    - mxPin{id=ws_rift_thrust;duration=20} @forward{f=3.5}
+    - mxSkill{skill=WS_RiftRipper_Hit} @mxEntitiesNearPin{pin=ws_rift_thrust;r=5.5;cond=isLiving&&!isCaster}
+
+WS_RiftRipper_Hit:
+  Skills:
+    - mxDamage{amount=16.0;element=VOID;ignoreArmor=true;preventImmunity=true}
+    - mxParticle{p=SOUL_FIRE_FLAME;a=10;hs=0.4;vs=0.4;s=0.06}
+
+# ---------------------------------------------------------------------------
+# 6. AWAKENING [Shift+RMB] — Ultimate: All-in-One Eye + Slow + 3 Bombardments
+# ---------------------------------------------------------------------------
+WS_Awakening:
+  Skills:
+    - sound{s=watchers_shield:skills.awakening.windup;v=1.0;p=0.9} @self
+    - mxPin{id=ws_awakening;duration=90} @forward{f=6}
+    - mxVfx{model=ws_vfx_awakening;anim=awakening_full;duration=75;scale=1.0;follow=false;forward=6.0;up=0.0} @self
+    - delay 8
+    - sound{s=watchers_shield:skills.awakening.full;v=1.0;p=0.95} @self
+    - mxSkill{skill=WS_Awakening_Slow} @mxEntitiesNearPin{pin=ws_awakening;r=10.0;cond=isLiving&&!isCaster}
+    - delay 12
+    - skill{s=WS_Awakening_Salvo} @self
+    - delay 20
+    - skill{s=WS_Awakening_Salvo} @self
+    - delay 20
+    - skill{s=WS_Awakening_Salvo} @self
+
+WS_Awakening_Slow:
+  Skills:
+    - potion{type=SLOWNESS;duration=70;level=2;p=false}
+    - mxParticle{p=REVERSE_PORTAL;a=10;hs=0.4;vs=0.8;s=0.08}
+
+WS_Awakening_Salvo:
+  Skills:
+    - sound{s=watchers_shield:skills.awakening.impact;v=0.95;p=1.0} @self
+    - mxVfx{model=ws_vfx_perihelion;anim=perihelion_impact;duration=12;scale=1.4;follow=false;forward=6.0;up=0.0} @self
+    - mxSkill{skill=WS_Awakening_Hit} @mxEntitiesNearPin{pin=ws_awakening;r=10.0;cond=isLiving&&!isCaster}
+
+WS_Awakening_Hit:
+  Skills:
+    - mxDamage{amount=22.0;element=VOID;ignoreArmor=true;preventImmunity=true}
+    - mxParticle{p=END_ROD;a=12;hs=0.5;vs=0.7;s=0.06}

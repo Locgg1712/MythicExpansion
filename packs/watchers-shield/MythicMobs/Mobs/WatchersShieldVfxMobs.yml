@@ -1,0 +1,41 @@
+WS_VFX_Anchor_Shields:
+  Type: ARMOR_STAND
+  Display: ""
+  Options:
+    Invisible: true
+    Invulnerable: true
+    HasGravity: false
+    Marker: true
+    Silent: true
+    Despawn: true
+  Skills:
+    - mxVfx{model=ws_vfx_shields;anim=idle_orbit;duration=40;scale=1.0;follow=true} @self ~onSpawn
+    - remove{delay=45} @self ~onSpawn
+
+WS_VFX_Anchor_Singularity:
+  Type: ARMOR_STAND
+  Display: ""
+  Options:
+    Invisible: true
+    Invulnerable: true
+    HasGravity: false
+    Marker: true
+    Silent: true
+    Despawn: true
+  Skills:
+    - mxVfx{model=ws_vfx_singularity;anim=singularity_loop;duration=80;scale=1.0;follow=false} @self ~onSpawn
+    - remove{delay=85} @self ~onSpawn
+
+WS_VFX_Anchor_Awakening:
+  Type: ARMOR_STAND
+  Display: ""
+  Options:
+    Invisible: true
+    Invulnerable: true
+    HasGravity: false
+    Marker: true
+    Silent: true
+    Despawn: true
+  Skills:
+    - mxVfx{model=ws_vfx_awakening;anim=awakening_full;duration=75;scale=1.0;follow=false} @self ~onSpawn
+    - remove{delay=80} @self ~onSpawn

@@ -1,0 +1,38 @@
+WatchersShield:
+  Id: NETHERITE_SWORD
+  Display: "&5&lThe Watcher's Shield &7[&6Outer Gods&7]"
+  Model: 14340
+  ItemModel: "watchers_shield:eldritch_gauntlet"
+  Lore:
+    - "&8Outer Gods Series — Yog-Sothoth's Warden"
+    - ""
+    - "&b&lPASSIVE &7— &fResonance"
+    - "&7Returning shields heal &a+2.5 HP&7."
+    - "&6&lLMB &7— &fPerihelion &8(WARDEN) &7/ &bRift Thrust &8(RIFT)"
+    - "&9&lRMB &7— &fEldritch Ward &8(Mitigate & Discharge)"
+    - "&d&lSHIFT+LMB &7— &fSingularity &8(2 Shields • Pull)"
+    - "&e&lDOUBLE SHIFT &7— &fGaze of the Lurker &8(Piercing Beam)"
+    - "&3&lHOLD SHIFT &7— &fRift Ripper &8(Form Toggle)"
+    - "&5&lSHIFT+RMB &7— &fAwakening &8(Ultimate)"
+  Options:
+    Unbreakable: true
+    HideFlags: true
+  Attributes:
+    MainHand:
+      AttackDamage: 8
+      AttackSpeed: 1.6
+
+WatchersShield_NoCool:
+  Id: NETHERITE_SWORD
+  Display: "&5&lThe Watcher's Shield &8(&eNo Cooldown&8)"
+  Model: 14341
+  ItemModel: "watchers_shield:eldritch_gauntlet"
+  Lore:
+    - "&eShowcase / QA variant without cooldowns."
+  Options:
+    Unbreakable: true
+    HideFlags: true
+  Attributes:
+    MainHand:
+      AttackDamage: 8
+      AttackSpeed: 1.6

@@ -1,0 +1,190 @@
+# ==============================================================================
+# Amethyst Spear — Anime RPG Class Pack (MythicMobs Free + MythicExpansion + BetterModel)
+# Original reimplementation inspired by dual-form crystalline spear archetypes.
+# Zero dependency on MythicMobs Premium, ModelEngine, MMOItems, or MythicLib!
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 1. PASSIVE — Twin Form (Hold Shift 1s)
+# ------------------------------------------------------------------------------
+AmethystSpear_TwinForm:
+  Skills:
+    - mxForm{mode=TOGGLE;forms="MELEE,RANGED";var=amethyst_form;updateItemModel=true;notify=true} @self
+    - mxVfx{model=amethyst_vfx_domain;anim=form_shift;duration=14;scale=0.85;follow=true;glow=true;glowColor=#C77DFF;fallbackParticle=ENCHANT} @self
+    - sound{s=block.amethyst_cluster.break;v=1.2;p=1.4} @self
+    - sound{s=block.beacon.power_select;v=0.6;p=1.8} @self
+    - particles{p=end_rod;a=14;hS=0.6;vS=0.8;speed=0.08} @self
+
+# ------------------------------------------------------------------------------
+# 2. LMB — Amethyst Strike (Melee: forward slash | Ranged: thrown spear)
+# ------------------------------------------------------------------------------
+AmethystSpear_Strike_Melee:
+  Skills:
+    - mxVfx{model=amethyst_vfx_slash;anim=slash_horizontal;duration=10;scale=1.15;forward=1.2;up=0.2;glow=true;glowColor=#D07DFF} @self
+    - sound{s=entity.player.attack.sweep;v=1.0;p=1.45} @self
+    - sound{s=block.amethyst_block.hit;v=0.8;p=1.6} @self
+    - mxDamage{amount="9 + <caster.level|1> * 0.5";element=AMETHYST;critChance=0.18;critMultiplier=1.65} @mxEntitiesInRadius{r=4.2;cond="isLiving AND !isCaster"}
+    - particles{p=witch;a=10;hS=1.2;vS=0.3;speed=0.05} @forward{f=2.2}
+
+AmethystSpear_Strike_Ranged:
+  Skills:
+    - mxVfx{model=amethyst_vfx_spear;anim=fly_spin;duration=16;scale=0.75;forward=1.2;up=1.2;usePitch=true;glow=true;glowColor=#E0AAFF} @self
+    - sound{s=item.trident.throw;v=1.0;p=1.45} @self
+    - mxProjectile{speed=2.4;range=26;radius=0.85;pierce=1;bounces=0;onHitSkill=AmethystSpear_StrikeHit;particle=witch} @targetLocation
+
+AmethystSpear_StrikeHit:
+  Skills:
+    - mxDamage{amount="10 + <caster.level|1> * 0.6";element=AMETHYST;critChance=0.20;critMultiplier=1.7} @target
+    - sound{s=block.amethyst_cluster.hit;v=1.0;p=1.7} @target
+    - particles{p=end_rod;a=10;hS=0.35;vS=0.35;speed=0.08} @target
+
+# ------------------------------------------------------------------------------
+# 3. RMB — Crystal Lance (Melee: dash & slash | Ranged: homing spear + rain)
+# ------------------------------------------------------------------------------
+AmethystSpear_CrystalLance_Melee:
+  Skills:
+    - mxDash{forward=1.85;up=0.18;maxSpeed=3.2;resetFall=true;mode=SET;facing=HORIZONTAL} @self
+    - sound{s=item.trident.riptide_1;v=0.9;p=1.5} @self
+    - delay 2
+    - mxVfx{model=amethyst_vfx_slash;anim=slash_cross;duration=14;scale=1.55;forward=1.4;up=0.3;glow=true;glowColor=#B5179E} @self
+    - mxDamage{amount="18 + <caster.level|1> * 1.1";element=AMETHYST;critChance=0.25;critMultiplier=1.75} @mxEntitiesInRadius{r=4.8;cond="isLiving AND !isCaster"}
+    - sound{s=block.amethyst_cluster.break;v=1.2;p=1.1} @self
+    - delay 4
+    - mxDamage{amount="12 + <caster.level|1> * 0.8";element=AMETHYST;ignoreArmor=true} @mxEntitiesInRadius{r=4.2;cond="isLiving AND !isCaster"}
+
+AmethystSpear_CrystalLance_Ranged:
+  Skills:
+    - sound{s=item.trident.throw;v=1.1;p=1.25} @self
+    - mxVfx{model=amethyst_vfx_spear;anim=fly_spin;duration=18;scale=0.95;forward=1.2;up=1.3;usePitch=true;glow=true;glowColor=#C77DFF} @self
+    - mxProjectile{speed=2.6;range=30;radius=1.0;homing=true;homingStrength=0.18;bounces=0;onHitSkill=AmethystSpear_CrystalRainBurst;particle=end_rod} @targetLocation
+
+AmethystSpear_CrystalRainBurst:
+  Skills:
+    - mxDamage{amount="14 + <caster.level|1> * 0.9";element=AMETHYST} @target
+    - sound{s=block.amethyst_cluster.place;v=1.3;p=1.6} @target
+    - mxSkill{skill=AmethystSpear_RainSpear;params="dmg=10"} @target
+    - delay 4
+    - mxSkill{skill=AmethystSpear_RainSpear;params="dmg=10"} @target
+    - delay 4
+    - mxSkill{skill=AmethystSpear_RainSpear;params="dmg=12"} @target
+    - delay 4
+    - mxSkill{skill=AmethystSpear_RainSpear;params="dmg=14"} @target
+
+AmethystSpear_RainSpear:
+  Skills:
+    - mxVfx{model=amethyst_vfx_spear;anim=rain_drop;duration=14;scale=0.85;glow=true;glowColor=#E0AAFF;fallbackParticle=END_ROD} @target
+    - sound{s=block.amethyst_cluster.break;v=0.9;p=1.7} @target
+    - mxDamage{amount="<mx.param.dmg> + <caster.level|1> * 0.5";element=AMETHYST} @mxEntitiesInRadius{r=2.8;cond="isLiving AND !isCaster"}
+
+# ------------------------------------------------------------------------------
+# 4. DOUBLE SHIFT — Violet Tempest (Melee: rapid flurry | Ranged: backdash bomb)
+# ------------------------------------------------------------------------------
+AmethystSpear_VioletTempest_Melee:
+  Skills:
+    - mxVfx{model=amethyst_vfx_slash;anim=tempest_flurry;duration=26;scale=1.65;forward=1.8;up=0.4;follow=true;glow=true;glowColor=#C77DFF} @self
+    - sound{s=block.beacon.activate;v=0.9;p=1.8} @self
+    - mxSkill{skill=AmethystSpear_TempestTick;params="hit=1"} @self
+    - delay 3
+    - mxSkill{skill=AmethystSpear_TempestTick;params="hit=2"} @self
+    - delay 3
+    - mxSkill{skill=AmethystSpear_TempestTick;params="hit=3"} @self
+    - delay 3
+    - mxSkill{skill=AmethystSpear_TempestTick;params="hit=4"} @self
+    - delay 3
+    - mxSkill{skill=AmethystSpear_TempestTick;params="hit=5"} @self
+    - delay 4
+    - mxDamage{amount="16 + <caster.level|1> * 1.2";element=VOID;critChance=0.35;critMultiplier=1.8} @mxBound{shape=cylinder;r=5.2;h=4.0;cond="isLiving AND !isCaster"}
+    - sound{s=block.amethyst_cluster.break;v=1.5;p=0.9} @self
+
+AmethystSpear_TempestTick:
+  Skills:
+    - sound{s=entity.player.attack.sweep;v=0.8;p=1.7} @self
+    - mxDamage{amount="6 + <mx.param.hit> * 1.5";element=AMETHYST} @mxEntitiesInRadius{r=4.6;cond="isLiving AND !isCaster"}
+    - particles{p=witch;a=8;hS=1.8;vS=0.5;speed=0.08} @forward{f=2.4}
+
+AmethystSpear_VioletTempest_Ranged:
+  Skills:
+    - mxDash{forward=-1.35;up=0.95;maxSpeed=3.0;resetFall=true;mode=SET;facing=HORIZONTAL} @self
+    - sound{s=entity.breeze.jump;v=1.0;p=1.3} @self
+    - delay 6
+    - sound{s=item.trident.thunder;v=0.8;p=1.5} @self
+    - mxProjectile{speed=2.2;range=32;radius=1.1;bounces=0;onHitSkill=AmethystSpear_TempestExplode;onHitBlockSkill=AmethystSpear_TempestExplode;particle=dragon_breath} @targetLocation
+
+AmethystSpear_TempestExplode:
+  Skills:
+    - mxVfx{model=amethyst_vfx_spear;anim=explode;duration=16;scale=1.9;glow=true;glowColor=#B5179E;fallbackParticle=EXPLOSION} @origin
+    - sound{s=entity.generic.explode;v=1.0;p=1.3} @origin
+    - sound{s=block.amethyst_cluster.break;v=1.6;p=0.8} @origin
+    - mxDamage{amount="26 + <caster.level|1> * 1.5";element=AMETHYST;critChance=0.3;critMultiplier=1.8} @mxEntitiesInRadius{r=5.5;cond="isLiving AND !isCaster"}
+    - particles{p=end_rod;a=30;hS=2.2;vS=1.2;speed=0.2} @origin
+
+# ------------------------------------------------------------------------------
+# 5. SHIFT + LMB — Shard Breaker (Melee: leap slam | Ranged: 3 + 1 blade waves)
+# ------------------------------------------------------------------------------
+AmethystSpear_ShardBreaker_Melee:
+  Skills:
+    - mxDash{forward=1.3;up=0.85;maxSpeed=3.2;resetFall=true;mode=SET;facing=HORIZONTAL} @self
+    - sound{s=entity.breeze.wind_burst;v=1.0;p=1.4} @self
+    - delay 8
+    - mxDash{forward=1.1;up=-1.35;maxSpeed=3.5;resetFall=true;mode=SET;facing=HORIZONTAL} @self
+    - delay 6
+    - mxVfx{model=amethyst_vfx_slash;anim=cleave_slam;duration=18;scale=2.0;forward=1.6;up=0.2;glow=true;glowColor=#9D4EDD} @self
+    - sound{s=entity.warden.sonic_boom;v=0.85;p=1.4} @self
+    - sound{s=block.amethyst_cluster.break;v=1.6;p=0.75} @self
+    - mxDamage{amount="28 + <caster.level|1> * 1.8";element=AMETHYST;ignoreArmor=true;critChance=0.32;critMultiplier=1.85} @mxEntitiesInRadius{r=5.8;cond="isLiving AND !isCaster"}
+
+AmethystSpear_ShardBreaker_Ranged:
+  Skills:
+    - mxSkill{skill=AmethystSpear_BladeWave;params="scale=1.0,dmg=12"} @self
+    - delay 5
+    - mxSkill{skill=AmethystSpear_BladeWave;params="scale=1.1,dmg=14"} @self
+    - delay 5
+    - mxSkill{skill=AmethystSpear_BladeWave;params="scale=1.2,dmg=16"} @self
+    - delay 8
+    - sound{s=block.beacon.power_select;v=1.2;p=1.9} @self
+    - mxVfx{model=amethyst_vfx_spear;anim=blade_wave;duration=20;scale=1.85;forward=1.5;up=1.2;usePitch=true;glow=true;glowColor=#F3D5FF} @self
+    - mxProjectile{speed=2.8;range=34;radius=1.6;pierce=5;bounces=0;onHitSkill=AmethystSpear_WaveBigHit;particle=end_rod} @targetLocation
+
+AmethystSpear_BladeWave:
+  Skills:
+    - sound{s=entity.player.attack.sweep;v=1.0;p=1.6} @self
+    - mxVfx{model=amethyst_vfx_spear;anim=blade_wave;duration=14;scale="<mx.param.scale>";forward=1.4;up=1.2;usePitch=true;glow=true;glowColor=#C77DFF} @self
+    - mxProjectile{speed=2.4;range=28;radius=1.2;pierce=3;bounces=0;onHitSkill=AmethystSpear_WaveHit;particle=witch} @targetLocation
+
+AmethystSpear_WaveHit:
+  Skills:
+    - mxDamage{amount="14 + <caster.level|1> * 0.9";element=AMETHYST} @target
+    - sound{s=block.amethyst_block.hit;v=1.0;p=1.6} @target
+
+AmethystSpear_WaveBigHit:
+  Skills:
+    - mxDamage{amount="28 + <caster.level|1> * 1.6";element=VOID;ignoreArmor=true;critChance=0.4;critMultiplier=1.9} @target
+    - sound{s=entity.warden.sonic_boom;v=0.7;p=1.6} @target
+
+# ------------------------------------------------------------------------------
+# 6. SHIFT + RMB — ULTIMATE: Amethyst Judgment
+#    Expands crystal domain -> rains spears on every enemy -> colossal spear!
+# ------------------------------------------------------------------------------
+AmethystSpear_Judgment:
+  Skills:
+    - mxVfx{model=amethyst_vfx_domain;anim=domain_expand;duration=85;scale=2.2;glow=true;glowColor=#B5179E;fallbackParticle=PORTAL} @self
+    - sound{s=entity.warden.emerge;v=1.0;p=1.2} @self
+    - sound{s=block.amethyst_block.chime;v=1.8;p=0.9} @self
+    - potion{type=SLOWNESS;duration=70;level=1} @mxEntitiesInRadius{r=10;cond="isLiving AND !isCaster"}
+    - delay 12
+    - mxSkill{skill=AmethystSpear_RainSpear;params="dmg=14"} @mxEntitiesInRadius{r=10;cond="isLiving AND !isCaster"}
+    - delay 10
+    - mxSkill{skill=AmethystSpear_RainSpear;params="dmg=16"} @mxEntitiesInRadius{r=10;cond="isLiving AND !isCaster"}
+    - delay 10
+    - mxSkill{skill=AmethystSpear_RainSpear;params="dmg=18"} @mxEntitiesInRadius{r=10;cond="isLiving AND !isCaster"}
+    - delay 10
+    - mxSkill{skill=AmethystSpear_RainSpear;params="dmg=20"} @mxEntitiesInRadius{r=10;cond="isLiving AND !isCaster"}
+    - delay 6
+    # Grand Finale — Colossal Amethyst God-Spear crashes down!
+    - mxVfx{model=amethyst_vfx_colossal_spear;anim=judgment_fall;duration=42;scale=3.2;glow=true;glowColor=#E0AAFF;fallbackParticle=END_ROD} @self
+    - sound{s=entity.ender_dragon.growl;v=0.8;p=1.5} @self
+    - delay 16
+    - sound{s=entity.warden.sonic_boom;v=1.6;p=0.85} @self
+    - sound{s=block.amethyst_cluster.break;v=2.0;p=0.6} @self
+    - mxDamage{amount="55 + <caster.level|1> * 3.0";element=AMETHYST;ignoreArmor=true;critChance=0.5;critMultiplier=2.0} @mxEntitiesInRadius{r=11;cond="isLiving AND !isCaster"}
+    - particles{p=end_rod;a=64;hS=4.5;vS=2.0;speed=0.35} @self

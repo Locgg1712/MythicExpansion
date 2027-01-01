@@ -1,0 +1,73 @@
+# MythicExpansion v3.1.0 — Paginated & Animated Custom YAML Menu Example
+# Place under plugins/MythicExpansion/menus/v3_paginated_animated_menu.yml
+
+id: v3_paginated_animated_menu
+title: '&8Arcane Armory &7(Paginated)'
+rows: 3
+refresh-interval-ticks: 10
+fill:
+  material: GRAY_STAINED_GLASS_PANE
+  name: ' '
+
+buttons:
+  frost_blade_icon:
+    slot: 11
+    page: 0
+    material: DIAMOND_SWORD
+    frames:
+      - DIAMOND_SWORD
+      - IRON_SWORD
+      - NETHERITE_SWORD
+    name: '&bFrost Lance Relic'
+    lore:
+      - '&7Animated icon cycles every 10 ticks.'
+      - '?health>15::&aReady to channel!'
+      - '?health<=15::&cLow health — heal first!'
+    lore-sections:
+      stats:
+        conditions: 'true'
+        lines:
+          - '&8Element: &bICE'
+    click-sound: 'ui.button.click'
+    on-click-skill: FrostLanceBullet
+    close-on-click: false
+
+  page_zero_next:
+    slot: 26
+    page: 0
+    material: ARROW
+    name: '&eNext Page →'
+    click-sound: 'item.book.page_turn'
+    page-action: 'next'
+
+  aegis_page_two:
+    slot: 11
+    page: 1
+    material: SHIELD
+    frames:
+      - SHIELD
+      - TOTEM_OF_UNDYING
+    name: '&6Aegis Sanctuary Ward'
+    enchanted: true
+    lore:
+      - '&7Shared slot 11 on Page 2 (collision-safe).'
+      - '&7Grants absorb shield + counter skill.'
+    click-sound: 'item.shield.block'
+    on-click-skill: AegisWard
+    close-on-click: true
+
+  page_one_prev:
+    slot: 18
+    page: 1
+    material: ARROW
+    name: '&e← Previous Page'
+    click-sound: 'item.book.page_turn'
+    page-action: 'prev'
+
+  jump_page_one:
+    slot: 22
+    page: 1
+    material: COMPASS
+    name: '&7Jump to Page 1'
+    click-sound: 'ui.button.click'
+    page-action: 'page:0'

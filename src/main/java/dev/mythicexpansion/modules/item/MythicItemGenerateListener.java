@@ -36,16 +36,28 @@ public final class MythicItemGenerateListener implements Listener {
         List<ItemAttributeEngine.AttributeRule> rules = engine.loadRulesFromFile(
                 mythicItem.getFile(), mythicItem.getInternalName()
         );
-        if (rules.isEmpty()) {
+        org.bukkit.configuration.file.YamlConfiguration yaml =
+                org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(mythicItem.getFile());
+        java.util.Map<String, String> compRules = ItemAttributeEngine.parseComponentRulesFromSection(
+                yaml.getConfigurationSection(mythicItem.getInternalName())
+        );
+        if (rules.isEmpty() && compRules.isEmpty()) {
             return;
         }
         VariableContext ctx = MythicMobsContextBuilder.fromDropMetadata(event.getMetadata(), mythicItem);
-        List<ItemAttributeEngine.EvaluatedAttribute> evaluated = engine.evaluateRules(rules, ctx);
-        if (!evaluated.isEmpty()) {
-            ItemStack cloned = stack.clone();
-            if (engine.applyEvaluatedAttributes(plugin, cloned, evaluated)) {
-                event.setItemStack(cloned);
+        ItemStack cloned = stack.clone();
+        boolean modified = false;
+        if (!rules.isEmpty()) {
+            List<ItemAttributeEngine.EvaluatedAttribute> evaluated = engine.evaluateRules(rules, ctx);
+            if (!evaluated.isEmpty()) {
+                modified |= engine.applyEvaluatedAttributes(plugin, cloned, evaluated);
             }
+        }
+        if (!compRules.isEmpty()) {
+            modified |= engine.applyComponentRules(cloned, compRules, ctx);
+        }
+        if (modified) {
+            event.setItemStack(cloned);
         }
     }
 }

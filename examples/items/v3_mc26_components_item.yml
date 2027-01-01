@@ -1,0 +1,36 @@
+# MythicExpansion v3.1.0 — MC 26.3 Data Components & Dynamic Stats Item Example
+# Showcases all supported MythicExpansion.Components keys + MythicExpansion.Stats.
+
+V3_ChronoRelicBlade:
+  Id: NETHERITE_SWORD
+  Display: '&b&lChrono Relic Blade'
+  Lore:
+    - '&7Forged with live MC 26.3 Data Components.'
+    - '&8Dynamic scaling via MythicExpansion.'
+  MythicExpansion:
+    Stats:
+      - type: ATTACK_DAMAGE
+        operation: ADD_NUMBER
+        amount: '10 + <caster.level|1> * 0.8'
+        slot: MAINHAND
+      - type: MOVEMENT_SPEED
+        operation: ADD_SCALAR
+        amount: '0.08'
+        slot: MAINHAND
+    Components:
+      CustomModelData: '4201'
+      MaxStackSize: '1'
+      MaxDamage: '2500'
+      Unbreakable: 'true'
+      EnchantmentGlintOverride: 'true'
+      Consumable: 'false'
+      AttackRange: '4.5'
+      BreakSound: 'block.amethyst_block.break'
+      BlocksAttacks: 'true'
+      DeathProtection: 'false'
+      Equippable: 'HAND'
+      Tool: 'true'
+      Weapon: 'true'
+      HideTooltip: 'false'
+      Rarity: 'EPIC'
+      FireResistant: 'true'

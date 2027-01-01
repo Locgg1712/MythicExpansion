@@ -749,7 +749,7 @@ test hành vi.
 
 ## 9. Các điểm cần sửa trong Master Specification hiện tại
 
-1.  Đổi baseline cũ 5.3.3 thành 5.14.0 stable.
+1.  Đổi baseline tham khảo cũ thành 5.14.0 stable.
 2.  Giữ 5.14.1-SNAPSHOT ở mục experimental/future compatibility.
 3.  Tách rõ tính năng Premium chính thức và tính năng mở rộng do
     MythicExpansion tự thiết kế.

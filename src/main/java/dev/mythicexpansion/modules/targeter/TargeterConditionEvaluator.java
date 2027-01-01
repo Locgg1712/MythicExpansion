@@ -70,6 +70,148 @@ public final class TargeterConditionEvaluator {
         return node.evaluate(ctx, eval -> evaluateLocationAtom(eval.context(), eval.atom()));
     }
 
+    private static final java.util.Set<String> ENTITY_FLAG_PREDICATES = java.util.Set.of(
+            "true", "false", "isliving", "living", "isplayer", "player", "ismob", "mob", "ismonster",
+            "ismythicmob", "mythicmob", "iscaster", "caster", "dead", "isdead", "stunned",
+            "onground", "inwater", "onfire", "sneaking", "sprinting", "flying"
+    );
+    private static final java.util.Set<String> ENTITY_KV_PREDICATES = java.util.Set.of(
+            "haspermission", "permission", "perm", "entitytype", "type", "world", "inbiome", "biome", "expr"
+    );
+    private static final java.util.Set<String> ENTITY_METRIC_PREDICATES = java.util.Set.of(
+            "health", "hp", "healthpercent", "hppct", "distance", "dist", "y"
+    );
+    private static final java.util.Set<String> LOCATION_FLAG_PREDICATES = java.util.Set.of(
+            "true", "false", "solid", "air", "passable", "liquid", "inwater"
+    );
+    private static final java.util.Set<String> LOCATION_KV_PREDICATES = java.util.Set.of(
+            "world", "block", "material", "inbiome", "biome"
+    );
+    private static final java.util.Set<String> LOCATION_METRIC_PREDICATES = java.util.Set.of(
+            "distance", "dist", "x", "y", "z"
+    );
+    private static final java.util.regex.Pattern COMPARISON_OP_PATTERN =
+            java.util.regex.Pattern.compile("(<=|>=|==|!=|<|>|=)");
+
+    /**
+     * Statically validates a parsed entity condition AST against built-in and registered custom predicates.
+     */
+    public java.util.List<String> validateCondition(ConditionExpressionParser.ConditionNode node) {
+        return validateConditionNode(node, customEntityPredicates.keySet(), false);
+    }
+
+    /**
+     * Statically validates a parsed location condition AST against built-in and registered custom predicates.
+     */
+    public java.util.List<String> validateLocationCondition(ConditionExpressionParser.ConditionNode node) {
+        return validateConditionNode(node, customLocationPredicates.keySet(), true);
+    }
+
+    /**
+     * Statically validates a parsed location condition AST against built-in predicates only.
+     */
+    public static java.util.List<String> validateBuiltInLocationCondition(ConditionExpressionParser.ConditionNode node) {
+        return validateConditionNode(node, java.util.Set.of(), true);
+    }
+
+    /**
+     * Statically validates a parsed entity condition AST against built-in predicates only.
+     */
+    public static java.util.List<String> validateBuiltInCondition(ConditionExpressionParser.ConditionNode node) {
+        return validateConditionNode(node, java.util.Set.of(), false);
+    }
+
+    /**
+     * Statically validates a parsed entity condition expression string against built-in predicates only.
+     */
+    public static java.util.List<String> validateBuiltInCondition(String rawCondition) {
+        return validateBuiltInCondition(ConditionExpressionParser.parse(rawCondition));
+    }
+
+    private static java.util.List<String> validateConditionNode(
+            ConditionExpressionParser.ConditionNode node,
+            java.util.Set<String> customKeys,
+            boolean locationMode
+    ) {
+        java.util.List<String> errors = new java.util.ArrayList<>();
+        collectConditionErrors(node, customKeys, locationMode, errors);
+        return java.util.List.copyOf(errors);
+    }
+
+    private static void collectConditionErrors(
+            ConditionExpressionParser.ConditionNode node,
+            java.util.Set<String> customKeys,
+            boolean locationMode,
+            java.util.List<String> errors
+    ) {
+        if (node == null || node instanceof ConditionExpressionParser.ConditionNode.AlwaysTrue) {
+            return;
+        }
+        if (node instanceof ConditionExpressionParser.ConditionNode.Invalid invalid) {
+            errors.add("Invalid condition syntax: " + invalid.reason());
+        } else if (node instanceof ConditionExpressionParser.ConditionNode.Not not) {
+            collectConditionErrors(not.child(), customKeys, locationMode, errors);
+        } else if (node instanceof ConditionExpressionParser.ConditionNode.And and) {
+            collectConditionErrors(and.left(), customKeys, locationMode, errors);
+            collectConditionErrors(and.right(), customKeys, locationMode, errors);
+        } else if (node instanceof ConditionExpressionParser.ConditionNode.Or or) {
+            collectConditionErrors(or.left(), customKeys, locationMode, errors);
+            collectConditionErrors(or.right(), customKeys, locationMode, errors);
+        } else if (node instanceof ConditionExpressionParser.ConditionNode.Atom atom) {
+            String err = validateAtom(atom.text(), customKeys, locationMode);
+            if (err != null) {
+                errors.add(err);
+            }
+        }
+    }
+
+    private static String validateAtom(String rawAtom, java.util.Set<String> customKeys, boolean locationMode) {
+        if (rawAtom == null || rawAtom.isBlank()) {
+            return "Empty condition atom";
+        }
+        String atom = rawAtom.trim();
+        String lower = atom.toLowerCase(Locale.ROOT);
+        var flags = locationMode ? LOCATION_FLAG_PREDICATES : ENTITY_FLAG_PREDICATES;
+        if (flags.contains(lower)) {
+            return null;
+        }
+        int colon = atom.indexOf(':');
+        if (colon > 0) {
+            String key = atom.substring(0, colon).trim().toLowerCase(Locale.ROOT);
+            String val = atom.substring(colon + 1).trim();
+            if (val.isEmpty()) {
+                return "Missing value for condition '" + key + "'";
+            }
+            if (customKeys.contains(key)) {
+                return null;
+            }
+            var kvKeys = locationMode ? LOCATION_KV_PREDICATES : ENTITY_KV_PREDICATES;
+            if (!kvKeys.contains(key)) {
+                return "Unsupported condition predicate: " + key;
+            }
+            if ("expr".equals(key) && !COMPARISON_OP_PATTERN.matcher(val).find()) {
+                return "Condition 'expr' requires a comparison operator: " + atom;
+            }
+            return null;
+        }
+        if (customKeys.contains(lower)) {
+            return null;
+        }
+        if (COMPARISON_OP_PATTERN.matcher(atom).find()) {
+            MxExprCondition.ParsedComparison cmp = MxExprCondition.parseComparison(atom);
+            String metric = cmp.lhs().trim().toLowerCase(Locale.ROOT);
+            var metrics = locationMode ? LOCATION_METRIC_PREDICATES : ENTITY_METRIC_PREDICATES;
+            if (metrics.contains(metric)) {
+                return cmp.rhs().trim().isEmpty() ? "Missing right-hand value in condition: " + atom : null;
+            }
+            if (!locationMode && (metric.contains("<") || metric.startsWith("var.") || metric.matches("-?\\d+(\\.\\d+)?"))) {
+                return null;
+            }
+            return "Unsupported condition metric: " + cmp.lhs().trim();
+        }
+        return "Unsupported condition predicate: " + atom;
+    }
+
     private boolean evaluateEntityAtom(EntityEvalContext ctx, String rawAtom) {
         String atom = rawAtom.trim();
         String lower = atom.toLowerCase(Locale.ROOT);
@@ -82,8 +224,19 @@ public final class TargeterConditionEvaluator {
             case "isliving", "living" -> { return entity instanceof LivingEntity && !entity.isDead(); }
             case "isplayer", "player" -> { return entity instanceof Player; }
             case "ismob", "mob" -> { return entity instanceof Mob; }
+            case "ismonster" -> { return entity instanceof org.bukkit.entity.Monster; }
             case "ismythicmob", "mythicmob" -> {
                 return ctx.mythicMobCheck() != null && ctx.mythicMobCheck().test(entity);
+            }
+            case "iscaster", "caster" -> {
+                return ctx.variableContext() != null
+                        && ctx.variableContext().getCasterId() != null
+                        && ctx.variableContext().getCasterId().equals(entity.getUniqueId());
+            }
+            case "dead", "isdead" -> { return entity.isDead(); }
+            case "stunned" -> {
+                BiPredicate<EntityEvalContext, String> customStun = customEntityPredicates.get("stunned");
+                return customStun != null && customStun.test(ctx, "");
             }
             case "onground" -> { return entity.isOnGround(); }
             case "inwater" -> { return entity.isInWater(); }

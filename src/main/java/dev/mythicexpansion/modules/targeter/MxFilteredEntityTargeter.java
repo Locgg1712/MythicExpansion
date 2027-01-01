@@ -1,6 +1,7 @@
 package dev.mythicexpansion.modules.targeter;
 
 import dev.mythicexpansion.core.integration.MythicMobsContextBuilder;
+import dev.mythicexpansion.core.scheduler.SchedulerAdapter;
 import dev.mythicexpansion.modules.variable.VariableContext;
 import dev.mythicexpansion.modules.variable.VariableResolver;
 import io.lumine.mythic.api.adapters.AbstractEntity;
@@ -13,6 +14,7 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.plugin.Plugin;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -23,10 +25,12 @@ import java.util.UUID;
 
 /**
  * Spatial entity targeter ({@code @mxEntitiesInRadius} / {@code @mxFiltered})
- * with inline boolean conditions, sorting, and target count limits.
+ * with inline boolean conditions, sorting, target count limits, and sync/region thread safety.
  */
 public final class MxFilteredEntityTargeter implements IEntityTargeter {
 
+    private final Plugin plugin;
+    private final SchedulerAdapter schedulerAdapter;
     private final TargeterConditionEvaluator evaluator;
     private final VariableResolver variableResolver;
     private final String radiusExpr;
@@ -34,12 +38,25 @@ public final class MxFilteredEntityTargeter implements IEntityTargeter {
     private final int limit;
     private final String sort;
     private final boolean includeCaster;
+    private final boolean atImpact;
 
     public MxFilteredEntityTargeter(
             TargeterConditionEvaluator evaluator,
             VariableResolver variableResolver,
             MythicLineConfig config
     ) {
+        this(null, new SchedulerAdapter(), evaluator, variableResolver, config);
+    }
+
+    public MxFilteredEntityTargeter(
+            Plugin plugin,
+            SchedulerAdapter schedulerAdapter,
+            TargeterConditionEvaluator evaluator,
+            VariableResolver variableResolver,
+            MythicLineConfig config
+    ) {
+        this.plugin = plugin;
+        this.schedulerAdapter = schedulerAdapter != null ? schedulerAdapter : new SchedulerAdapter();
         this.evaluator = evaluator;
         this.variableResolver = variableResolver;
         this.radiusExpr = config.getString(new String[]{"radius", "r"}, "16");
@@ -47,16 +64,17 @@ public final class MxFilteredEntityTargeter implements IEntityTargeter {
         this.conditionTree = ConditionExpressionParser.parse(condRaw);
         this.limit = Math.max(1, Math.min(256, config.getInteger(new String[]{"limit", "max"}, 64)));
         this.sort = config.getString(new String[]{"sort", "s"}, "nearest").toLowerCase(Locale.ROOT);
+        this.atImpact = "impact".equalsIgnoreCase(config.getString(new String[]{"center"}, "origin"));
         this.includeCaster = config.getBoolean(new String[]{"includeCaster", "self"}, false);
     }
 
     @Override
     public Collection<AbstractEntity> getEntities(SkillMetadata data) {
-        if (data == null || data.getOrigin() == null) {
+        if (data == null) {
             return List.of();
         }
-        Location origin = BukkitAdapter.adapt(data.getOrigin());
-        World world = origin.getWorld();
+        Location origin = resolveTargetOrigin(data);
+        World world = origin != null ? origin.getWorld() : null;
         if (world == null) {
             return List.of();
         }
@@ -68,6 +86,44 @@ public final class MxFilteredEntityTargeter implements IEntityTargeter {
                 ? data.getCaster().getEntity().getUniqueId()
                 : null;
 
+        return schedulerAdapter.callAtLocationSync(
+                plugin,
+                origin,
+                () -> collectEntities(data, origin, world, radius, radiusSq, casterId),
+                List.of()
+        );
+    }
+
+    private Location resolveTargetOrigin(SkillMetadata data) {
+        // Explicit impact centers must never fall back to the caster on a missed projectile.
+        if (atImpact) {
+            var targets = data.getLocationTargets();
+            return targets == null || targets.isEmpty() ? null
+                    : MythicMobsContextBuilder.adaptLocation(targets.iterator().next());
+        }
+        boolean customOrigin = Boolean.TRUE.equals(
+                data.getMetadata(Boolean.class, MythicMobsContextBuilder.CUSTOM_ORIGIN_SET_KEY).orElse(Boolean.FALSE)
+        );
+        if (customOrigin && data.getOrigin() != null) {
+            return MythicMobsContextBuilder.adaptLocation(data.getOrigin());
+        }
+        if (data.getCaster() != null && data.getCaster().getEntity() != null) {
+            Entity casterEntity = data.getCaster().getEntity().getBukkitEntity();
+            if (casterEntity != null) {
+                return casterEntity.getLocation();
+            }
+        }
+        return MythicMobsContextBuilder.adaptLocation(data.getOrigin());
+    }
+
+    private Collection<AbstractEntity> collectEntities(
+            SkillMetadata data,
+            Location origin,
+            World world,
+            double radius,
+            double radiusSq,
+            UUID casterId
+    ) {
         List<Entity> matched = new ArrayList<>();
         for (Entity candidate : world.getNearbyEntities(origin, radius, radius, radius)) {
             if (!candidate.isValid()) continue;

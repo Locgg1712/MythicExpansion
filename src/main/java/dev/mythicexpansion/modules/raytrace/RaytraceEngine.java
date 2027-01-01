@@ -45,6 +45,21 @@ import java.util.UUID;
  */
 public final class RaytraceEngine {
 
+    public enum FluidCollisionMode {
+        NEVER,
+        SOURCE_ONLY,
+        ALWAYS;
+
+        public static FluidCollisionMode parse(String raw) {
+            if (raw == null || raw.isBlank()) return NEVER;
+            return switch (raw.trim().toUpperCase(java.util.Locale.ROOT)) {
+                case "SOURCE_ONLY", "SOURCE" -> SOURCE_ONLY;
+                case "ALWAYS", "ALL", "TRUE" -> ALWAYS;
+                default -> NEVER;
+            };
+        }
+    }
+
     public record RaytraceConfig(
             double range,
             double rayWidth,
@@ -60,8 +75,32 @@ public final class RaytraceEngine {
             ConditionExpressionParser.ConditionNode hitConditions,
             String onHitSkill,
             String onHeadshotSkill,
-            String onBlockHitSkill
-    ) {}
+            String onBlockHitSkill,
+            boolean ignorePassableBlocks,
+            FluidCollisionMode fluidCollisionMode
+    ) {
+        public RaytraceConfig(
+                double range,
+                double rayWidth,
+                double stepSize,
+                boolean penetrate,
+                int maxTargets,
+                boolean stopOnBlock,
+                boolean ignoreEntities,
+                double damage,
+                double headshotMultiplier,
+                DamageElement element,
+                Particle particle,
+                ConditionExpressionParser.ConditionNode hitConditions,
+                String onHitSkill,
+                String onHeadshotSkill,
+                String onBlockHitSkill
+        ) {
+            this(range, rayWidth, stepSize, penetrate, maxTargets, stopOnBlock, ignoreEntities,
+                    damage, headshotMultiplier, element, particle, hitConditions,
+                    onHitSkill, onHeadshotSkill, onBlockHitSkill, true, FluidCollisionMode.NEVER);
+        }
+    }
 
     public record RaytraceOutcome(
             List<Entity> hitEntities,
@@ -74,6 +113,8 @@ public final class RaytraceEngine {
     private final DamageEngine damageEngine;
     private final TargeterConditionEvaluator conditionEvaluator;
     private final MetaSkillParameterService skillService;
+    private org.bukkit.plugin.Plugin plugin;
+    private dev.mythicexpansion.core.scheduler.SchedulerAdapter schedulerAdapter = new dev.mythicexpansion.core.scheduler.SchedulerAdapter();
 
     public RaytraceEngine(
             PluginConfig pluginConfig,
@@ -87,6 +128,13 @@ public final class RaytraceEngine {
         this.skillService = skillService;
     }
 
+    public void setSchedulerAdapter(org.bukkit.plugin.Plugin plugin, dev.mythicexpansion.core.scheduler.SchedulerAdapter schedulerAdapter) {
+        this.plugin = plugin;
+        if (schedulerAdapter != null) {
+            this.schedulerAdapter = schedulerAdapter;
+        }
+    }
+
     public void reload(PluginConfig newConfig) {
         this.pluginConfig = newConfig;
     }
@@ -95,9 +143,221 @@ public final class RaytraceEngine {
         if (origin == null || origin.getWorld() == null || direction == null || direction.lengthSquared() < 1e-8) {
             return new RaytraceOutcome(List.of(), null, origin, 0.0);
         }
+        return schedulerAdapter.callAtLocationSync(
+                plugin,
+                origin,
+                () -> executeRaytrace(data, origin, direction, rawConfig),
+                new RaytraceOutcome(List.of(), null, origin, 0.0)
+        );
+    }
+
+    public record RayEntityCandidate(UUID id, BoundingBox box, boolean validTarget) {}
+
+    public record RayHit(UUID entityId, double distance, Vector hitPoint, boolean headshot) {}
+
+    public record ContinuousRayResult(
+            List<RayHit> hits,
+            double blockHitDistance,
+            Vector endPoint,
+            double traveledDistance
+    ) {}
+
+    private record BlockTraceResult(
+            Block hitBlock,
+            double blockHitT,
+            double effectiveRange,
+            boolean hitUnloadedChunk
+    ) {}
+
+    private static Vector clampToBox(Vector p, BoundingBox box) {
+        return new Vector(
+                Math.clamp(p.getX(), box.getMinX(), box.getMaxX()),
+                Math.clamp(p.getY(), box.getMinY(), box.getMaxY()),
+                Math.clamp(p.getZ(), box.getMinZ(), box.getMaxZ())
+        );
+    }
+
+    private static Vector resolveEntitySurfacePoint(
+            Vector origin,
+            Vector unitDir,
+            Vector expandedHitPoint,
+            BoundingBox entityBox
+    ) {
+        double realT = intersectRayAabb(origin, unitDir, entityBox, Double.POSITIVE_INFINITY);
+        if (realT >= 0.0) {
+            return origin.clone().add(unitDir.clone().multiply(realT));
+        }
+        return clampToBox(expandedHitPoint, entityBox);
+    }
+
+    /**
+     * Pure continuous raycast solver separating range, width, penetration, and damage application.
+     * Always resolves the nearest solid block impact first so walls strictly occlude entities behind them,
+     * orders entity hits by ascending intersection distance {@code t}, and reports each entity at most once.
+     */
+    public static ContinuousRayResult traceContinuous(
+            Vector origin,
+            Vector direction,
+            double range,
+            double rayWidth,
+            boolean penetrate,
+            int maxTargets,
+            List<RayEntityCandidate> candidates,
+            List<BoundingBox> solidBlocks
+    ) {
+        java.util.function.Predicate<Vector> surfaceOccluded = null;
+        if (origin != null && solidBlocks != null && !solidBlocks.isEmpty()) {
+            surfaceOccluded = surfacePoint -> {
+                Vector toSurface = surfacePoint.clone().subtract(origin);
+                double dist = toSurface.length();
+                if (dist <= 1e-6) {
+                    return false;
+                }
+                Vector losDir = toSurface.multiply(1.0 / dist);
+                for (BoundingBox blockBox : solidBlocks) {
+                    if (blockBox == null) continue;
+                    if (intersectRayAabb(origin, losDir, blockBox, dist - 1e-6) >= 0.0) {
+                        return true;
+                    }
+                }
+                return false;
+            };
+        }
+        return traceContinuous(origin, direction, range, rayWidth, penetrate, maxTargets,
+                candidates, solidBlocks, surfaceOccluded);
+    }
+
+    public static ContinuousRayResult traceContinuous(
+            Vector origin,
+            Vector direction,
+            double range,
+            double rayWidth,
+            boolean penetrate,
+            int maxTargets,
+            List<RayEntityCandidate> candidates,
+            List<BoundingBox> solidBlocks,
+            java.util.function.Predicate<Vector> surfacePointOccluded
+    ) {
+        if (origin == null || direction == null || direction.lengthSquared() < 1e-12 || range <= 0.0) {
+            return new ContinuousRayResult(List.of(), -1.0, origin != null ? origin.clone() : new Vector(), 0.0);
+        }
+        Vector unitDir = direction.clone().normalize();
+        double width = Math.max(0.0, rayWidth);
+        int cap = penetrate ? Math.max(1, maxTargets) : 1;
+
+        double blockHitT = -1.0;
+        if (solidBlocks != null) {
+            for (BoundingBox blockBox : solidBlocks) {
+                if (blockBox == null) continue;
+                double t = intersectRayAabb(origin, unitDir, blockBox, range);
+                if (t >= 0.0 && (blockHitT < 0.0 || t < blockHitT)) {
+                    blockHitT = t;
+                }
+            }
+        }
+        double effectiveRange = blockHitT >= 0.0 ? blockHitT : range;
+
+        List<RayHit> found = new ArrayList<>();
+        Set<UUID> seen = new HashSet<>();
+        if (candidates != null) {
+            for (RayEntityCandidate candidate : candidates) {
+                if (candidate == null || !candidate.validTarget() || candidate.box() == null) continue;
+                if (candidate.id() != null && !seen.add(candidate.id())) continue;
+                BoundingBox expanded = width > 0.0 ? candidate.box().clone().expand(width) : candidate.box();
+                double t = intersectRayAabb(origin, unitDir, expanded, effectiveRange);
+                if (t >= 0.0 && t <= effectiveRange) {
+                    Vector hitPoint = origin.clone().add(unitDir.clone().multiply(t));
+                    if (surfacePointOccluded != null) {
+                        Vector surfacePoint = resolveEntitySurfacePoint(origin, unitDir, hitPoint, candidate.box());
+                        if (surfacePointOccluded.test(surfacePoint)) {
+                            continue;
+                        }
+                    }
+                    boolean headshot = isHeadshot(hitPoint.getY(), candidate.box());
+                    found.add(new RayHit(candidate.id(), t, hitPoint, headshot));
+                }
+            }
+        }
+        found.sort(java.util.Comparator.comparingDouble(RayHit::distance));
+        List<RayHit> limited = found.size() > cap ? List.copyOf(found.subList(0, cap)) : List.copyOf(found);
+        double traveled = (!penetrate && !limited.isEmpty()) ? limited.get(0).distance() : effectiveRange;
+        Vector endPoint = origin.clone().add(unitDir.clone().multiply(traveled));
+        return new ContinuousRayResult(limited, blockHitT, endPoint, traveled);
+    }
+
+    private static BlockTraceResult traceFirstBlock(
+            World world,
+            Vector originVec,
+            Vector unitDir,
+            double maxDistance,
+            RaytraceConfig rawConfig
+    ) {
+        if (maxDistance <= 0.0) {
+            return new BlockTraceResult(null, -1.0, 0.0, false);
+        }
+        double effectiveRange = maxDistance;
+        Block hitBlock = null;
+        double blockHitT = -1.0;
+        boolean hitUnloadedChunk = false;
+
+        int bx = (int) Math.floor(originVec.getX());
+        int by = (int) Math.floor(originVec.getY());
+        int bz = (int) Math.floor(originVec.getZ());
+        int stepX = unitDir.getX() > 0 ? 1 : (unitDir.getX() < 0 ? -1 : 0);
+        int stepY = unitDir.getY() > 0 ? 1 : (unitDir.getY() < 0 ? -1 : 0);
+        int stepZ = unitDir.getZ() > 0 ? 1 : (unitDir.getZ() < 0 ? -1 : 0);
+
+        double tDeltaX = stepX != 0 ? Math.abs(1.0 / unitDir.getX()) : Double.POSITIVE_INFINITY;
+        double tDeltaY = stepY != 0 ? Math.abs(1.0 / unitDir.getY()) : Double.POSITIVE_INFINITY;
+        double tDeltaZ = stepZ != 0 ? Math.abs(1.0 / unitDir.getZ()) : Double.POSITIVE_INFINITY;
+
+        double tMaxX = stepX > 0 ? ((bx + 1.0) - originVec.getX()) * tDeltaX
+                : stepX < 0 ? (originVec.getX() - bx) * tDeltaX : Double.POSITIVE_INFINITY;
+        double tMaxY = stepY > 0 ? ((by + 1.0) - originVec.getY()) * tDeltaY
+                : stepY < 0 ? (originVec.getY() - by) * tDeltaY : Double.POSITIVE_INFINITY;
+        double tMaxZ = stepZ > 0 ? ((bz + 1.0) - originVec.getZ()) * tDeltaZ
+                : stepZ < 0 ? (originVec.getZ() - bz) * tDeltaZ : Double.POSITIVE_INFINITY;
+
+        double entryT = 0.0;
+        int maxVoxels = (int) Math.ceil(maxDistance * 3.0) + 4;
+        for (int i = 0; i < maxVoxels && entryT <= maxDistance + 1e-9; i++) {
+            if (!world.isChunkLoaded(bx >> 4, bz >> 4)) {
+                effectiveRange = Math.min(effectiveRange, entryT);
+                hitUnloadedChunk = true;
+                break;
+            }
+            if (rawConfig.stopOnBlock()) {
+                Block block = world.getBlockAt(bx, by, bz);
+                if (shouldCollideWithBlock(block, rawConfig)) {
+                    BoundingBox blockBox = new BoundingBox(bx, by, bz, bx + 1.0, by + 1.0, bz + 1.0);
+                    double exactT = intersectRayAabb(originVec, unitDir, blockBox, maxDistance);
+                    blockHitT = exactT >= 0.0 ? exactT : Math.min(maxDistance, entryT);
+                    hitBlock = block;
+                    effectiveRange = blockHitT;
+                    break;
+                }
+            }
+            if (tMaxX <= tMaxY && tMaxX <= tMaxZ) {
+                entryT = tMaxX;
+                tMaxX += tDeltaX;
+                bx += stepX;
+            } else if (tMaxY <= tMaxZ) {
+                entryT = tMaxY;
+                tMaxY += tDeltaY;
+                by += stepY;
+            } else {
+                entryT = tMaxZ;
+                tMaxZ += tDeltaZ;
+                bz += stepZ;
+            }
+        }
+        return new BlockTraceResult(hitBlock, blockHitT, effectiveRange, hitUnloadedChunk);
+    }
+
+    private RaytraceOutcome executeRaytrace(SkillMetadata data, Location origin, Vector direction, RaytraceConfig rawConfig) {
         World world = origin.getWorld();
         double range = Math.max(0.5, Math.min(rawConfig.range(), pluginConfig.getMaxRaytraceRangeLimit()));
-        double stepSize = Math.max(0.1, rawConfig.stepSize() > 0 ? rawConfig.stepSize() : pluginConfig.getDefaultRaytraceStepSize());
+        double particleStep = Math.max(0.1, rawConfig.stepSize() > 0 ? rawConfig.stepSize() : pluginConfig.getDefaultRaytraceStepSize());
         double width = Math.max(0.05, rawConfig.rayWidth());
         int maxTargets = Math.max(1, Math.min(rawConfig.maxTargets(), pluginConfig.getMaxRaytraceTargetsLimit()));
         if (!rawConfig.penetrate()) {
@@ -105,6 +365,15 @@ public final class RaytraceEngine {
         }
 
         Vector unitDir = direction.clone().normalize();
+        Vector originVec = origin.toVector();
+
+        // 1. Exact 3D voxel DDA traversal decoupled from visual particle stepSize.
+        BlockTraceResult blockTrace = traceFirstBlock(world, originVec, unitDir, range, rawConfig);
+        double effectiveRange = blockTrace.effectiveRange();
+        Block hitBlock = blockTrace.hitBlock();
+        double blockHitT = blockTrace.blockHitT();
+
+        // 2. Collect unique entity candidates along [0, effectiveRange] and reuse traceContinuous.
         UUID casterId = data != null && data.getCaster() != null && data.getCaster().getEntity() != null
                 ? data.getCaster().getEntity().getUniqueId()
                 : null;
@@ -113,99 +382,140 @@ public final class RaytraceEngine {
                 : null;
 
         List<Entity> hitEntities = new ArrayList<>();
-        Set<UUID> hitIds = new HashSet<>();
-        Location blockHit = null;
-        Location cursor = origin.clone();
-        double traveled = 0.0;
+        double firstHitT = -1.0;
 
-        while (traveled <= range) {
-            if (!world.isChunkLoaded(cursor.getBlockX() >> 4, cursor.getBlockZ() >> 4)) {
-                break;
-            }
-            if (rawConfig.particle() != null) {
-                world.spawnParticle(rawConfig.particle(), cursor, 1, 0, 0, 0, 0);
-            }
+        if (!rawConfig.ignoreEntities()) {
+            double queryRadius = Math.max(width + 2.0, 2.5);
+            double sampleSpan = Math.max(1.0, queryRadius * 0.75);
+            Map<UUID, Entity> candidateMap = new java.util.LinkedHashMap<>();
+            List<RayEntityCandidate> candidates = new ArrayList<>();
 
-            Block block = cursor.getBlock();
-            if (rawConfig.stopOnBlock() && block.getType().isSolid()) {
-                blockHit = cursor.clone();
-                if (rawConfig.onBlockHitSkill() != null && !rawConfig.onBlockHitSkill().isBlank() && data != null) {
-                    skillService.invokeSkill(
-                            rawConfig.onBlockHitSkill(), data, null, BukkitAdapter.adapt(blockHit),
-                            Map.of(
-                                    "ray_distance", String.valueOf(traveled),
-                                    "hit-block-type", block.getType().name()
-                            ), true, null
-                    );
+            for (double d = 0.0; d <= effectiveRange + sampleSpan; d += sampleSpan) {
+                double clampedD = Math.min(d, effectiveRange);
+                Location sampleLoc = origin.clone().add(unitDir.clone().multiply(clampedD));
+                if (!world.isChunkLoaded(sampleLoc.getBlockX() >> 4, sampleLoc.getBlockZ() >> 4)) {
+                    break;
                 }
-                break;
+                for (Entity candidate : world.getNearbyEntities(sampleLoc, queryRadius, queryRadius, queryRadius)) {
+                    if (candidate == null || !candidate.isValid() || candidate.isDead()) continue;
+                    UUID cid = candidate.getUniqueId();
+                    if (casterId != null && casterId.equals(cid)) continue;
+                    if (candidateMap.containsKey(cid)) continue;
+
+                    if (conditionEvaluator != null && rawConfig.hitConditions() != null) {
+                        AbstractEntity abs = BukkitAdapter.adapt(candidate);
+                        VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(data, abs);
+                        var evalCtx = new TargeterConditionEvaluator.EntityEvalContext(
+                                candidate, origin, ctx,
+                                e -> MythicBukkit.inst().getMobManager().isMythicMob(e)
+                        );
+                        if (!conditionEvaluator.testEntity(rawConfig.hitConditions(), evalCtx)) {
+                            continue;
+                        }
+                    }
+                    candidateMap.put(cid, candidate);
+                    candidates.add(new RayEntityCandidate(cid, candidate.getBoundingBox(), true));
+                }
+                if (clampedD >= effectiveRange) {
+                    break;
+                }
             }
 
-            if (!rawConfig.ignoreEntities()) {
-                for (Entity candidate : world.getNearbyEntities(cursor, width, width, width)) {
-                    if (!candidate.isValid() || candidate.isDead()) continue;
-                    if (casterId != null && casterId.equals(candidate.getUniqueId())) continue;
-                    if (hitIds.contains(candidate.getUniqueId())) continue;
-
-                    BoundingBox box = candidate.getBoundingBox();
-                    BoundingBox expanded = box.clone().expand(width);
-                    if (!rayPointInsideBox(cursor.toVector(), expanded)) {
-                        continue;
+            java.util.function.Predicate<Vector> surfaceOccluded = rawConfig.stopOnBlock()
+                    ? surfacePoint -> {
+                        Vector toSurface = surfacePoint.clone().subtract(originVec);
+                        double dist = toSurface.length();
+                        if (dist <= 1e-6) {
+                            return false;
+                        }
+                        BlockTraceResult los = traceFirstBlock(
+                                world, originVec, toSurface.multiply(1.0 / dist), dist - 1e-6, rawConfig
+                        );
+                        return los.hitBlock() != null || los.hitUnloadedChunk();
                     }
+                    : null;
 
-                    AbstractEntity abs = BukkitAdapter.adapt(candidate);
-                    VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(data, abs);
-                    var evalCtx = new TargeterConditionEvaluator.EntityEvalContext(
-                            candidate, origin, ctx,
-                            e -> MythicBukkit.inst().getMobManager().isMythicMob(e)
-                    );
-                    if (!conditionEvaluator.testEntity(rawConfig.hitConditions(), evalCtx)) {
-                        continue;
-                    }
+            ContinuousRayResult trace = traceContinuous(
+                    originVec, unitDir, effectiveRange, width, rawConfig.penetrate(), maxTargets,
+                    candidates, List.of(), surfaceOccluded
+            );
+            for (RayHit hit : trace.hits()) {
+                Entity candidate = candidateMap.get(hit.entityId());
+                if (candidate == null) continue;
+                if (firstHitT < 0.0) {
+                    firstHitT = hit.distance();
+                }
+                hitEntities.add(candidate);
+                Location hitLoc = new Location(world, hit.hitPoint().getX(), hit.hitPoint().getY(), hit.hitPoint().getZ());
 
-                    boolean headshot = isHeadshot(cursor.getY(), box);
-                    hitIds.add(candidate.getUniqueId());
-                    hitEntities.add(candidate);
-
-                    if (rawConfig.damage() > 0.0 && candidate instanceof LivingEntity living) {
-                        String mobType = MythicBukkit.inst().getMobManager().getActiveMob(candidate.getUniqueId())
+                if (rawConfig.damage() > 0.0 && damageEngine != null && candidate instanceof LivingEntity living) {
+                    String mobType = null;
+                    try {
+                        mobType = MythicBukkit.inst().getMobManager().getActiveMob(candidate.getUniqueId())
                                 .map(ActiveMob::getMobType)
                                 .orElse(null);
-                        double effectiveMult = headshot ? Math.max(1.0, rawConfig.headshotMultiplier()) : 1.0;
-                        DamageCalculationRequest req = new DamageCalculationRequest(
-                                rawConfig.damage(), rawConfig.element(), effectiveMult, 0.0, damageEngine.getDefaultCritMultiplier(),
-                                false, false, false, casterId, candidate.getUniqueId(), "mxRaytrace"
-                        );
-                        damageEngine.applyDamage(casterEntity, living, req, mobType);
-                    }
+                    } catch (Throwable ignored) {}
+                    double effectiveMult = hit.headshot() ? Math.max(1.0, rawConfig.headshotMultiplier()) : 1.0;
+                    DamageCalculationRequest req = new DamageCalculationRequest(
+                            rawConfig.damage(), rawConfig.element(), effectiveMult, 0.0, damageEngine.getDefaultCritMultiplier(),
+                            false, false, false, casterId, candidate.getUniqueId(), "mxRaytrace"
+                    );
+                    damageEngine.applyDamage(casterEntity, living, req, mobType);
+                }
 
-                    if (headshot && rawConfig.onHeadshotSkill() != null && !rawConfig.onHeadshotSkill().isBlank() && data != null) {
+                if (skillService != null && data != null) {
+                    AbstractEntity abs = BukkitAdapter.adapt(candidate);
+                    if (hit.headshot() && rawConfig.onHeadshotSkill() != null && !rawConfig.onHeadshotSkill().isBlank()) {
                         skillService.invokeSkill(
-                                rawConfig.onHeadshotSkill(), data, abs, BukkitAdapter.adapt(cursor),
-                                Map.of("ray_distance", String.valueOf(traveled), "headshot", "true"),
+                                rawConfig.onHeadshotSkill(), data, abs, BukkitAdapter.adapt(hitLoc),
+                                Map.of("ray_distance", String.valueOf(hit.distance()), "headshot", "true"),
                                 true, null
                         );
                     }
-                    if (rawConfig.onHitSkill() != null && !rawConfig.onHitSkill().isBlank() && data != null) {
+                    if (rawConfig.onHitSkill() != null && !rawConfig.onHitSkill().isBlank()) {
                         skillService.invokeSkill(
-                                rawConfig.onHitSkill(), data, abs, BukkitAdapter.adapt(cursor),
-                                Map.of("ray_distance", String.valueOf(traveled), "ray_hit_index", String.valueOf(hitEntities.size()),
-                                        "headshot", String.valueOf(headshot)),
+                                rawConfig.onHitSkill(), data, abs, BukkitAdapter.adapt(hitLoc),
+                                Map.of("ray_distance", String.valueOf(hit.distance()),
+                                        "ray_hit_index", String.valueOf(hitEntities.size()),
+                                        "headshot", String.valueOf(hit.headshot())),
                                 true, null
                         );
-                    }
-
-                    if (hitEntities.size() >= maxTargets) {
-                        return new RaytraceOutcome(List.copyOf(hitEntities), blockHit, cursor.clone(), traveled);
                     }
                 }
             }
-
-            cursor.add(unitDir.clone().multiply(stepSize));
-            traveled += stepSize;
         }
 
-        return new RaytraceOutcome(List.copyOf(hitEntities), blockHit, cursor.clone(), traveled);
+        // 3. Final impact location and distance (never truncated by particleStep).
+        double finalTraveled;
+        Location blockHitLoc = null;
+        if (!rawConfig.penetrate() && !hitEntities.isEmpty() && firstHitT >= 0.0) {
+            finalTraveled = firstHitT;
+        } else if (hitBlock != null && blockHitT >= 0.0) {
+            finalTraveled = blockHitT;
+            blockHitLoc = origin.clone().add(unitDir.clone().multiply(blockHitT));
+            if (skillService != null && rawConfig.onBlockHitSkill() != null && !rawConfig.onBlockHitSkill().isBlank() && data != null) {
+                skillService.invokeSkill(
+                        rawConfig.onBlockHitSkill(), data, null, BukkitAdapter.adapt(blockHitLoc),
+                        Map.of(
+                                "ray_distance", String.valueOf(blockHitT),
+                                "hit-block-type", hitBlock.getType() != null && hitBlock.getType().name() != null ? hitBlock.getType().name() : "UNKNOWN"
+                        ), true, null
+                );
+            }
+        } else {
+            finalTraveled = effectiveRange;
+        }
+
+        // 4. Spawn visual particles along [0, finalTraveled] using particleStep strictly for rendering.
+        if (rawConfig.particle() != null) {
+            for (double d = 0.0; d <= finalTraveled + 1e-9; d += particleStep) {
+                Location pLoc = origin.clone().add(unitDir.clone().multiply(Math.min(d, finalTraveled)));
+                dev.mythicexpansion.core.compat.SafeParticleSpawner.spawn(world, rawConfig.particle(), pLoc, 1, 0, 0, 0, 0);
+            }
+        }
+
+        Location endLoc = origin.clone().add(unitDir.clone().multiply(finalTraveled));
+        return new RaytraceOutcome(List.copyOf(hitEntities), blockHitLoc, endLoc, finalTraveled);
     }
 
     /**
@@ -278,6 +588,27 @@ public final class RaytraceEngine {
         return tmin >= 0.0 && tmin <= maxDistance ? tmin : -1.0;
     }
 
+    public static boolean shouldCollideWithBlock(Block block, RaytraceConfig cfg) {
+        if (block == null) return false;
+        if (block.isLiquid()) {
+            return switch (cfg.fluidCollisionMode()) {
+                case NEVER -> false;
+                case ALWAYS -> true;
+                case SOURCE_ONLY -> {
+                    var data = block.getBlockData();
+                    if (data instanceof org.bukkit.block.data.Levelled levelled) {
+                        yield levelled.getLevel() == 0;
+                    }
+                    yield true;
+                }
+            };
+        }
+        if (cfg.ignorePassableBlocks() && block.isPassable()) {
+            return false;
+        }
+        return !block.getType().isAir() && (block.getType().isSolid() || !cfg.ignorePassableBlocks());
+    }
+
     public static boolean rayPointInsideBox(Vector point, BoundingBox box) {
         return point.getX() >= box.getMinX() && point.getX() <= box.getMaxX()
                 && point.getY() >= box.getMinY() && point.getY() <= box.getMaxY()
@@ -289,6 +620,11 @@ public final class RaytraceEngine {
      */
     public static final class MxRaytraceMechanic implements INoTargetSkill, ITargetedEntitySkill, ITargetedLocationSkill {
 
+        @Override
+        public io.lumine.mythic.api.skills.ThreadSafetyLevel getThreadSafetyLevel() {
+            return io.lumine.mythic.api.skills.ThreadSafetyLevel.SYNC_ONLY;
+        }
+
         private final RaytraceEngine engine;
         private final VariableResolver variableResolver;
         private final boolean towardTarget;
@@ -299,7 +635,17 @@ public final class RaytraceEngine {
         private final int maxTargets;
         private final boolean stopOnBlock;
         private final boolean ignoreEntities;
+        private final boolean ignorePassableBlocks;
+        private final FluidCollisionMode fluidCollisionMode;
         private final boolean fromOrigin;
+        private final boolean useEyeDirection;
+        private final double accuracy;
+        private final double horizontalNoise;
+        private final double verticalNoise;
+        private final String startYOffsetExpr;
+        private final String targetYOffsetExpr;
+        private final String forwardOffsetExpr;
+        private final String sideOffsetExpr;
         private final String damageExpr;
         private final double headshotMultiplier;
         private final String elementExpr;
@@ -325,7 +671,17 @@ public final class RaytraceEngine {
             this.maxTargets = config.getInteger(new String[]{"maxTargets", "max", "mt"}, 1);
             this.stopOnBlock = config.getBoolean(new String[]{"stopOnBlock", "blockCollision"}, true);
             this.ignoreEntities = config.getBoolean(new String[]{"ignoreEntities", "ignoreEntity", "ie"}, false);
+            this.ignorePassableBlocks = config.getBoolean(new String[]{"ignorePassableBlocks", "ignorePassable", "ip"}, true);
+            this.fluidCollisionMode = FluidCollisionMode.parse(config.getString(new String[]{"fluidCollisionMode", "fcm"}, "NEVER"));
             this.fromOrigin = config.getBoolean(new String[]{"fromOrigin", "fo", "sourceIsOrigin"}, false);
+            this.useEyeDirection = config.getBoolean(new String[]{"useEyeDirection", "uel"}, false);
+            this.accuracy = config.getDouble(new String[]{"accuracy", "ac", "a"}, 1.0);
+            this.horizontalNoise = config.getDouble(new String[]{"horizontalNoise", "hn"}, -1.0);
+            this.verticalNoise = config.getDouble(new String[]{"verticalNoise", "vn"}, -1.0);
+            this.startYOffsetExpr = config.getString(new String[]{"startYOffset", "syo", "ystartoffset", "ys"}, "0");
+            this.targetYOffsetExpr = config.getString(new String[]{"targetYOffset", "tyo", "ytargetoffset", "ts"}, "0");
+            this.forwardOffsetExpr = config.getString(new String[]{"forwardOffset", "startfoffset", "sfo"}, "0");
+            this.sideOffsetExpr = config.getString(new String[]{"sideOffset", "startsoffset", "sso"}, "0");
             this.damageExpr = config.getString(new String[]{"damage", "amount", "d"}, "0");
             this.headshotMultiplier = config.getDouble(new String[]{"headshotMultiplier", "hsmultipler", "hsm"}, 1.0);
             this.elementExpr = config.getString(new String[]{"element", "type"}, "PHYSICAL");
@@ -358,17 +714,37 @@ public final class RaytraceEngine {
         }
 
         private SkillResult run(SkillMetadata data, AbstractEntity targetEntity, Location targetLoc) {
-            Location start = MythicMobsContextBuilder.resolveExecutionStartLocation(data, fromOrigin);
+            Location start = MythicMobsContextBuilder.resolveExecutionStartLocation(data, fromOrigin && !useEyeDirection);
             if (start == null || start.getWorld() == null) {
                 return SkillResult.INVALID_TARGET;
             }
+            VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(data, targetEntity);
+
+            double syo = variableResolver.resolveDouble(startYOffsetExpr, ctx, 0.0);
+            double sfo = variableResolver.resolveDouble(forwardOffsetExpr, ctx, 0.0);
+            double sso = variableResolver.resolveDouble(sideOffsetExpr, ctx, 0.0);
+            if (syo != 0.0 || sfo != 0.0 || sso != 0.0) {
+                var offsetSpec = new dev.mythicexpansion.core.context.OriginSpec(
+                        dev.mythicexpansion.core.context.OriginSpec.OriginType.CURRENT,
+                        null, 0, syo, 0, sfo, sso, 0, null, null
+                );
+                start = dev.mythicexpansion.core.context.OriginResolver.applyOffsets(start.clone(), offsetSpec);
+            }
+
+            Location adjustedTarget = targetLoc != null ? targetLoc.clone() : null;
+            if (adjustedTarget != null) {
+                double tyo = variableResolver.resolveDouble(targetYOffsetExpr, ctx, 0.0);
+                if (tyo != 0.0) {
+                    adjustedTarget.add(0, tyo, 0);
+                }
+            }
+
             Vector direction;
             double effectiveRange;
-            VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(data, targetEntity);
             double configuredRange = Math.max(0.5, variableResolver.resolveDouble(rangeExpr, ctx, 32.0));
 
-            if (towardTarget && targetLoc != null && start.getWorld().equals(targetLoc.getWorld())) {
-                Vector delta = targetLoc.toVector().subtract(start.toVector());
+            if (towardTarget && !useEyeDirection && adjustedTarget != null && start.getWorld().equals(adjustedTarget.getWorld())) {
+                Vector delta = adjustedTarget.toVector().subtract(start.toVector());
                 double dist = delta.length();
                 if (dist < 1e-6) return SkillResult.INVALID_TARGET;
                 direction = delta.normalize();
@@ -377,6 +753,15 @@ public final class RaytraceEngine {
                 direction = start.getDirection();
                 effectiveRange = configuredRange;
             }
+
+            direction = dev.mythicexpansion.modules.projectile.BouncePhysics.applyAccuracyNoise(
+                    direction,
+                    accuracy,
+                    horizontalNoise,
+                    verticalNoise,
+                    java.util.concurrent.ThreadLocalRandom.current().nextDouble(-1.0, 1.0),
+                    java.util.concurrent.ThreadLocalRandom.current().nextDouble(-1.0, 1.0)
+            );
 
             RaytraceConfig cfg = new RaytraceConfig(
                     effectiveRange,
@@ -393,7 +778,9 @@ public final class RaytraceEngine {
                     hitConditions,
                     onHitSkill,
                     onHeadshotSkill,
-                    onBlockHitSkill
+                    onBlockHitSkill,
+                    ignorePassableBlocks,
+                    fluidCollisionMode
             );
             engine.castRay(data, start, direction, cfg);
             return SkillResult.SUCCESS;

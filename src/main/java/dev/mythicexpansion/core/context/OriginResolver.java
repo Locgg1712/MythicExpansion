@@ -24,7 +24,87 @@ public final class OriginResolver {
         List<Location> resolveTargeter(String targeterExpression);
     }
 
+    @FunctionalInterface
+    public interface PinOriginProvider {
+        java.util.Optional<Location> resolvePin(String pinId);
+    }
+
     private OriginResolver() {}
+
+    /**
+     * Resolves an anchor/pin origin with explicit missing-anchor policy ({@code CANCEL},
+     * {@code FALLBACK_LAST_KNOWN}, or {@code FALLBACK_CASTER}) while keeping the resolved origin
+     * decoupled from subsequent caster movement.
+     */
+    public static java.util.Optional<Location> resolveWithAnchor(
+            OriginSpec spec,
+            String pinId,
+            OriginSpec.AnchorMissingPolicy missingPolicy,
+            Location lastKnownLocation,
+            Location casterLocation,
+            PinOriginProvider pinProvider
+    ) {
+        OriginSpec.AnchorMissingPolicy policy = missingPolicy != null
+                ? missingPolicy
+                : OriginSpec.AnchorMissingPolicy.CANCEL;
+        Location base = null;
+        if (pinProvider != null && pinId != null && !pinId.isBlank()) {
+            base = pinProvider.resolvePin(pinId.trim()).orElse(null);
+        }
+        if (base == null || !isFiniteLocation(base)) {
+            base = switch (policy) {
+                case CANCEL -> null;
+                case FALLBACK_LAST_KNOWN -> lastKnownLocation;
+                case FALLBACK_CASTER -> casterLocation;
+            };
+        }
+        if (base == null || !isFiniteLocation(base)) {
+            return java.util.Optional.empty();
+        }
+        Location copy = base.clone();
+        return java.util.Optional.of(spec != null ? applyOffsets(copy, spec) : copy);
+    }
+
+    public static PinOriginProvider fromPinEngine(dev.mythicexpansion.modules.pin.PinEngine pinEngine) {
+        return fromPinEngine(pinEngine, null);
+    }
+
+    public static PinOriginProvider fromPinEngine(
+            dev.mythicexpansion.modules.pin.PinEngine pinEngine,
+            World referenceWorld
+    ) {
+        return fromPinEngine(pinEngine, referenceWorld, null);
+    }
+
+    public static PinOriginProvider fromPinEngine(
+            dev.mythicexpansion.modules.pin.PinEngine pinEngine,
+            World referenceWorld,
+            java.util.UUID ownerId
+    ) {
+        if (pinEngine == null) {
+            return null;
+        }
+        return pinId -> {
+            if (pinId == null || pinId.isBlank()) {
+                return java.util.Optional.empty();
+            }
+            return pinEngine.getLocationForOwner(ownerId, pinId.trim()).flatMap(pin -> {
+                if (Bukkit.getServer() != null) {
+                    World w = Bukkit.getWorld(pin.worldName());
+                    if (w == null) {
+                        return java.util.Optional.empty();
+                    }
+                    return java.util.Optional.of(new Location(w, pin.x(), pin.y(), pin.z()));
+                }
+                World headlessWorld = (referenceWorld != null
+                        && pin.worldName() != null
+                        && pin.worldName().equals(referenceWorld.getName()))
+                        ? referenceWorld
+                        : null;
+                return java.util.Optional.of(new Location(headlessWorld, pin.x(), pin.y(), pin.z()));
+            });
+        };
+    }
 
     public static Location resolve(
             OriginSpec spec,
@@ -32,7 +112,7 @@ public final class OriginResolver {
             Entity casterEntity,
             Entity targetEntity
     ) {
-        return resolve(spec, currentOrigin, casterEntity, targetEntity, null);
+        return resolve(spec, currentOrigin, casterEntity, targetEntity, null, null);
     }
 
     public static Location resolve(
@@ -42,7 +122,18 @@ public final class OriginResolver {
             Entity targetEntity,
             TargeterOriginProvider targeterProvider
     ) {
-        List<Location> all = resolveAll(spec, currentOrigin, casterEntity, targetEntity, targeterProvider);
+        return resolve(spec, currentOrigin, casterEntity, targetEntity, targeterProvider, null);
+    }
+
+    public static Location resolve(
+            OriginSpec spec,
+            Location currentOrigin,
+            Entity casterEntity,
+            Entity targetEntity,
+            TargeterOriginProvider targeterProvider,
+            PinOriginProvider pinProvider
+    ) {
+        List<Location> all = resolveAll(spec, currentOrigin, casterEntity, targetEntity, targeterProvider, pinProvider);
         return all.isEmpty() ? null : all.get(0);
     }
 
@@ -58,11 +149,37 @@ public final class OriginResolver {
             Entity targetEntity,
             TargeterOriginProvider targeterProvider
     ) {
+        return resolveAll(spec, currentOrigin, casterEntity, targetEntity, targeterProvider, null);
+    }
+
+    public static List<Location> resolveAll(
+            OriginSpec spec,
+            Location currentOrigin,
+            Entity casterEntity,
+            Entity targetEntity,
+            TargeterOriginProvider targeterProvider,
+            PinOriginProvider pinProvider
+    ) {
         if (spec == null) {
             return currentOrigin != null ? List.of(currentOrigin.clone()) : List.of();
         }
         Location reference = casterEntity != null ? casterEntity.getLocation() : currentOrigin;
         World refWorld = reference != null ? reference.getWorld() : (currentOrigin != null ? currentOrigin.getWorld() : null);
+
+        if (spec.type() == OriginSpec.OriginType.PIN) {
+            Location pinLoc = null;
+            String pinId = spec.targeterExpression();
+            if (pinProvider != null && pinId != null && !pinId.isBlank()) {
+                pinLoc = pinProvider.resolvePin(pinId.trim()).orElse(null);
+            }
+            if (pinLoc == null || !isFiniteLocation(pinLoc)) {
+                return resolveEmptyFallback(spec, currentOrigin, casterEntity);
+            }
+            if (spec.requireSameWorld() && refWorld != null && !refWorld.equals(pinLoc.getWorld())) {
+                return resolveEmptyFallback(spec, currentOrigin, casterEntity);
+            }
+            return List.of(applyOffsets(pinLoc.clone(), spec));
+        }
 
         if (spec.type() == OriginSpec.OriginType.TARGETER) {
             List<Location> raw = (targeterProvider != null && spec.targeterExpression() != null && !spec.targeterExpression().isBlank())
@@ -189,6 +306,7 @@ public final class OriginResolver {
                 float pitch = spec.pitch() != null ? spec.pitch() : (currentOrigin != null ? currentOrigin.getPitch() : 0f);
                 yield new Location(world, spec.x(), spec.y(), spec.z(), yaw, pitch);
             }
+            case PIN -> null;
             case CURRENT, TARGETER -> currentOrigin != null ? currentOrigin : (casterEntity != null ? casterEntity.getLocation() : null);
         };
     }

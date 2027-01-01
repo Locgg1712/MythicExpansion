@@ -43,6 +43,14 @@ public final class ConditionExpressionParser {
             }
         }
 
+        /** Fail closed even under NOT, without throwing into a Paper event or tick. */
+        record Invalid(String reason) implements ConditionNode {
+            @Override
+            public <T> boolean evaluate(T context, Predicate<AtomEval<T>> atomEvaluator) {
+                return false;
+            }
+        }
+
         record AlwaysTrue() implements ConditionNode {
             @Override
             public <T> boolean evaluate(T context, Predicate<AtomEval<T>> atomEvaluator) {
@@ -63,6 +71,12 @@ public final class ConditionExpressionParser {
             return new ConditionNode.AlwaysTrue();
         }
         String trimmed = raw.trim();
+        while (trimmed.length() >= 2
+                && ((trimmed.startsWith("\"") && trimmed.endsWith("\""))
+                || (trimmed.startsWith("'") && trimmed.endsWith("'")))) {
+            trimmed = trimmed.substring(1, trimmed.length() - 1).trim();
+        }
+        if (trimmed.isEmpty()) return new ConditionNode.Invalid("Empty quoted condition");
         // Strip optional surrounding MythicMobs bracket syntax: [cond1,cond2]
         if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
             trimmed = trimmed.substring(1, trimmed.length() - 1).trim();
@@ -72,7 +86,15 @@ public final class ConditionExpressionParser {
         }
         List<Tok> tokens = tokenize(trimmed);
         ParserState state = new ParserState(tokens);
-        return state.parseOr();
+        try {
+            ConditionNode root = state.parseOr();
+            if (state.peek().type() != TokType.EOF) {
+                return new ConditionNode.Invalid("Unexpected token: " + state.peek().text());
+            }
+            return root;
+        } catch (IllegalArgumentException error) {
+            return new ConditionNode.Invalid(error.getMessage());
+        }
     }
 
     private static List<Tok> tokenize(String input) {
@@ -194,15 +216,16 @@ public final class ConditionExpressionParser {
             if (peek().type() == TokType.LPAREN) {
                 consume();
                 ConditionNode inner = parseOr();
-                if (peek().type() == TokType.RPAREN) {
-                    consume();
+                if (peek().type() != TokType.RPAREN) {
+                    throw new IllegalArgumentException("Missing closing parenthesis");
                 }
+                consume();
                 return inner;
             }
             if (peek().type() == TokType.ATOM) {
                 return new ConditionNode.Atom(consume().text());
             }
-            return new ConditionNode.AlwaysTrue();
+            throw new IllegalArgumentException("Expected condition at token " + (pos + 1));
         }
 
         private Tok peek() {

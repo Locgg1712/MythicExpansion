@@ -57,6 +57,8 @@ public final class GuiManager implements Listener {
         LORE_EDITOR,
         ENCHANT_EDITOR,
         ATTRIBUTE_EDITOR,
+        ITEM_STATS_EDITOR,
+        ITEM_COMPONENTS_EDITOR,
         SPAWNER_BROWSER,
         SPAWNER_EDITOR,
         CONFIRM
@@ -88,6 +90,11 @@ public final class GuiManager implements Listener {
     private record ChatPrompt(String promptLabel, Consumer<String> onInput) {}
 
     private final Plugin plugin;
+    private dev.mythicexpansion.core.scheduler.SchedulerAdapter schedulerAdapter = new dev.mythicexpansion.core.scheduler.SchedulerAdapter();
+
+    public void setSchedulerAdapter(dev.mythicexpansion.core.scheduler.SchedulerAdapter schedulerAdapter) {
+        if (schedulerAdapter != null) this.schedulerAdapter = schedulerAdapter;
+    }
     private volatile PluginConfig config;
     private volatile SafeYamlPersistence persistence;
     private final Map<UUID, ChatPrompt> pendingPrompts = new ConcurrentHashMap<>();
@@ -361,7 +368,15 @@ public final class GuiManager implements Listener {
                 List.of("Edit MainHand, OffHand, and Armor slot attributes.")));
         holder.onClick(14, () -> openAttributeEditor(player, file, item.getInternalName()));
 
-        inv.setItem(16, icon(Material.BARRIER, "Unsupported Properties (Preserved)", NamedTextColor.GRAY,
+        inv.setItem(15, icon(Material.EXPERIENCE_BOTTLE, "Stats Editor", NamedTextColor.GOLD,
+                List.of("Edit custom MythicExpansion.Stats values.")));
+        holder.onClick(15, () -> openItemStatsEditor(player, file, item.getInternalName()));
+
+        inv.setItem(16, icon(Material.NETHER_STAR, "Item Components (MC 26.x)", NamedTextColor.AQUA,
+                List.of("Edit 16 MC 26.x item components & overrides.")));
+        holder.onClick(16, () -> openItemComponentsEditor(player, file, item.getInternalName()));
+
+        inv.setItem(22, icon(Material.BARRIER, "Unsupported Properties (Preserved)", NamedTextColor.GRAY,
                 List.of("Custom NBT, Skills, and unknown keys are preserved untouched.")));
 
         inv.setItem(31, icon(Material.ARROW, "Back to Item Browser", NamedTextColor.WHITE, List.of()));
@@ -497,6 +512,122 @@ public final class GuiManager implements Listener {
 
         inv.setItem(31, icon(Material.ARROW, "Back to Item Editor", NamedTextColor.WHITE, List.of()));
         holder.onClick(31, () -> openItemEditor(player, itemName));
+
+        player.openInventory(inv);
+    }
+
+    public SafeYamlPersistence getPersistence() {
+        return persistence;
+    }
+
+    public void openItemStatsEditor(Player player, File file, String itemName) {
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+        String statsPrefix = itemName + ".MythicExpansion.Stats.";
+
+        MxInventoryHolder holder = new MxInventoryHolder(ViewType.ITEM_STATS_EDITOR);
+        Inventory inv = Bukkit.createInventory(holder, 36, Component.text("Stats: " + itemName, NamedTextColor.GOLD));
+        holder.inventory = inv;
+
+        List<String> presetKeys = List.of(
+                "CRITICAL_STRIKE_CHANCE",
+                "CRITICAL_STRIKE_POWER",
+                "SPELL_POWER",
+                "ATTACK_DAMAGE",
+                "MAX_HEALTH",
+                "ARMOR",
+                "MOVEMENT_SPEED"
+        );
+        int slot = 10;
+        for (String key : presetKeys) {
+            String cur = String.valueOf(yaml.get(statsPrefix + key, "0"));
+            inv.setItem(slot, icon(Material.EXPERIENCE_BOTTLE, key, NamedTextColor.YELLOW,
+                    List.of("Current: " + cur, "Click to set value or math expression")));
+            final String statKey = key;
+            holder.onClick(slot, () -> requestChatInput(player, "Enter value for stat " + statKey + " (or 'cancel'):",
+                    val -> runAsyncSave(
+                            player,
+                            () -> persistence.updateItemProperties(file, itemName, Map.of("MythicExpansion.Stats." + statKey, val)),
+                            () -> openItemStatsEditor(player, file, itemName)
+                    )));
+            slot++;
+        }
+
+        inv.setItem(22, icon(Material.ANVIL, "Add Custom Stat Key", NamedTextColor.GREEN,
+                List.of("Format: KEY=VALUE (e.g. MANA=50)")));
+        holder.onClick(22, () -> requestChatInput(player, "Enter KEY=VALUE for custom stat (or 'cancel'):", val -> {
+            int eq = val.indexOf('=');
+            if (eq <= 0 || eq >= val.length() - 1) {
+                player.sendMessage(Component.text("Invalid format. Use KEY=VALUE.", NamedTextColor.RED));
+                return;
+            }
+            String k = val.substring(0, eq).trim().toUpperCase(Locale.ROOT);
+            String v = val.substring(eq + 1).trim();
+            runAsyncSave(
+                    player,
+                    () -> persistence.updateItemProperties(file, itemName, Map.of("MythicExpansion.Stats." + k, v)),
+                    () -> openItemStatsEditor(player, file, itemName)
+            );
+        }));
+
+        inv.setItem(31, icon(Material.ARROW, "Back to Item Editor", NamedTextColor.WHITE, List.of()));
+        holder.onClick(31, () -> openItemEditor(player, itemName));
+
+        player.openInventory(inv);
+    }
+
+    public void openItemComponentsEditor(Player player, File file, String itemName) {
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+        String compPrefix = itemName + ".MythicExpansion.Components.";
+
+        MxInventoryHolder holder = new MxInventoryHolder(ViewType.ITEM_COMPONENTS_EDITOR);
+        Inventory inv = Bukkit.createInventory(holder, 54, Component.text("Components (MC 26.x): " + itemName, NamedTextColor.AQUA));
+        holder.inventory = inv;
+
+        record CompSlot(int slot, Material mat, String key, boolean isBoolean, String defaultVal) {}
+        List<CompSlot> comps = List.of(
+                new CompSlot(10, Material.PAINTING, "CustomModelData", false, "0"),
+                new CompSlot(11, Material.ANVIL, "MaxDamage", false, "0"),
+                new CompSlot(12, Material.BEDROCK, "Unbreakable", true, "false"),
+                new CompSlot(13, Material.ENCHANTED_BOOK, "EnchantmentGlintOverride", true, "false"),
+                new CompSlot(14, Material.GOLDEN_APPLE, "Consumable", true, "false"),
+                new CompSlot(15, Material.TRIDENT, "AttackRange", false, "3.0"),
+                new CompSlot(16, Material.NOTE_BLOCK, "BreakSound", false, ""),
+                new CompSlot(19, Material.SHIELD, "BlocksAttacks", true, "false"),
+                new CompSlot(20, Material.TOTEM_OF_UNDYING, "DeathProtection", true, "false"),
+                new CompSlot(21, Material.DIAMOND_CHESTPLATE, "Equippable", false, ""),
+                new CompSlot(22, Material.DIAMOND_PICKAXE, "Tool", false, ""),
+                new CompSlot(23, Material.DIAMOND_SWORD, "Weapon", false, ""),
+                new CompSlot(24, Material.GLASS_PANE, "HideTooltip", true, "false"),
+                new CompSlot(25, Material.AMETHYST_SHARD, "Rarity", false, "COMMON"),
+                new CompSlot(28, Material.CHEST, "MaxStackSize", false, "64"),
+                new CompSlot(29, Material.MAGMA_CREAM, "FireResistant", true, "false")
+        );
+
+        for (CompSlot c : comps) {
+            String cur = String.valueOf(yaml.get(compPrefix + c.key(), c.defaultVal()));
+            List<String> lore = c.isBoolean()
+                    ? List.of("Current: " + cur, "Click to toggle true/false")
+                    : List.of("Current: " + cur, "Click to edit (value or math expr)");
+            inv.setItem(c.slot(), icon(c.mat(), c.key(), NamedTextColor.AQUA, lore));
+            if (c.isBoolean()) {
+                boolean currentBool = yaml.getBoolean(compPrefix + c.key(), Boolean.parseBoolean(c.defaultVal()));
+                holder.onClick(c.slot(), () -> runAsyncSave(
+                        player,
+                        () -> persistence.updateItemProperties(file, itemName, Map.of("MythicExpansion.Components." + c.key(), !currentBool)),
+                        () -> openItemComponentsEditor(player, file, itemName)
+                ));
+            } else {
+                holder.onClick(c.slot(), () -> requestChatInput(player, "Enter value for component " + c.key() + " (or 'cancel'):",
+                        val -> runAsyncSave(
+                                player,
+                                () -> persistence.updateItemProperties(file, itemName, Map.of("MythicExpansion.Components." + c.key(), val)),
+                                () -> openItemComponentsEditor(player, file, itemName)
+                        )));
+            }
+        }
+
+        inv.setItem(49, icon(Material.ARROW, "Back to Item Editor", NamedTextColor.WHITE, List.of()));
+        holder.onClick(49, () -> openItemEditor(player, itemName));
 
         player.openInventory(inv);
     }
@@ -791,9 +922,9 @@ public final class GuiManager implements Listener {
      * Executes YAML backup and atomic write off the main server thread, then notifies and refreshes GUI on main thread.
      */
     private void runAsyncSave(Player player, Supplier<SafeYamlPersistence.SaveResult> saveTask, Runnable reopenGui) {
-        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+        schedulerAdapter.runAsync(plugin, () -> {
             SafeYamlPersistence.SaveResult result = saveTask.get();
-            Bukkit.getScheduler().runTask(plugin, () -> {
+            schedulerAdapter.runAtEntity(plugin, player, () -> {
                 if (!player.isOnline()) return;
                 player.sendMessage(Component.text(result.message(), result.success() ? NamedTextColor.GREEN : NamedTextColor.RED));
                 if (result.success()) {
@@ -880,7 +1011,7 @@ public final class GuiManager implements Listener {
         event.setCancelled(true);
         String text = PlainTextComponentSerializer.plainText().serialize(event.message()).trim();
         Player player = event.getPlayer();
-        Bukkit.getScheduler().runTask(plugin, () -> {
+        schedulerAdapter.runAtEntity(plugin, player, () -> {
             if (text.equalsIgnoreCase("cancel")) {
                 player.sendMessage(Component.text("Edit cancelled.", NamedTextColor.YELLOW));
                 return;

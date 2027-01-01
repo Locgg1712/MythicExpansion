@@ -29,16 +29,14 @@ public final class DropAmountEngine {
             int maxAmount,
             double fallbackAmount
     ) {
-        int safeMin = Math.max(0, minAmount);
+        return clampAmount(variableResolver.resolveDouble(amountExpr, context, fallbackAmount), minAmount, maxAmount);
+    }
+
+    public static int clampAmount(double evaluated, int minAmount, int maxAmount) {
+        int safeMin = Math.clamp(minAmount, 0, DEFAULT_MAX_STACK_CAP);
         int safeMax = Math.max(safeMin, Math.min(DEFAULT_MAX_STACK_CAP, maxAmount));
-        double evaluated = variableResolver.resolveDouble(amountExpr, context, fallbackAmount);
-        if (!Double.isFinite(evaluated) || evaluated <= 0.0) {
-            return safeMin;
-        }
-        long rounded = Math.round(evaluated);
-        if (rounded < safeMin) return safeMin;
-        if (rounded > safeMax) return safeMax;
-        return (int) rounded;
+        if (!Double.isFinite(evaluated)) return safeMin;
+        return Math.clamp(Math.round(evaluated), safeMin, safeMax);
     }
 
     /**

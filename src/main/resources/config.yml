@@ -31,6 +31,7 @@ damage:
     - HOLY
     - SHADOW
     - POISON
+    - AMETHYST
   # Default elemental modifiers applied when a mob has no explicit profile
   default-resistances: {}
   # Per-MythicMob-type elemental profiles
@@ -54,8 +55,10 @@ scaling:
   max-health: 1000000.0
   min-damage: 0.0
   max-damage: 100000.0
-  # Per-mob scaling overrides
+  # Per-mob scaling overrides (supports health-equation, damage-equation, armor-equation, speed-equation)
   mobs: {}
+  # Per-world scaling overrides (precedence: mob > world > global default)
+  worlds: {}
 
 projectiles:
   max-active-projectiles: 256
@@ -82,8 +85,36 @@ worldedit:
 ai:
   goal-tick-interval: 2
   max-detection-range: 64.0
+  adaptive-throttling:
+    enabled: true
+    near-radius: 16.0
+    far-radius: 48.0
+    max-tick-interval: 10
+    async-worker-threads: 2
 
 gui:
   backup-directory: "backups"
   max-backups-per-file: 10
   items-per-page: 45
+
+weapons:
+  enabled: true
+  directory: "weapons"
+  actionbar-hud: true
+  double-shift-window-ms: 350
+  hold-shift-ticks: 20
+
+menus:
+  directory: "menus"
+
+dialogs:
+  directory: "dialogs"
+
+commands:
+  directory: "commands"
+
+cinematics:
+  directory: "cinematics"
+
+source-packs:
+  directory: "source-packs"

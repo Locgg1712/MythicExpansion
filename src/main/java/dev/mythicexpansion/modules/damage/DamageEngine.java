@@ -35,6 +35,8 @@ public final class DamageEngine {
         private int remainingCharges;       // <= 0 means unlimited
         private final boolean cancelDamage;
         private final String onDamagedSkill;
+        private final double maxBlockDamage; // <= 0 means block any incoming amount when cancelDamage=true
+        private final boolean consumeChargeOnPassThrough;
 
         public TimedDamageAura(
                 String auraId,
@@ -44,12 +46,27 @@ public final class DamageEngine {
                 boolean cancelDamage,
                 String onDamagedSkill
         ) {
+            this(auraId, profile, expiresAtMillis, maxCharges, cancelDamage, onDamagedSkill, 0.0, true);
+        }
+
+        public TimedDamageAura(
+                String auraId,
+                DamageModifierProfile profile,
+                long expiresAtMillis,
+                int maxCharges,
+                boolean cancelDamage,
+                String onDamagedSkill,
+                double maxBlockDamage,
+                boolean consumeChargeOnPassThrough
+        ) {
             this.auraId = (auraId == null || auraId.isBlank()) ? "default" : auraId.trim().toLowerCase(Locale.ROOT);
             this.profile = profile != null ? profile : DamageModifierProfile.neutral();
             this.expiresAtMillis = expiresAtMillis;
             this.remainingCharges = maxCharges;
             this.cancelDamage = cancelDamage;
             this.onDamagedSkill = onDamagedSkill == null ? "" : onDamagedSkill.trim();
+            this.maxBlockDamage = Double.isFinite(maxBlockDamage) ? Math.max(0.0, maxBlockDamage) : 0.0;
+            this.consumeChargeOnPassThrough = consumeChargeOnPassThrough;
         }
 
         public String auraId() { return auraId; }
@@ -58,6 +75,13 @@ public final class DamageEngine {
         public int remainingCharges() { return remainingCharges; }
         public boolean cancelDamage() { return cancelDamage; }
         public String onDamagedSkill() { return onDamagedSkill; }
+        public double maxBlockDamage() { return maxBlockDamage; }
+        public boolean consumeChargeOnPassThrough() { return consumeChargeOnPassThrough; }
+
+        public boolean shouldBlock(double incomingDamage) {
+            if (!cancelDamage) return false;
+            return maxBlockDamage <= 0.0 || incomingDamage <= maxBlockDamage + 1e-9;
+        }
 
         public boolean isExpired(long nowMillis) {
             return expiresAtMillis > 0L && nowMillis >= expiresAtMillis;
@@ -73,13 +97,20 @@ public final class DamageEngine {
     }
 
     public record AuraHitEffect(boolean cancelDamage, List<String> triggeredSkills) {}
+    public record ShieldOutcome(boolean blocked, List<String> triggeredSkills, int chargesConsumed) {}
+
+    private static final int MAX_AUDIT_ENTRIES_PER_VICTIM = 32;
+    private static final int MAX_TOTAL_AUDIT_ENTRIES = 4096;
 
     private final DamageEventGuard guard = new DamageEventGuard();
     private final LongSupplier clockMillis;
+    private final Object auditLock = new Object();
     private final Map<String, DamageModifierProfile> mobProfiles = new ConcurrentHashMap<>();
     private final Map<UUID, DamageModifierProfile> entityProfiles = new ConcurrentHashMap<>();
     private final Map<UUID, Map<String, TimedDamageAura>> entityAuras = new ConcurrentHashMap<>();
     private final Map<UUID, DamageCalculationResult> lastDamageByVictim = new ConcurrentHashMap<>();
+    private final java.util.LinkedHashMap<String, DamageAuditEntry> auditByCastId = new java.util.LinkedHashMap<>();
+    private final Map<UUID, java.util.Deque<DamageAuditEntry>> auditsByVictim = new java.util.HashMap<>();
     private volatile DamageModifierProfile defaultProfile = DamageModifierProfile.neutral();
     private volatile boolean preventRecursiveEvents = true;
     private volatile double defaultCritMultiplier = 1.5;
@@ -173,6 +204,16 @@ public final class DamageEngine {
             entityProfiles.remove(entityId);
             entityAuras.remove(entityId);
             lastDamageByVictim.remove(entityId);
+            synchronized (auditLock) {
+                java.util.Deque<DamageAuditEntry> deque = auditsByVictim.remove(entityId);
+                if (deque != null) {
+                    for (DamageAuditEntry entry : deque) {
+                        if (entry.castId() != null) {
+                            auditByCastId.remove(entry.castId(), entry);
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -180,6 +221,10 @@ public final class DamageEngine {
         entityProfiles.clear();
         entityAuras.clear();
         lastDamageByVictim.clear();
+        synchronized (auditLock) {
+            auditByCastId.clear();
+            auditsByVictim.clear();
+        }
     }
 
     public long currentTimeMillis() {
@@ -211,15 +256,25 @@ public final class DamageEngine {
      * whether damage should be cancelled and any reactive {@code onDamagedSkill} callbacks.
      */
     public AuraHitEffect consumeHitAuras(UUID victimId) {
+        ShieldOutcome out = evaluateAndConsumeShields(victimId, 0.0);
+        return new AuraHitEffect(out.blocked(), out.triggeredSkills());
+    }
+
+    /**
+     * Decoupled shield evaluation: tests each shield's {@code maxBlockDamage} threshold independently
+     * from charge consumption ({@code consumeChargeOnPassThrough}).
+     */
+    public ShieldOutcome evaluateAndConsumeShields(UUID victimId, double incomingDamage) {
         if (victimId == null) {
-            return new AuraHitEffect(false, List.of());
+            return new ShieldOutcome(false, List.of(), 0);
         }
         Map<String, TimedDamageAura> map = entityAuras.get(victimId);
         if (map == null || map.isEmpty()) {
-            return new AuraHitEffect(false, List.of());
+            return new ShieldOutcome(false, List.of(), 0);
         }
         long now = clockMillis.getAsLong();
-        boolean cancel = false;
+        boolean blocked = false;
+        int chargesConsumed = 0;
         List<String> skills = new ArrayList<>();
         Iterator<Map.Entry<String, TimedDamageAura>> it = map.entrySet().iterator();
         while (it.hasNext()) {
@@ -228,20 +283,87 @@ public final class DamageEngine {
                 it.remove();
                 continue;
             }
-            if (aura.cancelDamage()) {
-                cancel = true;
+            boolean auraBlocked = aura.shouldBlock(incomingDamage);
+            if (auraBlocked) {
+                blocked = true;
             }
             if (!aura.onDamagedSkill().isBlank()) {
                 skills.add(aura.onDamagedSkill());
             }
-            if (aura.consumeCharge()) {
-                it.remove();
+            if (auraBlocked || aura.consumeChargeOnPassThrough()) {
+                int before = aura.remainingCharges();
+                boolean depleted = aura.consumeCharge();
+                if (before > 0) {
+                    chargesConsumed++;
+                }
+                if (depleted) {
+                    it.remove();
+                }
             }
         }
         if (map.isEmpty()) {
             entityAuras.remove(victimId);
         }
-        return new AuraHitEffect(cancel, List.copyOf(skills));
+        return new ShieldOutcome(blocked, List.copyOf(skills), chargesConsumed);
+    }
+
+    public void recordAudit(DamageAuditEntry entry) {
+        if (entry == null) return;
+        synchronized (auditLock) {
+            if (entry.victimId() != null) {
+                var deque = auditsByVictim.computeIfAbsent(entry.victimId(), k -> new java.util.ArrayDeque<>());
+                deque.addFirst(entry);
+                while (deque.size() > MAX_AUDIT_ENTRIES_PER_VICTIM) {
+                    DamageAuditEntry evicted = deque.pollLast();
+                    if (evicted != null && evicted.castId() != null) {
+                        auditByCastId.remove(evicted.castId(), evicted);
+                    }
+                }
+            }
+            if (entry.castId() != null && !entry.castId().isBlank()) {
+                DamageAuditEntry replaced = auditByCastId.remove(entry.castId());
+                if (replaced != null && replaced.victimId() != null) {
+                    var oldDeque = auditsByVictim.get(replaced.victimId());
+                    if (oldDeque != null) {
+                        oldDeque.remove(replaced);
+                        if (oldDeque.isEmpty()) {
+                            auditsByVictim.remove(replaced.victimId());
+                        }
+                    }
+                }
+                auditByCastId.put(entry.castId(), entry);
+                while (auditByCastId.size() > MAX_TOTAL_AUDIT_ENTRIES) {
+                    var it = auditByCastId.entrySet().iterator();
+                    if (!it.hasNext()) break;
+                    DamageAuditEntry eldest = it.next().getValue();
+                    it.remove();
+                    if (eldest != null && eldest.victimId() != null) {
+                        var oldDeque = auditsByVictim.get(eldest.victimId());
+                        if (oldDeque != null) {
+                            oldDeque.remove(eldest);
+                            if (oldDeque.isEmpty()) {
+                                auditsByVictim.remove(eldest.victimId());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    public Optional<DamageAuditEntry> getAuditByCastId(String castId) {
+        if (castId == null) return Optional.empty();
+        synchronized (auditLock) {
+            return Optional.ofNullable(auditByCastId.get(castId));
+        }
+    }
+
+    public List<DamageAuditEntry> getRecentAudits(UUID victimId) {
+        if (victimId == null) return List.of();
+        synchronized (auditLock) {
+            var deque = auditsByVictim.get(victimId);
+            return deque == null ? List.of() : List.copyOf(deque);
+        }
     }
 
     public DamageCalculationResult calculate(
@@ -256,7 +378,8 @@ public final class DamageEngine {
         if (effectiveProfile.isImmune(element)) {
             return new DamageCalculationResult(
                     base, 0.0, 0.0, false, true, element,
-                    request.attackerId(), request.victimId(), request.sourceTag()
+                    request.attackerId(), request.victimId(), request.sourceTag(),
+                    Map.of(), request.tags()
             );
         }
 
@@ -304,9 +427,28 @@ public final class DamageEngine {
             }
         }
 
+        Map<DamageElement, Double> bonusBreakdown = new LinkedHashMap<>();
+        if (!request.bonusDamage().isEmpty()) {
+            for (Map.Entry<DamageElement, Double> entry : request.bonusDamage().entrySet()) {
+                DamageElement bonusElem = entry.getKey();
+                double bonusRaw = entry.getValue() == null ? 0.0 : entry.getValue();
+                if (bonusElem == null || bonusRaw <= 0.0 || effectiveProfile.isImmune(bonusElem)) {
+                    continue;
+                }
+                double bonusMod = Math.max(0.0, request.bonusDamageModifiers().getOrDefault(bonusElem, 1.0));
+                double bonusRes = effectiveProfile.resistanceMultiplier(bonusElem);
+                double bonusFinal = Math.max(0.0, bonusRaw * bonusMod * bonusRes);
+                if (bonusFinal > 0.0) {
+                    bonusBreakdown.merge(bonusElem, bonusFinal, Double::sum);
+                    finalDamage += bonusFinal;
+                }
+            }
+        }
+
         return new DamageCalculationResult(
                 base, finalDamage, absorbed, crit, false, element,
-                request.attackerId(), request.victimId(), request.sourceTag()
+                request.attackerId(), request.victimId(), request.sourceTag(),
+                bonusBreakdown, request.tags()
         );
     }
 
@@ -348,29 +490,41 @@ public final class DamageEngine {
         }
 
         DamageModifierProfile profile = resolveProfile(victim.getUniqueId(), victimMythicType);
-        AuraHitEffect auraEffect = consumeHitAuras(victim.getUniqueId());
-        if (auraEffect.cancelDamage()) {
+        DamageCalculationResult result = calculate(request, profile, Math::random);
+        ShieldOutcome shield = evaluateAndConsumeShields(victim.getUniqueId(), result.finalDamage());
+        if (shield.blocked()) {
             DamageCalculationResult cancelled = new DamageCalculationResult(
-                    request.baseAmount(), 0.0, 0.0, false, true,
-                    request.element(), request.attackerId(), request.victimId(), request.sourceTag()
+                    request.baseAmount(), 0.0, result.absorbedAmount(), false, true,
+                    request.element(), request.attackerId(), request.victimId(), request.sourceTag(),
+                    Map.of(), request.tags()
             );
             lastDamageByVictim.put(victim.getUniqueId(), cancelled);
-            if (onAuraSkills != null && !auraEffect.triggeredSkills().isEmpty()) {
-                guard.runGuarded(victim.getUniqueId(), () -> onAuraSkills.accept(auraEffect.triggeredSkills()));
+            recordAudit(new DamageAuditEntry(
+                    request.castId(), clockMillis.getAsLong(), request.attackerId(), victim.getUniqueId(),
+                    request.sourceTag(), request.element(), result.finalDamage(), true,
+                    result.absorbedAmount(), 0.0, shield.chargesConsumed()
+            ));
+            if (onAuraSkills != null && !shield.triggeredSkills().isEmpty()) {
+                guard.runGuarded(victim.getUniqueId(), () -> onAuraSkills.accept(shield.triggeredSkills()));
             }
             return cancelled;
         }
 
-        DamageCalculationResult result = calculate(request, profile, Math::random);
         lastDamageByVictim.put(victim.getUniqueId(), result);
 
         if (result.immune() || result.finalDamage() <= 0.0) {
-            if (onAuraSkills != null && !auraEffect.triggeredSkills().isEmpty()) {
-                guard.runGuarded(victim.getUniqueId(), () -> onAuraSkills.accept(auraEffect.triggeredSkills()));
+            recordAudit(new DamageAuditEntry(
+                    request.castId(), clockMillis.getAsLong(), request.attackerId(), victim.getUniqueId(),
+                    request.sourceTag(), request.element(), result.finalDamage(), result.immune(),
+                    result.absorbedAmount(), 0.0, shield.chargesConsumed()
+            ));
+            if (onAuraSkills != null && !shield.triggeredSkills().isEmpty()) {
+                guard.runGuarded(victim.getUniqueId(), () -> onAuraSkills.accept(shield.triggeredSkills()));
             }
             return result;
         }
 
+        double healthBefore = victim.getHealth();
         guard.runGuarded(victim.getUniqueId(), () -> {
             Vector savedVelocity = request.preventKnockback() ? victim.getVelocity().clone() : null;
             if (request.preventImmunity()) {
@@ -390,10 +544,16 @@ public final class DamageEngine {
             if (savedVelocity != null && victim.isValid()) {
                 victim.setVelocity(savedVelocity);
             }
-            if (onAuraSkills != null && !auraEffect.triggeredSkills().isEmpty()) {
-                onAuraSkills.accept(auraEffect.triggeredSkills());
+            if (onAuraSkills != null && !shield.triggeredSkills().isEmpty()) {
+                onAuraSkills.accept(shield.triggeredSkills());
             }
         });
+        double actualLost = Math.max(0.0, healthBefore - victim.getHealth());
+        recordAudit(new DamageAuditEntry(
+                request.castId(), clockMillis.getAsLong(), request.attackerId(), victim.getUniqueId(),
+                request.sourceTag(), request.element(), result.finalDamage(), false,
+                result.absorbedAmount(), actualLost, shield.chargesConsumed()
+        ));
 
         return result;
     }
@@ -404,6 +564,22 @@ public final class DamageEngine {
 
     public Optional<DamageCalculationResult> getLastDamage(UUID victimId) {
         return victimId == null ? Optional.empty() : Optional.ofNullable(lastDamageByVictim.get(victimId));
+    }
+
+    public boolean lastDamageHasTag(UUID victimId, String tag) {
+        if (victimId == null || tag == null || tag.isBlank()) {
+            return false;
+        }
+        DamageCalculationResult res = lastDamageByVictim.get(victimId);
+        return res != null && res.tags().contains(tag.trim().toLowerCase(Locale.ROOT));
+    }
+
+    public java.util.Set<String> getLastDamageTags(UUID victimId) {
+        if (victimId == null) {
+            return java.util.Set.of();
+        }
+        DamageCalculationResult res = lastDamageByVictim.get(victimId);
+        return res != null ? res.tags() : java.util.Set.of();
     }
 
     public double getDefaultCritMultiplier() {

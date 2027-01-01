@@ -88,6 +88,29 @@ public final class ExpressionEngine {
         }
     }
 
+    /**
+     * Compiles and caches all provided expressions, returning a map from invalid expression
+     * text to its diagnostic error message. Valid expressions remain cached for fast execution.
+     */
+    public Map<String, String> precompileAll(java.util.Collection<String> expressions) {
+        Map<String, String> errors = new LinkedHashMap<>();
+        if (expressions == null || expressions.isEmpty()) {
+            return errors;
+        }
+        for (String expr : expressions) {
+            if (expr == null || expr.isBlank()) {
+                continue;
+            }
+            String trimmed = expr.trim();
+            try {
+                compile(trimmed);
+            } catch (ExpressionException ex) {
+                errors.put(trimmed, ex.getMessage());
+            }
+        }
+        return errors;
+    }
+
     public int cacheSize() {
         return cache.size();
     }

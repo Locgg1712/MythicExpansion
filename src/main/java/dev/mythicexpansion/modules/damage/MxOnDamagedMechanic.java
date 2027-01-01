@@ -41,6 +41,8 @@ public final class MxOnDamagedMechanic implements ITargetedEntitySkill, INoTarge
     private final String chargesExpr;
     private final boolean cancelDamage;
     private final String onHitSkill;
+    private final String maxBlockDamageExpr;
+    private final boolean consumeChargeOnPassThrough;
 
     public MxOnDamagedMechanic(
             DamageEngine damageEngine,
@@ -59,6 +61,8 @@ public final class MxOnDamagedMechanic implements ITargetedEntitySkill, INoTarge
         this.chargesExpr = config.getString(new String[]{"charges", "maxHits", "hits", "c"}, "0");
         this.cancelDamage = config.getBoolean(new String[]{"cancelDamage", "cancel", "cd"}, false);
         this.onHitSkill = config.getString(new String[]{"onHitSkill", "onDamagedSkill", "onHit", "oh"}, "");
+        this.maxBlockDamageExpr = config.getString(new String[]{"maxBlockDamage", "maxBlock", "blockMax"}, "0");
+        this.consumeChargeOnPassThrough = config.getBoolean(new String[]{"consumeChargeOnPassThrough", "consumeOnPass"}, true);
     }
 
     @Override
@@ -102,13 +106,14 @@ public final class MxOnDamagedMechanic implements ITargetedEntitySkill, INoTarge
 
         int durationTicks = Math.max(0, variableResolver.resolveInt(durationTicksExpr, ctx, 100));
         int maxCharges = Math.max(0, variableResolver.resolveInt(chargesExpr, ctx, 0));
+        double maxBlockDamage = Math.max(0.0, variableResolver.resolveDouble(maxBlockDamageExpr, ctx, 0.0));
         long expiresAt = durationTicks > 0
                 ? damageEngine.currentTimeMillis() + (durationTicks * 50L)
                 : 0L;
 
         DamageModifierProfile profile = new DamageModifierProfile(resistances, immunities, absorption, rules);
         DamageEngine.TimedDamageAura aura = new DamageEngine.TimedDamageAura(
-                auraName, profile, expiresAt, maxCharges, cancelDamage, onHitSkill
+                auraName, profile, expiresAt, maxCharges, cancelDamage, onHitSkill, maxBlockDamage, consumeChargeOnPassThrough
         );
         damageEngine.applyTimedAura(entityId, aura);
         return SkillResult.SUCCESS;

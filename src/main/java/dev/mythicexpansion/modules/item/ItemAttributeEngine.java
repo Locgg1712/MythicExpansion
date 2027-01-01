@@ -224,36 +224,7 @@ public final class ItemAttributeEngine {
     }
 
     public static Attribute resolveBukkitAttribute(String name) {
-        if (name == null || name.isBlank()) return null;
-        String norm = name.trim().toUpperCase(Locale.ROOT).replace('-', '_').replace(" ", "_");
-        return switch (norm) {
-            case "DAMAGE", "ATTACK_DAMAGE", "ATTACKDAMAGE", "GENERIC_ATTACK_DAMAGE" -> Attribute.ATTACK_DAMAGE;
-            case "ATTACK_SPEED", "ATTACKSPEED", "GENERIC_ATTACK_SPEED" -> Attribute.ATTACK_SPEED;
-            case "ATTACK_KNOCKBACK", "ATTACKKNOCKBACK", "GENERIC_ATTACK_KNOCKBACK" -> Attribute.ATTACK_KNOCKBACK;
-            case "HEALTH", "MAX_HEALTH", "MAXHEALTH", "GENERIC_MAX_HEALTH" -> Attribute.MAX_HEALTH;
-            case "ARMOR", "GENERIC_ARMOR" -> Attribute.ARMOR;
-            case "ARMOR_TOUGHNESS", "ARMORTOUGHNESS", "TOUGHNESS", "GENERIC_ARMOR_TOUGHNESS" -> Attribute.ARMOR_TOUGHNESS;
-            case "MOVEMENT_SPEED", "MOVEMENTSPEED", "SPEED", "GENERIC_MOVEMENT_SPEED" -> Attribute.MOVEMENT_SPEED;
-            case "KNOCKBACK_RESISTANCE", "KNOCKBACKRESISTANCE", "GENERIC_KNOCKBACK_RESISTANCE" -> Attribute.KNOCKBACK_RESISTANCE;
-            case "LUCK", "GENERIC_LUCK" -> Attribute.LUCK;
-            case "SCALE", "GENERIC_SCALE" -> Attribute.SCALE;
-            case "STEP_HEIGHT", "STEPHEIGHT" -> Attribute.STEP_HEIGHT;
-            case "JUMP_STRENGTH", "JUMPSTRENGTH" -> Attribute.JUMP_STRENGTH;
-            case "SAFE_FALL_DISTANCE", "SAFEFALLDISTANCE" -> Attribute.SAFE_FALL_DISTANCE;
-            case "MINING_EFFICIENCY", "MININGEFFICIENCY" -> Attribute.MINING_EFFICIENCY;
-            case "BLOCK_BREAK_SPEED", "BLOCKBREAKSPEED" -> Attribute.BLOCK_BREAK_SPEED;
-            case "MAX_ABSORPTION", "MAXABSORPTION" -> Attribute.MAX_ABSORPTION;
-            default -> {
-                try {
-                    if (org.bukkit.Bukkit.getServer() != null) {
-                        yield org.bukkit.Registry.ATTRIBUTE.get(NamespacedKey.minecraft(norm.toLowerCase(Locale.ROOT)));
-                    }
-                    yield null;
-                } catch (Throwable ignored) {
-                    yield null;
-                }
-            }
-        };
+        return dev.mythicexpansion.core.compat.AttributeCompat.resolve(name);
     }
 
     public static EquipmentSlotGroup resolveSlotGroup(String slotName) {
@@ -270,6 +241,131 @@ public final class ItemAttributeEngine {
             case "BODY" -> EquipmentSlotGroup.BODY;
             default -> EquipmentSlotGroup.ANY;
         };
+    }
+
+    /**
+     * Returns all 16 canonical MC 26.3 item component keys supported by MythicExpansion.
+     */
+    public static List<String> supportedComponentKeys() {
+        return List.of(
+                "CustomModelData",
+                "MaxDamage",
+                "Unbreakable",
+                "EnchantmentGlintOverride",
+                "Consumable",
+                "AttackRange",
+                "BreakSound",
+                "BlocksAttacks",
+                "DeathProtection",
+                "Equippable",
+                "Tool",
+                "Weapon",
+                "HideTooltip",
+                "Rarity",
+                "MaxStackSize",
+                "FireResistant"
+        );
+    }
+
+    public static boolean parseComponentBool(String raw) {
+        if (raw == null || raw.isBlank()) return false;
+        String norm = raw.trim().toLowerCase(Locale.ROOT);
+        return norm.equals("true") || norm.equals("yes") || norm.equals("1") || norm.equals("on");
+    }
+
+    public static org.bukkit.inventory.ItemRarity parseRarity(String raw) {
+        if (raw == null || raw.isBlank()) return org.bukkit.inventory.ItemRarity.COMMON;
+        return switch (raw.trim().toUpperCase(Locale.ROOT)) {
+            case "UNCOMMON" -> org.bukkit.inventory.ItemRarity.UNCOMMON;
+            case "RARE" -> org.bukkit.inventory.ItemRarity.RARE;
+            case "EPIC" -> org.bukkit.inventory.ItemRarity.EPIC;
+            default -> org.bukkit.inventory.ItemRarity.COMMON;
+        };
+    }
+
+    public static org.bukkit.inventory.EquipmentSlot parseEquipmentSlot(String raw) {
+        if (raw == null || raw.isBlank()) return org.bukkit.inventory.EquipmentSlot.HEAD;
+        return switch (raw.trim().toUpperCase(Locale.ROOT)) {
+            case "CHEST", "CHESTPLATE" -> org.bukkit.inventory.EquipmentSlot.CHEST;
+            case "LEGS", "LEGGINGS" -> org.bukkit.inventory.EquipmentSlot.LEGS;
+            case "FEET", "BOOTS" -> org.bukkit.inventory.EquipmentSlot.FEET;
+            case "OFF_HAND", "OFFHAND" -> org.bukkit.inventory.EquipmentSlot.OFF_HAND;
+            case "HAND", "MAIN_HAND", "MAINHAND" -> org.bukkit.inventory.EquipmentSlot.HAND;
+            case "BODY" -> org.bukkit.inventory.EquipmentSlot.BODY;
+            default -> org.bukkit.inventory.EquipmentSlot.HEAD;
+        };
+    }
+
+    /**
+     * Evaluates an integer-valued {@code MythicExpansion.Components} expression safely and clamps to {@code [min, max]}.
+     */
+    public int evaluateComponentInt(String expr, VariableContext context, int min, int max, int fallback) {
+        if (expr == null || expr.isBlank() || variableResolver == null) {
+            return fallback;
+        }
+        double val = variableResolver.resolveDouble(expr.trim(), context, Double.NaN);
+        if (!Double.isFinite(val)) {
+            return fallback;
+        }
+        int rounded = (int) Math.round(val);
+        return Math.max(min, Math.min(max, rounded));
+    }
+
+    /**
+     * Evaluates a floating-point {@code MythicExpansion.Components} expression safely and clamps to {@code [min, max]}.
+     */
+    public double evaluateComponentDouble(String expr, VariableContext context, double min, double max, double fallback) {
+        if (expr == null || expr.isBlank() || variableResolver == null) {
+            return fallback;
+        }
+        double val = variableResolver.resolveDouble(expr.trim(), context, Double.NaN);
+        if (!Double.isFinite(val)) {
+            return fallback;
+        }
+        return Math.max(min, Math.min(max, val));
+    }
+
+    /**
+     * Parses dynamic component expressions under {@code <Item>.MythicExpansion.Components}.
+     */
+    public static Map<String, String> parseComponentRulesFromSection(ConfigurationSection itemSection) {
+        if (itemSection == null) {
+            return Map.of();
+        }
+        ConfigurationSection compSec = itemSection.getConfigurationSection("MythicExpansion.Components");
+        if (compSec == null) {
+            return Map.of();
+        }
+        Map<String, String> map = new java.util.LinkedHashMap<>();
+        for (String key : compSec.getKeys(false)) {
+            Object raw = compSec.get(key);
+            if (raw != null) {
+                String val = String.valueOf(raw).trim();
+                if (!val.isEmpty()) {
+                    map.put(key.trim(), val);
+                }
+            }
+        }
+        return Map.copyOf(map);
+    }
+
+    /**
+     * Evaluates and applies all 16 supported MC 26.x {@code MythicExpansion.Components} entries onto a generated {@link ItemStack}
+     * via the reflection-probed {@link dev.mythicexpansion.core.compat.DataComponentBridge} (zero NMS).
+     */
+    public boolean applyComponentRules(ItemStack stack, Map<String, String> rules, VariableContext context) {
+        if (stack == null || rules == null || rules.isEmpty()) {
+            return false;
+        }
+        boolean modified = false;
+        for (Map.Entry<String, String> entry : rules.entrySet()) {
+            String key = entry.getKey().toLowerCase(Locale.ROOT).replace("_", "").replace("-", "");
+            String rawVal = entry.getValue();
+            if (dev.mythicexpansion.core.compat.DataComponentBridge.applyComponent(stack, key, rawVal, this, context)) {
+                modified = true;
+            }
+        }
+        return modified;
     }
 
     private static String sanitizeKey(String raw) {

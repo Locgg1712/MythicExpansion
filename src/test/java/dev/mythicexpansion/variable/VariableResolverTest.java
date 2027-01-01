@@ -46,4 +46,13 @@ class VariableResolverTest {
         assertEquals(2.5f, resolver.resolveFloat("5 / 2", ctx, 0f), 1e-6f);
         assertEquals("Damage=70", resolver.resolveString("Damage=$[<caster.level>*10 + <param.bonus>]", ctx));
     }
+
+    @Test
+    void resolvesSpecialCharacterEscapes() {
+        VariableResolver resolver = new VariableResolver(
+                ExpressionEngine.defaultEngine(), new VariableStore(), new PlaceholderApiBridge(false)
+        );
+        String resolved = resolver.resolveString("a<&co>1<&cm>b<&eq>2<&sc>c<&sp>d<&nl><&heart><&skull>", VariableContext.empty());
+        assertEquals("a:1,b=2;c d\n\u2665\u2620", resolved);
+    }
 }

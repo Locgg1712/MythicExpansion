@@ -88,6 +88,7 @@ public final class MxMathMechanic implements ITargetedEntitySkill, INoTargetSkil
     public static final class MxOriginMechanic implements ITargetedEntitySkill, INoTargetSkill {
 
         private final VariableResolver variableResolver;
+        private final dev.mythicexpansion.modules.pin.PinEngine pinEngine;
         private final String originTypeRaw;
         private final String originModeRaw;
         private final String emptyOriginPolicyRaw;
@@ -101,7 +102,16 @@ public final class MxMathMechanic implements ITargetedEntitySkill, INoTargetSkil
         private final String upExpr;
 
         public MxOriginMechanic(VariableResolver variableResolver, MythicLineConfig config) {
+            this(variableResolver, null, config);
+        }
+
+        public MxOriginMechanic(
+                VariableResolver variableResolver,
+                dev.mythicexpansion.modules.pin.PinEngine pinEngine,
+                MythicLineConfig config
+        ) {
             this.variableResolver = variableResolver;
+            this.pinEngine = pinEngine;
             this.originTypeRaw = config.getString(new String[]{"type", "origin", "mode"}, "CASTER");
             this.originModeRaw = config.getString(new String[]{"originMode", "select", "om"}, "FIRST");
             this.emptyOriginPolicyRaw = config.getString(new String[]{"onEmptyOrigin", "emptyOrigin"}, "FALLBACK_CURRENT");
@@ -128,30 +138,39 @@ public final class MxMathMechanic implements ITargetedEntitySkill, INoTargetSkil
         private SkillResult applyOrigin(SkillMetadata data, AbstractEntity target) {
             VariableContext ctx = MythicMobsContextBuilder.fromSkillMetadata(data, target);
             String resolvedRaw = variableResolver.resolveString(originTypeRaw, ctx).trim();
-            OriginSpec spec = new OriginSpec(
-                    OriginSpec.parseType(resolvedRaw),
-                    worldName.isBlank() ? null : worldName,
-                    variableResolver.resolveDouble(xExpr, ctx, 0.0),
-                    variableResolver.resolveDouble(yExpr, ctx, 0.0),
-                    variableResolver.resolveDouble(zExpr, ctx, 0.0),
-                    variableResolver.resolveDouble(forwardExpr, ctx, 0.0),
-                    variableResolver.resolveDouble(sideExpr, ctx, 0.0),
-                    variableResolver.resolveDouble(upExpr, ctx, 0.0),
-                    null,
-                    null,
-                    OriginSpec.isTargeterExpression(resolvedRaw) ? resolvedRaw : null,
-                    OriginSpec.SelectionMode.parse(originModeRaw),
-                    OriginSpec.EmptyPolicy.parse(emptyOriginPolicyRaw),
-                    requireSameWorld
-            );
+            OriginSpec spec;
+            try {
+                spec = OriginSpec.parse(
+                        resolvedRaw,
+                        worldName,
+                        variableResolver.resolveDouble(xExpr, ctx, 0.0),
+                        variableResolver.resolveDouble(yExpr, ctx, 0.0),
+                        variableResolver.resolveDouble(zExpr, ctx, 0.0),
+                        variableResolver.resolveDouble(forwardExpr, ctx, 0.0),
+                        variableResolver.resolveDouble(sideExpr, ctx, 0.0),
+                        variableResolver.resolveDouble(upExpr, ctx, 0.0),
+                        originModeRaw,
+                        emptyOriginPolicyRaw,
+                        requireSameWorld
+                );
+            } catch (IllegalArgumentException ex) {
+                return SkillResult.INVALID_CONFIG;
+            }
             Location current = data.getOrigin() != null ? MythicMobsContextBuilder.adaptLocation(data.getOrigin()) : null;
             Entity caster = data.getCaster() != null && data.getCaster().getEntity() != null
                     ? data.getCaster().getEntity().getBukkitEntity()
                     : null;
+            UUID casterUuid = data.getCaster() != null && data.getCaster().getEntity() != null
+                    ? data.getCaster().getEntity().getUniqueId()
+                    : (caster != null ? caster.getUniqueId() : null);
             Entity targetBukkit = target != null ? target.getBukkitEntity() : null;
+            org.bukkit.World refWorld = caster != null && caster.getWorld() != null
+                    ? caster.getWorld()
+                    : (current != null ? current.getWorld() : null);
             Location resolved = OriginResolver.resolve(
                     spec, current, caster, targetBukkit,
-                    new dev.mythicexpansion.core.integration.MythicTargeterOriginProvider(data)
+                    new dev.mythicexpansion.core.integration.MythicTargeterOriginProvider(data),
+                    OriginResolver.fromPinEngine(pinEngine, refWorld, casterUuid)
             );
             if (resolved == null) {
                 return SkillResult.INVALID_TARGET;

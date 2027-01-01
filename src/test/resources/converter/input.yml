@@ -1,0 +1,12 @@
+Examples:
+  Skills:
+    - damage{a=5} @PlayersInRadius{r=10} ?@health{h=>10} ~onTimer:20
+    - damage{a=1} @PIR{r=10;conditions=[  - hasaura{aura=Plagued} true ]} ~onTimer:20
+    - skill{s=ShadowDamage;damage=20} ~onAttack
+    - damage{amount=<skill.damage>}
+    - raytrace{d=30} @targetlocation
+    - ChainMissile{bounces=10;r=10;in=1.25;oT=CM_oT;oH=CM_oH;i=1;md=200;mr=30;v=5;hnp=true;hp=true;hR=1;vR=1;sB=False;sE=false;tyo=1;hs=true;hfs=1}
+    - projectile{bounces=true;bounceVelocity=0.7;onBounce=Spark} @target
+    - damage{amount=10;element=FIRE} @target
+    - raytrace{maxDistance=30;entitySkill=Hit} @targetlocation
+    - damage{a=10} @EIR{r=10;conditions=[  - hasaura{aura=Plagued} true ]}

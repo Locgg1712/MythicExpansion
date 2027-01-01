@@ -1,0 +1,134 @@
+name: Release Assets
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v3.3.1-mc.26.x)'
+        required: true
+        type: string
+      ref:
+        description: 'Git branch/tag/SHA to build (defaults to tag)'
+        required: false
+        default: ''
+        type: string
+      allow_overwrite:
+        description: 'Allow overwriting an existing release tag asset'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve release target
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_REF: ${{ inputs.ref }}
+          REF_NAME: ${{ github.ref_name }}
+          FULL_REF: ${{ github.ref }}
+        run: |
+          TAG="${INPUT_TAG:-$REF_NAME}"
+          REF="${INPUT_REF:-${INPUT_TAG:-$FULL_REF}}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+          echo "Resolved release tag=$TAG ref=$REF"
+
+      - name: Checkout target ref
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.meta.outputs.ref }}
+
+      - name: Detect required Java version from build.gradle.kts
+        id: java
+        run: |
+          JAVA_VER=$(grep -oE 'JavaLanguageVersion\.of\([0-9]+\)' build.gradle.kts | grep -oE '[0-9]+' | head -n 1 || true)
+          JAVA_VER="${JAVA_VER:-25}"
+          MAX_MAJOR=$((JAVA_VER + 44))
+          echo "version=$JAVA_VER" >> "$GITHUB_OUTPUT"
+          echo "max_major=$MAX_MAJOR" >> "$GITHUB_OUTPUT"
+          echo "Detected Java $JAVA_VER (max class major version $MAX_MAJOR)"
+
+      - name: Set up Java ${{ steps.java.outputs.version }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ steps.java.outputs.version }}
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build, test, and package JAR
+        env:
+          RELEASE_BUILD_REF: ${{ steps.meta.outputs.ref }}
+        run: ./gradlew clean test jar --no-daemon
+
+      - name: Verify JAR metadata, bytecode, and compute SHA-256
+        id: artifact
+        env:
+          MAX_MAJOR: ${{ steps.java.outputs.max_major }}
+        run: |
+          JAR=$(ls build/libs/MythicExpansion-*.jar | head -n 1)
+          if [ -z "$JAR" ] || [ ! -f "$JAR" ]; then
+            echo "No MythicExpansion JAR found in build/libs/" >&2
+            exit 1
+          fi
+          COUNT=$(unzip -Z1 "$JAR" | grep -c '^io/lumine/' || true)
+          echo "io/lumine/ entries in $JAR: $COUNT"
+          test "$COUNT" -eq 0
+          unzip -p "$JAR" plugin.yml | grep -q "folia-supported: true"
+          unzip -p "$JAR" plugin.yml | grep -q "api-version: '1.21'"
+          unzip -p "$JAR" META-INF/MANIFEST.MF | grep -q "^Git-Commit: "
+          unzip -p "$JAR" META-INF/MANIFEST.MF | grep -q "^Paper-Api-Version: "
+          python3 - "$JAR" "$MAX_MAJOR" <<'PY'
+          import struct, sys, zipfile
+          jar_path = sys.argv[1]
+          max_allowed = int(sys.argv[2])
+          vers = set()
+          with zipfile.ZipFile(jar_path) as z:
+              for name in z.namelist():
+                  if name.endswith(".class"):
+                      data = z.read(name)
+                      if len(data) >= 8:
+                          vers.add(struct.unpack(">H", data[6:8])[0])
+          print(f"Class major versions in {jar_path}: {sorted(vers)}")
+          assert vers and max(vers) <= max_allowed, f"Expected max class major <= {max_allowed}, got {sorted(vers)}"
+          PY
+          JAR_NAME="$(basename "$JAR")"
+          (cd build/libs && sha256sum "$JAR_NAME" > "${JAR_NAME}.sha256")
+          echo "jar=$JAR" >> "$GITHUB_OUTPUT"
+          echo "sha256=${JAR}.sha256" >> "$GITHUB_OUTPUT"
+          cat "${JAR}.sha256"
+
+      - name: Upload JAR and SHA-256 to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          ALLOW_OVERWRITE: ${{ inputs.allow_overwrite }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          REF: ${{ steps.meta.outputs.ref }}
+          JAVA_VER: ${{ steps.java.outputs.version }}
+          JAR: ${{ steps.artifact.outputs.jar }}
+          SHA256: ${{ steps.artifact.outputs.sha256 }}
+        run: |
+          SOURCE_SHA=$(git rev-parse --short=12 HEAD)
+          PROV="Built from ref \`${REF}\` at commit \`${SOURCE_SHA}\` (Java ${JAVA_VER})."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$ALLOW_OVERWRITE" != "true" ]; then
+              echo "Release $TAG already exists. Set allow_overwrite=true to replace its assets." >&2
+              exit 1
+            fi
+            gh release upload "$TAG" "$JAR" "$SHA256" --clobber
+            EXISTING_NOTES=$(gh release view "$TAG" --json body -q .body)
+            gh release edit "$TAG" --notes "${EXISTING_NOTES}"$'\n\n'"${PROV}"
+          else
+            gh release create "$TAG" "$JAR" "$SHA256" --title "MythicExpansion $TAG" --generate-notes --notes "$PROV"
+          fi

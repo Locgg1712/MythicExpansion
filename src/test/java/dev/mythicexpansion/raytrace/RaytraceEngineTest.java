@@ -40,6 +40,11 @@ class RaytraceEngineTest {
         BoundingBox wallInFront = new BoundingBox(2.0, 0.0, -1.0, 3.0, 3.0, 1.0);
         assertTrue(RaytraceEngine.isEntityBeforeBlock(new Vector(0, 1, 0), new Vector(1, 0, 0), targetBox, wallBehind, 20.0));
         assertFalse(RaytraceEngine.isEntityBeforeBlock(new Vector(0, 1, 0), new Vector(1, 0, 0), targetBox, wallInFront, 20.0));
+
+        // FluidCollisionMode parsing
+        assertEquals(RaytraceEngine.FluidCollisionMode.NEVER, RaytraceEngine.FluidCollisionMode.parse("NEVER"));
+        assertEquals(RaytraceEngine.FluidCollisionMode.SOURCE_ONLY, RaytraceEngine.FluidCollisionMode.parse("source_only"));
+        assertEquals(RaytraceEngine.FluidCollisionMode.ALWAYS, RaytraceEngine.FluidCollisionMode.parse("always"));
     }
 
     @Test

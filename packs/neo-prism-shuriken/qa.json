@@ -2,22 +2,22 @@
   "pack_id": "neo-prism-shuriken",
   "display_name": "Neo Prism Shuriken",
   "schema_version": 1,
-  "revision": "2.1",
+  "revision": "2.3",
   "stack": "Paper/Folia 26.x (Java 25) + MythicMobs Free 5.14.0 + MythicExpansion 3.4.0-mc.26.x + BetterModel 3.10+ (MIT) + Vanilla item_model (light_emission: 15) + ItemsAdder 4.x",
   "validation": {
     "weapon": {
       "file": "models/neo_prism_shuriken.bbmodel",
-      "cubes": 31,
+      "cubes": 33,
       "bones": 6,
       "anims": 0,
-      "unique_colours": 18,
-      "white_core_ratio_pct": 3.1,
-      "display_gui_rotation": [0, 0, 0],
-      "light_emission_injected_in_json": 25,
+      "unique_colours": 15,
+      "white_core_ratio_pct": 3.0,
+      "display_gui_rotation": [0, 0, 45],
+      "light_emission_injected_in_json": 26,
       "bbmodel_studio_strict_rig": {
         "errors": 0,
         "warnings": 1,
-        "warning_detail": "texel density inconsistent: 92/186 faces deviate >25% from median 6.55px/unit"
+        "warning_detail": "texel density inconsistent: 100/198 faces deviate >25% from median 4.95px/unit"
       },
       "bbmodel_mcp_validate": {
         "issues": 0
@@ -38,7 +38,7 @@
         "nps_vfx_collapse_domain": { "cubes": 27, "bones": 20, "anims": 1 },
         "nps_vfx_ground_crack": { "cubes": 5, "bones": 7, "anims": 1 },
         "nps_vfx_updraft_vortex": { "cubes": 13, "bones": 8, "anims": 1 },
-        "nps_vfx_plasma_wings": { "cubes": 6, "bones": 7, "anims": 1 },
+        "nps_vfx_plasma_wings": { "cubes": 6, "bones": 7, "anims": 1, "atlas": "512x256" },
         "nps_vfx_orbiter": { "cubes": 5, "bones": 1, "anims": 1 },
         "nps_vfx_glitch_spikes": { "cubes": 18, "bones": 13, "anims": 1 }
       }
@@ -60,26 +60,26 @@
   },
   "artifacts": {
     "resourcepack-final.zip": {
-      "bytes": 159439,
+      "bytes": 159038,
       "files": 27,
-      "sha256": "963bef9b0d688ad3a53ca5faa600f6d4bda2552cbab598a04063cbc8b420efc8"
+      "sha256": "2d68de15f26639ab238dc608bd6e76cd3f12c87d9851797665d0461974c42e66"
     },
     "ItemsAdder.zip": {
-      "bytes": 165517,
+      "bytes": 164715,
       "files": 28,
-      "sha256": "0b91ea81042e14554425a7ae3f44a1f175dfc83a16df77dcabb36415b4f90e0c"
+      "sha256": "8a421c898935c9fed27a091a82b754c9b5ab7768e4ff95b3071effe7e05c390a"
     },
     "handoff.json": {
       "bytes": 1643,
-      "sha256": "251b65135c0f9d93fa10557eaccb9780ca2c2950586dfc21d641bac31945d9cd"
+      "sha256": "a180560bb0511a3897dc9757fc3d2735f3fe0dabd7f829f9f5ba21e6a7d591e7"
     },
     "models/neo_prism_shuriken.bbmodel": {
-      "bytes": 53916,
-      "sha256": "2e99f45e4081882dfe6ef8392be59b0410d375de1774710e43bab350e25d85af"
+      "bytes": 56682,
+      "sha256": "72f20d9525be2d1505516aed052ab1782912372dc2c52563c2857d1fba8462f8"
     },
     "models/neo_prism_shuriken_native.json": {
-      "bytes": 30469,
-      "sha256": "ad06c57ba6b301a6aeb4ff21044a4447e6054a57406d3bce1374bed9827cbeab"
+      "bytes": 33458,
+      "sha256": "daa34efd4cf985acaa54d50551deaf15cd38f4f243179926dc031dd755c8d528"
     },
     "vfx_bbmodels": {
       "nps_vfx_collapse_domain.bbmodel": { "bytes": 97013, "sha256": "ce63e2a924d3b826246c3f0619ad8b9fa140c510c9f2acf07f25c84f811543db" },
@@ -87,7 +87,7 @@
       "nps_vfx_ground_crack.bbmodel": { "bytes": 20429, "sha256": "6dca6fd9a3450473f55f0d35bd817068e8c89793f758f03dbe719420b2e8a203" },
       "nps_vfx_lotus_tether.bbmodel": { "bytes": 63303, "sha256": "aade1f11bbddd9e0af7502cf2621355960e0f660b6f2d96403df7b19ec1b29c4" },
       "nps_vfx_orbiter.bbmodel": { "bytes": 12588, "sha256": "698946fe503276f75b7638264fd4ca28b3b463873a287206a8968a6d5e50003e" },
-      "nps_vfx_plasma_wings.bbmodel": { "bytes": 44196, "sha256": "72632b9485093df75e9199151151d49b44e468138945eec2ab8b3dfef984b132" },
+      "nps_vfx_plasma_wings.bbmodel": { "bytes": 165944, "sha256": "7ec7617929e7a9d3703578d66903979983a5cb5e682f204097096440eb6017b2" },
       "nps_vfx_shuriken_proj.bbmodel": { "bytes": 61734, "sha256": "3bd71fa13b66861ef08fe02b218964d520a775ea12b4452dffe8ff887cf03cc6" },
       "nps_vfx_updraft_vortex.bbmodel": { "bytes": 43939, "sha256": "4050b26a9bc2e126dd96407b5b6f38c5563b71688cc3c0ff88296766d168f4ce" },
       "nps_vfx_vortex_cross.bbmodel": { "bytes": 76525, "sha256": "2030810e385ce87bcd384628b0beea9844b0122e7dd2c100749a9a4391153285" },
@@ -99,7 +99,9 @@
     "stack": "Paper 26.3-280 (Java 25.0.5.1) + MythicMobs 5.14.0 + BetterModel 3.10.0-SNAPSHOT-569 + MythicExpansion 3.4.0-mc.26.x",
     "plugin_errors_or_warnings": 0,
     "bettermodel_models_loaded": 10,
-    "bettermodel_reload_ms": 113,
+    "bettermodel_reload_ms": 105,
+    "bettermodel_total_kb": 990.588,
+    "wings_512x256_live_smoke": "PASSED (NPS_Cast_Updraft launched y 65 -> 70.46, z 0 -> 10.06, 0 errors)",
     "mx_validate": "Scanned 7 YAML file(s), 0 skill(s), 2 weapon(s): 0 error(s), 0 warning(s).",
     "tps": 19.78,
     "skills": {

@@ -1,21 +1,22 @@
-# Neo Prism Shuriken — QA Report (V2.1 Reference-Matched Redesign)
+# Neo Prism Shuriken — QA Report (V2.3 · V1 Sculpted Weapon + Feathery 512×256 Wings)
 
 ## 1. Tổng quan kỹ thuật (Static, Headless WebGPU & Audio)
 
 | Hạng mục | Kết quả | Chi tiết |
 | --- | --- | --- |
-| **Main Weapon** ([neo_prism_shuriken.bbmodel](file:///home/antigravity/Locgg1712/MythicExpansion/packs/neo-prism-shuriken/models/neo_prism_shuriken.bbmodel)) | **0 errors / 1 WARN** | 31 cubes, 6 bones, `display.gui: [0,0,0]`, 18 màu duy nhất (≤ 28), white-core `3.1%` (≤ 20%). `bbmodel-mcp validate`: `0 issues`. WARN dự kiến: lệch mật độ texel (`92/186` faces > 25% so với median `6.55 px/u` do cạnh vát mỏng và `core_emblem_plate` / cánh alpha-cutout độ phân giải cao). |
-| **10 BetterModel VFX** (`BetterModel/models/*.bbmodel`) | **10/10 CLEAN** | Tất cả `0 errors, 0 warnings` với `--tier vfx --target bettermodel --vfx --strict-rig`. `bbmodel-mcp validate` + `validate_animations`: `10/10` báo `0 issues`, 100% keyframe nằm đúng lưới **20 TPS (`0.05s`)**, tối đa `20` bones (`collapse_domain`: 27 cubes / 20 bones). |
-| **Pack Validators** | **CLEAN (0/0)** | Cả `tools/mc3d/bbmodel_studio.py validate-pack` và `.agents/skills/mc-classpack-recreation/scripts/bbmodel_studio.py validate-pack --profile class` đều báo `CLEAN (0 errors, 0 warnings)` (31 skills defined, 29 referenced). |
+| **Main Weapon** ([neo_prism_shuriken.bbmodel](file:///home/antigravity/Locgg1712/MythicExpansion/packs/neo-prism-shuriken/models/neo_prism_shuriken.bbmodel)) | **0 errors / 1 WARN** | Khôi phục bản khối 3D V1 (`da0fb67`): 33 cubes, 6 bones, `display.gui: [0,0,45]`, 15 màu duy nhất (≤ 28), white-core `3.0%` (≤ 20%). `bbmodel-mcp validate`: `errors=0, passed=True`. WARN dự kiến: lệch mật độ texel (`100/198` faces > 25% so với median `4.95 px/u`). |
+| **10 BetterModel VFX** (`BetterModel/models/*.bbmodel`) | **10/10 CLEAN** | Tất cả `0 errors, 0 warnings` với `--tier vfx --target bettermodel --vfx --strict-rig`. `nps_vfx_plasma_wings` nâng cấp lên atlas **`512×256`** vẽ lông vũ cong Bezier mượt nhiều lớp; `nps_vfx_shuriken_proj` có animation **`idle`** spin. 100% keyframe đúng lưới **20 TPS (`0.05s`)**, tối đa `20` bones. |
+| **Pack Validators** | **CLEAN (0/0)** | Cả `tools/mc3d/bbmodel_studio.py validate-pack` và `.agents/skills/mc-classpack-recreation/scripts/bbmodel_studio.py validate-pack --profile class` đều báo `CLEAN (0 errors, 0 warnings)` (34 skills defined, 31 referenced). |
 | **Audio (4-Layer Cyber-Neon)** | **22/22 OggS hợp lệ** | `44100 Hz` mono, độ dài `0.22–0.95s`, peak `0.772–0.883`, `0` file clipping. Khớp 22/22 sound ID trong `NeoPrismShurikenSkills.yml` và `sounds.json`. |
-| **Packaging (Dual-Format)** | **PASS** | `resourcepack-final.zip` (27 files, `159,439` bytes, `pack_format: 46`, `min_format: 46`, `max_format: 98`), `ItemsAdder.zip` (28 files, `165,517` bytes, prefix `contents/` sạch), `handoff.json` schema 3 (`light_emission_elements: 25`, `vfx: 10`). |
+| **Packaging (Dual-Format)** | **PASS** | `resourcepack-final.zip` (27 files, `159,038` bytes, `pack_format: 46`, `min_format: 46`, `max_format: 98`), `ItemsAdder.zip` (28 files, `164,715` bytes, prefix `contents/` sạch), `handoff.json` schema 3 (`light_emission_elements: 26`, `vfx: 10`). |
 
-### SHA-256 Artifacts chính (V2.1)
-- `resourcepack-final.zip`: `199604ec94ccfe5df3c797a491a02148991132d7ba05672f1a085402e305a44f`
-- `ItemsAdder.zip`: `c22292d2b60d9a5884db530d86280d4a051bae223272e75bc73ac7eb915ec25f`
-- `handoff.json`: `50b121b9815e1d49fe1bd31d8f23b5b5d647c4cfbef9fdc64e7f0b5d439cefc7`
-- `models/neo_prism_shuriken.bbmodel`: `2e99f45e4081882dfe6ef8392be59b0410d375de1774710e43bab350e25d85af`
-- `models/neo_prism_shuriken_native.json`: `ad06c57ba6b301a6aeb4ff21044a4447e6054a57406d3bce1374bed9827cbeab`
+### SHA-256 Artifacts chính (V2.3)
+- `resourcepack-final.zip`: `2d68de15f26639ab238dc608bd6e76cd3f12c87d9851797665d0461974c42e66`
+- `ItemsAdder.zip`: `8a421c898935c9fed27a091a82b754c9b5ab7768e4ff95b3071effe7e05c390a`
+- `handoff.json`: `a180560bb0511a3897dc9757fc3d2735f3fe0dabd7f829f9f5ba21e6a7d591e7`
+- `models/neo_prism_shuriken.bbmodel`: `72f20d9525be2d1505516aed052ab1782912372dc2c52563c2857d1fba8462f8`
+- `models/neo_prism_shuriken_native.json`: `daa34efd4cf985acaa54d50551deaf15cd38f4f243179926dc031dd755c8d528`
+- `BetterModel/models/nps_vfx_plasma_wings.bbmodel`: `7ec7617929e7a9d3703578d66903979983a5cb5e682f204097096440eb6017b2` (`512×256`, Paper `26.3` `bm reload`: `10/10` models, `990.588 KB`, `105 ms`, `0` errors)
 
 ---
 

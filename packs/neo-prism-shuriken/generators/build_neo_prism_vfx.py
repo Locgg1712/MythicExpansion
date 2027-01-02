@@ -1226,44 +1226,206 @@ def build_updraft_vortex() -> Path:
 #    Multi-feathered angelic cyber wings: brilliant ice-white/cyan root ->
 #    vibrant hot neon magenta fanned plumes (7-9 sweeping distinct feathers!)
 # ---------------------------------------------------------------------------
-def build_plasma_wings() -> Path:
-    b = BbModelBuilder("nps_vfx_plasma_wings", 256, 128)
-    d = ImageDraw.Draw(b.albedo)
-    # Single full sweeping wing silhouette atlas (left half root -> tip), split into 3 articulated segments:
-    # 1) Root feathers (ice-white -> electric cyan-blue) (4..78, 8..116)
-    d.polygon([(6, 48), (34, 24), (74, 16), (76, 52), (50, 74), (20, 76)], fill=(*ICE_WHITE, 250))
-    d.polygon([(14, 52), (38, 32), (72, 24), (74, 50), (48, 66)], fill=(*AQUA_SOFT, 245))
-    d.polygon([(18, 68), (52, 56), (76, 50), (74, 82), (42, 96)], fill=(*CYAN_HI, 235))
-    d.polygon([(28, 86), (62, 74), (76, 78), (68, 108), (44, 112)], fill=(*BLUE_ELEC, 225))
-    d.line([(8, 48), (74, 20)], fill=(*ICE_WHITE, 255), width=4)
-    # 2) Mid fanned wing feathers (electric blue-violet -> blazing hot magenta) (84..166, 8..120)
-    mid_feathers = [
-        [(84, 18), (164, 10), (156, 34), (84, 42)],
-        [(84, 38), (162, 32), (146, 56), (84, 62)],
-        [(84, 58), (152, 58), (132, 82), (84, 82)],
-        [(84, 78), (134, 82), (112, 106), (84, 102)],
-    ]
-    for idx, poly in enumerate(mid_feathers):
-        c_fill = (BLUE_ELEC if idx == 0 else VIO_HI) if idx < 1 else MAG_HI
-        d.polygon(poly, fill=(*c_fill, 235))
-        d.line([poly[0], poly[1], poly[2]], fill=(*(CYAN_HI if idx == 0 else PINK_HI), 255), width=3)
-    d.polygon([(84, 14), (162, 10), (150, 26), (84, 32)], fill=(*AQUA_SOFT, 235))
-    # 3) Outer fanned magenta feather plumes (long swept angelic spikes!) (170..254, 4..122)
-    outer_feathers = [
-        [(170, 14), (252, 6),  (228, 28), (170, 34)],
-        [(170, 30), (244, 26), (218, 48), (170, 52)],
-        [(170, 48), (232, 50), (206, 70), (170, 70)],
-        [(170, 66), (218, 72), (194, 90), (170, 88)],
-        [(170, 84), (204, 94), (186, 112), (170, 106)],
-    ]
-    for poly in outer_feathers:
-        d.polygon(poly, fill=(*MAG_HI, 245))
-        d.line([poly[0], poly[1]], fill=(*PINK_SOFT, 255), width=3)
-        d.line([poly[1], poly[2]], fill=(*PINK_HI, 245), width=2)
+def _paint_curved_feather(
+    px: Any,
+    tex_w: int,
+    tex_h: int,
+    p0: tuple[float, float],
+    p1: tuple[float, float],
+    p2: tuple[float, float],
+    max_half_w: float,
+    palette_fn: Any,
+    *,
+    asym: float = 0.0,
+    barb_freq: float = 18.0,
+    barb_amp: float = 0.10,
+) -> None:
+    """Paint a smooth, organically curved, feathery plasma plume along a quadratic Bezier spine."""
+    steps = max(90, int(max(abs(p2[0] - p0[0]), abs(p2[1] - p0[1])) * 2.8))
+    for i in range(steps + 1):
+        t = i / steps
+        omt = 1.0 - t
+        # Spine point & tangent
+        bx = omt * omt * p0[0] + 2.0 * omt * t * p1[0] + t * t * p2[0]
+        by = omt * omt * p0[1] + 2.0 * omt * t * p1[1] + t * t * p2[1]
+        dx = 2.0 * omt * (p1[0] - p0[0]) + 2.0 * t * (p2[0] - p1[0])
+        dy = 2.0 * omt * (p1[1] - p0[1]) + 2.0 * t * (p2[1] - p1[1])
+        dlen = math.hypot(dx, dy) or 1.0
+        nx, ny = -dy / dlen, dx / dlen
 
-    uv_root = [4, 8, 78, 116]
-    uv_mid = [84, 8, 166, 120]
-    uv_tip = [170, 4, 254, 122]
+        # Organic teardrop-to-razor-tip taper
+        profile = math.sin(math.pi * (t ** 0.72)) * (1.0 - 0.15 * t)
+        if t < 0.10:
+            profile *= 0.45 + 0.55 * (t / 0.10)
+        hw_base = max(0.0, max_half_w * profile)
+        if hw_base < 0.4:
+            continue
+
+        # Subtle feathery barb notches along trailing/outer edges
+        barb = 1.0 + barb_amp * math.sin(t * barb_freq) * math.sin(math.pi * t)
+        span = int(math.ceil(hw_base * (1.25 + abs(asym)))) + 1
+        for k in range(-span, span + 1):
+            d_perp = k * 0.5
+            # Asymmetric vane (leading edge sleeker, trailing edge fuller & wispy)
+            side_scale = (1.0 - asym) if d_perp < 0 else (1.0 + asym)
+            hw = hw_base * side_scale * (barb if d_perp > 0 else (1.0 + barb_amp * 0.4 * math.sin(t * barb_freq * 0.7)))
+            if hw < 0.2:
+                continue
+            r = abs(d_perp) / hw
+            if r > 1.0:
+                continue
+            ix = int(round(bx + nx * d_perp))
+            iy = int(round(by + ny * d_perp))
+            if not (0 <= ix < tex_w and 0 <= iy < tex_h):
+                continue
+            col, al = palette_fn(t, r, d_perp / max(0.1, hw))
+            if al <= 0:
+                continue
+            # Soft alpha-over blend so overlapping feathers layer gracefully!
+            dst_r, dst_g, dst_b, dst_a = px[ix, iy]
+            sa = al / 255.0
+            da = dst_a / 255.0
+            out_a = sa + da * (1.0 - sa)
+            if out_a > 1e-4:
+                nr = int((col[0] * sa + dst_r * da * (1.0 - sa)) / out_a)
+                ng = int((col[1] * sa + dst_g * da * (1.0 - sa)) / out_a)
+                nb = int((col[2] * sa + dst_b * da * (1.0 - sa)) / out_a)
+                px[ix, iy] = (nr, ng, nb, min(255, int(out_a * 255)))
+
+
+def _lerp_rgb(c0: tuple[int, int, int], c1: tuple[int, int, int], t: float) -> tuple[int, int, int]:
+    t = max(0.0, min(1.0, t))
+    return (
+        int(c0[0] + (c1[0] - c0[0]) * t),
+        int(c0[1] + (c1[1] - c0[1]) * t),
+        int(c0[2] + (c1[2] - c0[2]) * t),
+    )
+
+
+def build_plasma_wings() -> Path:
+    W, H = 512, 256
+    b = BbModelBuilder("nps_vfx_plasma_wings", W, H)
+    px = b.albedo.load()
+
+    # Palette anchors matching f_046.png: pure ice-white/cyan inner feathers ->
+    # electric blue-violet transition -> blazing hot neon magenta curved plumes!
+    PINK_CORE = (255, 232, 255)
+    PINK_LUM = (255, 136, 255)
+    MAG_BLAZE = (255, 30, 229)
+    VIO_RIM = (140, 22, 200)
+    VIO_DEEP = (92, 42, 215)
+
+    def root_pal(t: float, r: float, _signed: float) -> tuple[tuple[int, int, int], int]:
+        # Ice-white core -> luminous aqua -> electric cyan -> violet tip fade
+        if t < 0.58:
+            base = _lerp_rgb(ICE_WHITE, AQUA_SOFT, t / 0.58)
+            edge = _lerp_rgb(AQUA_SOFT, CYAN_HI, t / 0.58)
+        else:
+            u = (t - 0.58) / 0.42
+            base = _lerp_rgb(AQUA_SOFT, PINK_LUM, u * 0.75)
+            edge = _lerp_rgb(CYAN_HI, VIO_DEEP, u)
+        if r < 0.22:
+            col = _lerp_rgb(ICE_WHITE, base, r / 0.22)
+            al = 250
+        elif r < 0.70:
+            col = _lerp_rgb(base, edge, (r - 0.22) / 0.48)
+            al = 235
+        else:
+            col = _lerp_rgb(edge, VIO_DEEP, (r - 0.70) / 0.30 * 0.45)
+            al = int(235 * (1.0 - (r - 0.70) / 0.30 * 0.55))
+        return col, al
+
+    def under_pal(t: float, r: float, _signed: float) -> tuple[tuple[int, int, int], int]:
+        base = _lerp_rgb(CYAN_HI, PINK_LUM, min(1.0, t * 1.1))
+        edge = _lerp_rgb(VIO_DEEP, MAG_BLAZE, t)
+        if r < 0.28:
+            return _lerp_rgb(ICE_WHITE, base, r / 0.28), 235
+        if r < 0.75:
+            return _lerp_rgb(base, edge, (r - 0.28) / 0.47), 215
+        return VIO_RIM, int(190 * (1.0 - (r - 0.75) / 0.25 * 0.6))
+
+    def mid_pal(t: float, r: float, _signed: float) -> tuple[tuple[int, int, int], int]:
+        # Smooth cyan/blue-violet inner -> vivid hot neon magenta & luminous pink body
+        if t < 0.30:
+            u = t / 0.30
+            core = _lerp_rgb(AQUA_SOFT, PINK_CORE, u)
+            body = _lerp_rgb(CYAN_HI, MAG_BLAZE, u)
+        else:
+            u = (t - 0.30) / 0.70
+            core = _lerp_rgb(PINK_CORE, PINK_LUM, u)
+            body = _lerp_rgb(MAG_BLAZE, PINK_HI, u * 0.35)
+        if r < 0.20:
+            return _lerp_rgb(core, PINK_LUM, r / 0.20 * 0.5), 252
+        if r < 0.68:
+            return _lerp_rgb(PINK_LUM, body, (r - 0.20) / 0.48), 240
+        return _lerp_rgb(body, VIO_RIM, (r - 0.68) / 0.32), int(230 * (1.0 - (r - 0.68) / 0.32 * 0.5))
+
+    def outer_pal(t: float, r: float, _signed: float) -> tuple[tuple[int, int, int], int]:
+        # Blazing hot-magenta curved primary plumes with bright pink-white shaft & violet rim
+        shaft = _lerp_rgb(PINK_CORE, PINK_LUM, min(1.0, t * 1.15))
+        if r < 0.19:
+            return shaft, 255
+        if r < 0.62:
+            return _lerp_rgb(PINK_LUM, MAG_BLAZE, (r - 0.19) / 0.43), 248
+        if r < 0.86:
+            return _lerp_rgb(MAG_BLAZE, VIO_RIM, (r - 0.62) / 0.24 * 0.7), 228
+        return VIO_RIM, int(205 * (1.0 - (r - 0.86) / 0.14 * 0.68))
+
+    # --- 1) Root shoulder cluster (uv_root = [4, 8, 180, 248]) ---
+    # 4 delicate shorter glowing pink-violet lower down-feathers curling beneath
+    for p0, p1, p2, hw in [
+        ((24, 152), (48, 198), (74, 224), 10.5),
+        ((42, 146), (72, 196), (108, 226), 11.5),
+        ((62, 140), (98, 186), (140, 212), 11.5),
+        ((82, 134), (124, 174), (168, 196), 11.0),
+    ]:
+        _paint_curved_feather(px, W, H, p0, p1, p2, hw, under_pal, asym=0.14, barb_freq=15.0)
+    # 6 finely curved pure ice-white -> cyan -> violet shoulder plumes fanning up & out
+    for p0, p1, p2, hw in [
+        ((16, 148), (58, 132), (166, 166), 13.5),
+        ((16, 136), (68, 114), (170, 142), 15.0),
+        ((18, 122), (76, 94),  (172, 116), 16.0),
+        ((22, 108), (82, 74),  (174, 88),  16.5),
+        ((28, 96),  (88, 56),  (170, 62),  15.5),
+        ((38, 86),  (96, 40),  (164, 38),  14.0),
+    ]:
+        _paint_curved_feather(px, W, H, p0, p1, p2, hw, root_pal, asym=0.12, barb_freq=19.0)
+
+    # --- 2) Mid wing cluster (uv_mid = [172, 8, 356, 248]) ---
+    # 7 overlapping curved plumes transitioning cyan/blue-violet -> blazing neon magenta
+    for p0, p1, p2, hw in [
+        ((182, 148), (226, 186), (274, 218), 11.0),
+        ((180, 134), (238, 164), (304, 194), 13.0),
+        ((178, 118), (248, 140), (326, 168), 14.5),
+        ((176, 102), (256, 114), (340, 140), 15.5),
+        ((176, 86),  (262, 88),  (346, 110), 16.0),
+        ((178, 72),  (266, 62),  (348, 80),  15.5),
+        ((182, 58),  (266, 38),  (344, 52),  14.5),
+    ]:
+        _paint_curved_feather(px, W, H, p0, p1, p2, hw, mid_pal, asym=0.15, barb_freq=21.0)
+
+    # --- 3) Outer primary plumes (uv_tip = [338, 4, 508, 252]) ---
+    # 3 tapered wispy lower secondary plumes tucked underneath
+    for p0, p1, p2, hw in [
+        ((346, 142), (382, 178), (414, 206), 9.5),
+        ((348, 128), (398, 158), (442, 184), 10.5),
+        ((350, 114), (412, 136), (464, 158), 11.0),
+    ]:
+        _paint_curved_feather(px, W, H, p0, p1, p2, hw, under_pal, asym=0.18, barb_freq=16.0)
+    # 6 long, dramatically arched, sweeping hot-magenta primary plumes curving upward at tips!
+    for p0, p1, p2, hw in [
+        ((344, 126), (402, 118), (456, 132), 11.5),
+        ((342, 112), (414, 98),  (476, 106), 12.5),
+        ((342, 98),  (422, 80),  (490, 78),  13.5),
+        ((344, 84),  (428, 62),  (498, 52),  13.8),
+        ((346, 70),  (430, 44),  (504, 30),  13.2),
+        ((352, 58),  (426, 28),  (492, 14),  11.0),
+    ]:
+        _paint_curved_feather(px, W, H, p0, p1, p2, hw, outer_pal, asym=0.16, barb_freq=22.0, barb_amp=0.11)
+
+    uv_root = [4, 8, 180, 248]
+    uv_mid = [172, 8, 356, 248]
+    uv_tip = [338, 4, 508, 252]
 
     b.add_bone("back_anchor", [0, 20, 4])
     for side_name, sgn in (("left", -1), ("right", 1)):
@@ -1271,23 +1433,23 @@ def build_plasma_wings() -> Path:
         u_m = uv_mid if sgn > 0 else [uv_mid[2], uv_mid[1], uv_mid[0], uv_mid[3]]
         u_t = uv_tip if sgn > 0 else [uv_tip[2], uv_tip[1], uv_tip[0], uv_tip[3]]
 
-        b.add_bone(f"wing_{side_name}_base", [sgn * 2.0, 22.0, 4.5], parent="back_anchor")
-        b.add_v_plane(f"w_{side_name}_b1", f"wing_{side_name}_base", sgn * 8.5, 22.5, 5.2, 14.0, 18.0, u_r,
-                      origin=[sgn * 2.0, 22.0, 4.5], rotation=[0, sgn * -14, sgn * 10])
+        b.add_bone(f"wing_{side_name}_base", [sgn * 1.5, 21.0, 4.5], parent="back_anchor")
+        b.add_v_plane(f"w_{side_name}_b1", f"wing_{side_name}_base", sgn * 9.0, 22.0, 5.2, 19.0, 21.0, u_r,
+                      origin=[sgn * 1.5, 21.0, 4.5], rotation=[0, sgn * -10, sgn * 5])
 
-        b.add_bone(f"wing_{side_name}_mid", [sgn * 11.8, 24.5, 7.0], parent=f"wing_{side_name}_base")
-        b.add_v_plane(f"w_{side_name}_m1", f"wing_{side_name}_mid", sgn * 19.5, 26.0, 8.8, 18.5, 22.0, u_m,
-                      origin=[sgn * 11.8, 24.5, 7.0], rotation=[0, sgn * -18, sgn * 12])
+        b.add_bone(f"wing_{side_name}_mid", [sgn * 13.0, 22.8, 6.4], parent=f"wing_{side_name}_base")
+        b.add_v_plane(f"w_{side_name}_m1", f"wing_{side_name}_mid", sgn * 22.0, 24.0, 8.0, 24.0, 24.0, u_m,
+                      origin=[sgn * 13.0, 22.8, 6.4], rotation=[0, sgn * -14, sgn * 7])
 
-        b.add_bone(f"wing_{side_name}_tip", [sgn * 25.8, 27.5, 11.0], parent=f"wing_{side_name}_mid")
-        b.add_v_plane(f"w_{side_name}_t1", f"wing_{side_name}_tip", sgn * 36.8, 29.5, 14.0, 25.0, 24.0, u_t,
-                      origin=[sgn * 25.8, 27.5, 11.0], rotation=[0, sgn * -22, sgn * 14])
+        b.add_bone(f"wing_{side_name}_tip", [sgn * 28.0, 24.8, 9.6], parent=f"wing_{side_name}_mid")
+        b.add_v_plane(f"w_{side_name}_t1", f"wing_{side_name}_tip", sgn * 39.5, 26.8, 12.2, 30.0, 26.0, u_t,
+                      origin=[sgn * 28.0, 24.8, 9.6], rotation=[0, sgn * -18, sgn * 10])
 
     # Seamless 1.00s periodic cosine glide flap loop (tk 20 == tk 00 exact!)
     sample_times = [round(i * 0.10, 2) for i in range(11)]
     tracks: dict[str, Any] = {}
     for side_name, sgn in (("left", -1), ("right", 1)):
-        for seg, phase, yaw_amp, roll_amp in (("base", 0.00, 12.0, 6.0), ("mid", 0.15, 16.0, 8.0), ("tip", 0.25, 20.0, 10.0)):
+        for seg, phase, yaw_amp, roll_amp in (("base", 0.00, 10.0, 5.0), ("mid", 0.15, 14.0, 7.0), ("tip", 0.25, 18.0, 9.0)):
             frames = []
             for t in sample_times:
                 w = math.cos(2.0 * math.pi * (t - phase))

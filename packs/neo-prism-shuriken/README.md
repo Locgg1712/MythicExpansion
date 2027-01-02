@@ -10,7 +10,7 @@ Tái dựng độc lập class **Neo Prism Shuriken** (*Cyber-Corruption Assassi
 ---
 
 ## Thành phần gói
-- **Vũ khí 3D (`java_block`, `128×128`, 18 màu pixel-art chuẩn):** [`models/neo_prism_shuriken.bbmodel`](models/neo_prism_shuriken.bbmodel) (31 cubes, 6 bones, `display.gui: [0,0,0]`), native JSON export (`light_emission: 15` trên 25 element neon, `0` trên khung gunmetal/collar), kèm albedo `.png` và emissive mask `_e.png`.
+- **Vũ khí 3D (`java_block`, `128×128`, 15 màu pixel-art chuẩn):** [`models/neo_prism_shuriken.bbmodel`](models/neo_prism_shuriken.bbmodel) (33 cubes, 6 bones, `display.gui: [0,0,45]`), native JSON export (`light_emission: 15` trên 26 element neon, `0` trên khung gunmetal/collar), kèm albedo `.png` và emissive mask `_e.png`.
 - **10 BetterModel VFX (`free`, lưới chuẩn 20 TPS, `catmullrom`/`bezier`, `<= 20` bone):**
   - `nps_vfx_shuriken_proj` (`spin_throw`, `idle`, `giant_hover`, `orbit_laser`)
   - `nps_vfx_x_slash` (`x_slash_pop`)

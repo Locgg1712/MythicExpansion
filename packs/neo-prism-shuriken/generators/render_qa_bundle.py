@@ -105,10 +105,19 @@ def render_weapon_bundle(mcp: BbModelMcpClient) -> None:
         cd.text((col * sz + 12, 30 + sz + 6), "SILHOUETTE (NO COLOUR)", fill=(25, 28, 36, 255), font=font)
     clay_sheet.convert("RGB").save(RENDERS / "weapon_clay_silhouette_360.png")
 
-    # 2. GUI Icons 16px & 32px readability sheet (upright 0° matching V2 display.gui!)
+    # 2. GUI Icons 16px & 32px readability sheet (rotated 45° matching V1 sculpted display.gui!)
     src_front = Image.open(RENDERS / "weapon_front_t.png").convert("RGBA")
     bbox = src_front.getbbox()
-    icon_src = src_front.crop(bbox) if bbox else src_front
+    cropped = src_front.crop(bbox) if bbox else src_front
+    pad = int(max(cropped.size) * 1.12)
+    sq = Image.new("RGBA", (pad, pad), (0, 0, 0, 0))
+    sq.paste(cropped, ((pad - cropped.width) // 2, (pad - cropped.height) // 2))
+    rot45 = sq.rotate(45, resample=Image.Resampling.BICUBIC, expand=True)
+    rot_arr = np.array(rot45)
+    rot_arr[rot_arr[:, :, 3] < 96] = 0
+    rot45 = Image.fromarray(rot_arr, mode="RGBA")
+    bbox2 = rot45.getbbox()
+    icon_src = rot45.crop(bbox2) if bbox2 else rot45
     pad2 = int(max(icon_src.size) * 1.08)
     icon_sq = Image.new("RGBA", (pad2, pad2), (0, 0, 0, 0))
     icon_sq.paste(icon_src, ((pad2 - icon_src.width) // 2, (pad2 - icon_src.height) // 2))
@@ -124,7 +133,7 @@ def render_weapon_bundle(mcp: BbModelMcpClient) -> None:
     i32 = crisp_icon(32)
     sheet_i = Image.new("RGBA", (780, 260), (24, 26, 34, 255))
     idraw = ImageDraw.Draw(sheet_i)
-    idraw.text((16, 10), "GUI ICON READABILITY — 16px / 32px (upright 0 deg, nearest-neighbor)", fill=(235, 240, 255, 255), font=font)
+    idraw.text((16, 10), "GUI ICON READABILITY — 16px / 32px (rotated 45 deg, nearest-neighbor)", fill=(235, 240, 255, 255), font=font)
     # Dark slot panels + Day slot panels with generous spacing so labels never clip
     panels = [
         ("16px Dark",   i16, (44, 46, 56, 255), 24,  54, 16),
@@ -170,8 +179,8 @@ def render_weapon_bundle(mcp: BbModelMcpClient) -> None:
     dd.text((374, 8), "DAY / SNOW (#DCE8F5)", fill=(230, 236, 255, 255), font=font)
     dn.convert("RGB").save(RENDERS / "weapon_day_night_contrast.png")
 
-    # Remove intermediate transparent scratch PNGs (keep weapon_front_t.png until comparison sheet finishes)
-    for tmp in ("weapon_side_t.png", "weapon_34_t.png"):
+    # Remove intermediate transparent scratch PNGs (keep weapon_front_t.png & weapon_34_t.png until comparison sheet finishes)
+    for tmp in ("weapon_side_t.png",):
         (RENDERS / tmp).unlink(missing_ok=True)
 
 
@@ -422,7 +431,7 @@ def render_reference_comparison(mcp: BbModelMcpClient) -> None:
     print("=== Rendering Reference vs V2 Recreation Comparison ===")
     # (label, ref_frame, kind, model/file, clip, time, view)
     pairs = [
-        ("Weapon (Hub + Visor + X-Blades)", "f_037.png", "weapon", "weapon_front_t.png", None, 0.0, "front"),
+        ("Weapon (3D Sculpted Shuriken)",   "f_002.png", "weapon", "weapon_34_t.png", None, 0.0, "three-quarter"),
         ("Orbiter (Crescent Comet)",        "f_053.png", "vfx", "nps_vfx_orbiter",         "orbiter_spin",  0.50, "three-quarter"),
         ("X-Slash (4 Hollow Lances)",       "f_014.png", "vfx", "nps_vfx_x_slash",         "x_slash_pop",   0.10, "front"),
         ("Lotus Tether (4-Petal + Darts)",  "f_019.png", "vfx", "nps_vfx_lotus_tether",    "tether_loop",   0.35, "three-quarter"),
@@ -510,6 +519,7 @@ def main() -> None:
         render_vfx_bundle(mcp)
         render_reference_comparison(mcp)
     (RENDERS / "weapon_front_t.png").unlink(missing_ok=True)
+    (RENDERS / "weapon_34_t.png").unlink(missing_ok=True)
     print("=== QA Render Bundle Complete ===")
 
 

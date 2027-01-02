@@ -2,44 +2,45 @@
   "pack_id": "neo-prism-shuriken",
   "display_name": "Neo Prism Shuriken",
   "schema_version": 1,
+  "revision": "2.1",
   "stack": "Paper/Folia 26.x (Java 25) + MythicMobs Free 5.14.0 + MythicExpansion 3.4.0-mc.26.x + BetterModel 3.10+ (MIT) + Vanilla item_model (light_emission: 15) + ItemsAdder 4.x",
   "validation": {
     "weapon": {
       "file": "models/neo_prism_shuriken.bbmodel",
-      "cubes": 33,
+      "cubes": 31,
       "bones": 6,
       "anims": 0,
-      "unique_colours": 15,
-      "white_core_ratio_pct": 3.0,
-      "light_emission_injected_in_json": 26,
+      "unique_colours": 18,
+      "white_core_ratio_pct": 3.1,
+      "display_gui_rotation": [0, 0, 0],
+      "light_emission_injected_in_json": 25,
       "bbmodel_studio_strict_rig": {
         "errors": 0,
         "warnings": 1,
-        "warning_detail": "texel density inconsistent: 100/198 faces deviate >25% from median 4.95px/unit"
+        "warning_detail": "texel density inconsistent: 92/186 faces deviate >25% from median 6.55px/unit"
       },
       "bbmodel_mcp_validate": {
-        "passed": true,
         "issues": 0
       }
     },
     "vfx_models": {
       "count": 10,
       "all_strict_rig_clean": true,
-      "all_mcp_validate_passed": true,
-      "all_mcp_validate_animations_passed": true,
+      "all_mcp_validate_issues": 0,
+      "all_mcp_validate_animations_issues": 0,
       "max_bones": 20,
       "all_keyframes_20tps_aligned": true,
       "models": {
-        "nps_vfx_shuriken_proj": { "cubes": 16, "bones": 8, "anims": 3 },
-        "nps_vfx_x_slash": { "cubes": 8, "bones": 9, "anims": 1 },
-        "nps_vfx_lotus_tether": { "cubes": 25, "bones": 15, "anims": 2 },
-        "nps_vfx_vortex_cross": { "cubes": 16, "bones": 11, "anims": 1 },
-        "nps_vfx_collapse_domain": { "cubes": 26, "bones": 20, "anims": 1 },
+        "nps_vfx_shuriken_proj": { "cubes": 18, "bones": 12, "anims": 3 },
+        "nps_vfx_x_slash": { "cubes": 8, "bones": 5, "anims": 1 },
+        "nps_vfx_lotus_tether": { "cubes": 25, "bones": 16, "anims": 2 },
+        "nps_vfx_vortex_cross": { "cubes": 20, "bones": 11, "anims": 1 },
+        "nps_vfx_collapse_domain": { "cubes": 27, "bones": 20, "anims": 1 },
         "nps_vfx_ground_crack": { "cubes": 5, "bones": 7, "anims": 1 },
-        "nps_vfx_updraft_vortex": { "cubes": 10, "bones": 11, "anims": 1 },
-        "nps_vfx_plasma_wings": { "cubes": 10, "bones": 7, "anims": 1 },
-        "nps_vfx_orbiter": { "cubes": 4, "bones": 1, "anims": 1 },
-        "nps_vfx_glitch_spikes": { "cubes": 15, "bones": 9, "anims": 1 }
+        "nps_vfx_updraft_vortex": { "cubes": 13, "bones": 8, "anims": 1 },
+        "nps_vfx_plasma_wings": { "cubes": 6, "bones": 7, "anims": 1 },
+        "nps_vfx_orbiter": { "cubes": 5, "bones": 1, "anims": 1 },
+        "nps_vfx_glitch_spikes": { "cubes": 18, "bones": 13, "anims": 1 }
       }
     },
     "pack_validators": {
@@ -59,41 +60,60 @@
   },
   "artifacts": {
     "resourcepack-final.zip": {
-      "bytes": 159038,
+      "bytes": 159439,
       "files": 27,
-      "sha256": "6909a711d9d12707fdef70e0b1e09f8df51f799b7ce4e3c7cea08be9bb8ff6af"
+      "sha256": "199604ec94ccfe5df3c797a491a02148991132d7ba05672f1a085402e305a44f"
     },
     "ItemsAdder.zip": {
-      "bytes": 164715,
+      "bytes": 165517,
       "files": 28,
-      "sha256": "47236d3e6426364dbadce0941114cb74ecb3f73394d258743b77867ace7e0268"
+      "sha256": "c22292d2b60d9a5884db530d86280d4a051bae223272e75bc73ac7eb915ec25f"
     },
     "handoff.json": {
       "bytes": 1643,
-      "sha256": "4ef98106006292cb45e101611c9ebeb4279394c3c2a8aa9a3f392ef575e1ad1f"
+      "sha256": "50b121b9815e1d49fe1bd31d8f23b5b5d647c4cfbef9fdc64e7f0b5d439cefc7"
     },
     "models/neo_prism_shuriken.bbmodel": {
-      "bytes": 56682,
-      "sha256": "72f20d9525be2d1505516aed052ab1782912372dc2c52563c2857d1fba8462f8"
+      "bytes": 53916,
+      "sha256": "2e99f45e4081882dfe6ef8392be59b0410d375de1774710e43bab350e25d85af"
     },
     "models/neo_prism_shuriken_native.json": {
-      "bytes": 33458,
-      "sha256": "daa34efd4cf985acaa54d50551deaf15cd38f4f243179926dc031dd755c8d528"
+      "bytes": 30469,
+      "sha256": "ad06c57ba6b301a6aeb4ff21044a4447e6054a57406d3bce1374bed9827cbeab"
     },
     "vfx_bbmodels": {
-      "nps_vfx_collapse_domain.bbmodel": { "bytes": 100695, "sha256": "4276380691d8e469ac5d8de816b3ea7071b22e05738f5ab49afbe051bf6c439f" },
-      "nps_vfx_glitch_spikes.bbmodel": { "bytes": 59444, "sha256": "9b32b7c945094a51e5ff4b496464ddb78310d012eee4068c3b461fadbe241dd0" },
-      "nps_vfx_ground_crack.bbmodel": { "bytes": 21069, "sha256": "5fe2c0fe16fbfe2499ed5333a5f022723c9b40fd21f925d3ff00e8b1e3667efd" },
-      "nps_vfx_lotus_tether.bbmodel": { "bytes": 65860, "sha256": "45a8748c525a543dd759837d3284bed67f9a65cd73a88f7060bfbaab33ab8e3f" },
-      "nps_vfx_orbiter.bbmodel": { "bytes": 10881, "sha256": "4118a5df5fb2c0ab50b8ae4022d3e33a0834c0c35bb88c2ce9353a71097f0a00" },
-      "nps_vfx_plasma_wings.bbmodel": { "bytes": 48936, "sha256": "508c62633bf5696f0f47b41f47b57e7a289da1bb93a232d37db8466f308b84ef" },
-      "nps_vfx_shuriken_proj.bbmodel": { "bytes": 51267, "sha256": "15952b6fe6b03e3de76d04f24c6965eac5202a75a04efe4a8c076b344f145c5e" },
-      "nps_vfx_updraft_vortex.bbmodel": { "bytes": 51815, "sha256": "afb29f44f8583310141afa20bca4e0507a6e806b0ea1396622a67358399582f7" },
-      "nps_vfx_vortex_cross.bbmodel": { "bytes": 68818, "sha256": "a26525fc412947dd191b9f12c9a77f03d02d40c948d265c66016d9334fd1147a" },
-      "nps_vfx_x_slash.bbmodel": { "bytes": 30670, "sha256": "1ccca11ff29f89e94499cf3e2ba67b682ebb1d419f665817e7f84e9539fc797e" }
+      "nps_vfx_collapse_domain.bbmodel": { "bytes": 97013, "sha256": "ce63e2a924d3b826246c3f0619ad8b9fa140c510c9f2acf07f25c84f811543db" },
+      "nps_vfx_glitch_spikes.bbmodel": { "bytes": 70045, "sha256": "8bda7ffc30511b595346097adcd353725927cde72487c825a1b0e893c2d4710d" },
+      "nps_vfx_ground_crack.bbmodel": { "bytes": 20429, "sha256": "6dca6fd9a3450473f55f0d35bd817068e8c89793f758f03dbe719420b2e8a203" },
+      "nps_vfx_lotus_tether.bbmodel": { "bytes": 63303, "sha256": "aade1f11bbddd9e0af7502cf2621355960e0f660b6f2d96403df7b19ec1b29c4" },
+      "nps_vfx_orbiter.bbmodel": { "bytes": 12588, "sha256": "698946fe503276f75b7638264fd4ca28b3b463873a287206a8968a6d5e50003e" },
+      "nps_vfx_plasma_wings.bbmodel": { "bytes": 44196, "sha256": "72632b9485093df75e9199151151d49b44e468138945eec2ab8b3dfef984b132" },
+      "nps_vfx_shuriken_proj.bbmodel": { "bytes": 57433, "sha256": "20c1f2a650ed4fce29d8b76ef6fda332a8d7811ebc41e0eb3dfe60842ee6c9b6" },
+      "nps_vfx_updraft_vortex.bbmodel": { "bytes": 43939, "sha256": "4050b26a9bc2e126dd96407b5b6f38c5563b71688cc3c0ff88296766d168f4ce" },
+      "nps_vfx_vortex_cross.bbmodel": { "bytes": 76525, "sha256": "2030810e385ce87bcd384628b0beea9844b0122e7dd2c100749a9a4391153285" },
+      "nps_vfx_x_slash.bbmodel": { "bytes": 25478, "sha256": "f9a633e0b6c61f256b807cb3fa55b21d74e0c0d06270c2a888b423460cb6e726" }
     }
   },
-  "blind_visual_qa": {
+  "v2_direct_visual_inspection": {
+    "status": "passed",
+    "comparison_sheet": "renders/reference_vs_recreation.png",
+    "reference_frames_count": 66,
+    "polish_fixes_v2_1": [
+      "nps_vfx_x_slash: placed horizontal arms from tightened ±2.1u pivots before ±45° Z rotation so all 4 lances form a centered hollow X",
+      "nps_vfx_vortex_cross: replaced plaid cone texture with flowing longitudinal plasma ribbons, lowered cone height to 8.8u, fixed tip_{cname} origins to rail ends, and added symmetric double-pointed horizontal X-burst ribbons",
+      "nps_vfx_orbiter: replaced hollow cube orb_core (floating top-face halo) with 3 orthogonal crossed glow discs and fused comet tail inward to z=0.0",
+      "nps_vfx_plasma_wings: tucked mid/tip wing pivots inward (14.5->11.8, 30.5->25.8) so feather segments overlap seamlessly across the loop"
+    ]
+  },
+  "v2_blind_visual_qa": {
+    "status": "blocked_by_quota",
+    "error": "generic::resource_exhausted: Individual quota reached on both fresh independent research subagents (Judge 1 & Judge 2, Model: inherit). No V2 blind scores fabricated.",
+    "judge_ids": [
+      "573aa51789cec10138f726a66fc55b01",
+      "b1be0343a4d723b2557473431281e712"
+    ]
+  },
+  "blind_visual_qa_v1_baseline": {
     "rubric": ".agents/skills/mc-combat-vfx-art-direction/references/blind_visual_qa_rubric.md",
     "scoring_rule": "Separate Readability (0-10) and Art (0-10); always report the lower score of 2 fresh independent read-only judges.",
     "rounds": [
@@ -126,20 +146,19 @@
         "lower_art": 6
       }
     ],
-    "final_lower_readability": 6,
-    "final_lower_art": 6,
-    "readability_per_skill_target_met": true,
-    "hero_art_7_target_note": "Judge 2 scored Art 7/10; Judge 1 scored Art 6/10 (lower bound 6/10). Remaining deductions are driven partly by headless single-model WebGPU preview limits (no live Minecraft player rig/grip, no mob hit-flash, auto-framing, light_emission disabled in WebGPU preview) plus optional future polish items listed in QA_REPORT.md."
+    "v1_final_lower_readability": 6,
+    "v1_final_lower_art": 6
   },
   "verification_boundary": {
     "verified_static_and_webgpu": [
-      "3D geometry, UV, palette, emissive mask (_e.png), strict-rig pivots & bone budgets (<=20 bones)",
-      "bbmodel-mcp validate & validate_animations (11/11 passed, 0 issues, 100% 20 TPS keyframes)",
+      "V2.1 3D geometry, UV, 18-colour palette, emissive mask (_e.png), strict-rig pivots & bone budgets (<=20 bones)",
+      "bbmodel-mcp validate & validate_animations (11/11, 0 issues, 100% 20 TPS keyframes)",
       "MythicExpansion WeaponRegistry & PackValidatorEngine contract tests + MythicMobs 5.14.0 syntax rules",
-      "Dual-format resourcepack-final.zip & ItemsAdder.zip structure, light_emission:15 injection, 22 Ogg Vorbis files",
-      "4 independent rounds of blind visual QA on 15 headless WebGPU/Pillow evidence PNGs (Night #0D0F18 vs Day/Snow #DCE8F5)"
+      "Dual-format resourcepack-final.zip & ItemsAdder.zip structure, light_emission:15 injection (25 elements), 22 Ogg Vorbis files",
+      "Direct visual inspection of reference_vs_recreation.png (10 pairs) and all 15 headless WebGPU/Pillow V2.1 QA sheets (Night #0D0F18 vs Day/Snow #DCE8F5)"
     ],
-    "unverified_live_minecraft_client": [
+    "unverified_or_blocked": [
+      "V2 independent blind visual QA subagents blocked by individual quota exhaustion (no V2 scores fabricated)",
       "Real in-game light_emission: 15 glow/bloom under Vanilla and Iris/OptiFine shaders",
       "First-person / third-person weapon display transforms and plasma_wings back attachment on real player skins/armor",
       "Live BetterModel 3.10+ 20 TPS interpolation, alpha sorting, and moire behavior at 8-24 block combat distance",

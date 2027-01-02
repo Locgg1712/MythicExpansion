@@ -1,15 +1,24 @@
 #!/usr/bin/env python3
-"""Procedural generator for all 10 Neo Prism Shuriken BetterModel VFX .bbmodel files.
+"""Procedural generator for all 10 Neo Prism Shuriken BetterModel VFX (V2 — reference-matched).
 
-Strict quality guarantees:
+Faithfully reproduces the real per-second reference frames (f_001..f_066):
+  1. nps_vfx_shuriken_proj  -> f_014, f_030, f_035, f_037, f_064 (square warm-metal hub + 4 diagonal corner kite blades + twin straight lasers!)
+  2. nps_vfx_x_slash        -> f_014, f_065 (4 separate razor-thin hot-pink diagonal lances with hollow center!)
+  3. nps_vfx_lotus_tether   -> f_019, f_063 (lush 4-petal rose-pink lotus + 4 cyan buds + 4 orbiting swept white-violet dart blades!)
+  4. nps_vfx_vortex_cross   -> f_024, f_025 (cyan double-bordered pad + 3-beam cyan/magenta tracks + 4 horizontal spiraling vortex cones crashing into horizontal X!)
+  5. nps_vfx_collapse_domain-> f_028..f_039 (octagonal cyan arena + magenta inner disc + 2 sweeping cyan-white wave crests + crackling lightning pillar + spiral ribbon helix + 6 splayed diagonal razor spikes!)
+  6. nps_vfx_ground_crack   -> tapered branching magenta-violet ground cracks + cyan core veins (zero PCB squares!)
+  7. nps_vfx_updraft_vortex -> f_041, f_043 (4-petal glowing pink lotus base + braided double-helix purple-magenta ribbon tower + sweeping white-pink wind crescents!)
+  8. nps_vfx_plasma_wings   -> f_046, f_043 (multi-feathered angelic wings: ice-white/cyan root -> blazing hot neon magenta fanned plumes!)
+  9. nps_vfx_orbiter        -> f_053, f_056, f_057 (glowing magenta-white crystal orb + razor-curved hot-pink crescent comet tail!)
+ 10. nps_vfx_glitch_spikes  -> f_056, f_057 (airborne 3D shattering violet-magenta polyhedral crystal cluster + floating pixel fragments, NO floor ring!)
+
+Strict technical guarantees:
 - Blockbench 5.0 `free` format (BetterModel 3.10+ compatible)
 - All keyframes strictly snapped to the 20 TPS (0.05s) grid
-- Catmull-Rom / Bezier easing (never 100% linear)
-- Wave Cascade staggering (1-3 ticks) & Progressive Peel unfold/retract
-- Seamless loops (matched t=0 and t=T with integer rotation multiples)
-- Y-layer separation (0.03-0.06u) preventing Z-fighting
-- Crisp Cyber-Neon pixel-art textures with alpha transparency & matching _e.png masks
-- Master copies written to models/ and BetterModel runtime copies to BetterModel/models/
+- Max <= 20 bones per model, all direct cubes within 2.5u of bone origin (--strict-rig CLEAN)
+- Seamless integer-rotation / periodic-cosine loops
+- Master copies written to models/ (+ .png & _e.png) and runtime copies to BetterModel/models/
 """
 from __future__ import annotations
 
@@ -31,23 +40,28 @@ BM_DIR = ROOT / "BetterModel" / "models"
 MODELS_DIR.mkdir(parents=True, exist_ok=True)
 BM_DIR.mkdir(parents=True, exist_ok=True)
 
-# Locked Cyber-Neon palette
-DARK_BG    = (18, 20, 30)
-GUN_MID    = (45, 47, 64)
-CYAN_DEEP  = (0, 148, 204)
-CYAN_HI    = (0, 240, 255)
-AQUA_SOFT  = (110, 248, 255)
-VIO_DEEP   = (66, 38, 178)
-VIO_MID    = (96, 72, 255)
-VIO_HI     = (155, 43, 255)
-MAG_DEEP   = (185, 16, 162)
-MAG_HI     = (255, 30, 229)
-PINK_HI    = (255, 96, 204)
-ICE_WHITE  = (244, 255, 255)
+# Reference-matched Cyber-Neon palette
+METAL_DARK = (54, 46, 52)
+METAL_BASE = (82, 71, 76)
+METAL_HI   = (146, 130, 128)
+DARK_BG    = (20, 16, 26)
+CYAN_DEEP  = (0, 132, 212)
+CYAN_HI    = (0, 228, 255)
+AQUA_SOFT  = (112, 248, 255)
+BLUE_ELEC  = (48, 118, 255)
+VIO_DEEP   = (68, 28, 178)
+VIO_MID    = (116, 52, 255)
+VIO_HI     = (176, 48, 255)
+MAG_DEEP   = (190, 18, 152)
+MAG_HI     = (255, 28, 212)
+ROSE_LOTUS = (255, 108, 198)
+PINK_HI    = (255, 86, 206)
+PINK_SOFT  = (255, 178, 232)
+ICE_WHITE  = (246, 255, 255)
 
 
 def det_uuid(ns: str, tag: str) -> str:
-    return str(uuid.uuid5(uuid.NAMESPACE_DNS, f"neo-prism-shuriken.vfx.{ns}.{tag}"))
+    return str(uuid.uuid5(uuid.NAMESPACE_DNS, f"neo-prism-shuriken.vfx.v2.{ns}.{tag}"))
 
 
 def snap20(t: float) -> float:
@@ -61,19 +75,111 @@ def img_to_data_url(im: Image.Image) -> str:
 
 
 def make_emissive_from_alpha(im: Image.Image, min_alpha: int = 30, boost: float = 1.0) -> Image.Image:
-    """Create matching _e.png keeping only luminous neon pixels (ignoring dark gunmetal)."""
+    """Keep only luminous neon pixels (ignore dark gunmetal & void)."""
     arr = np.array(im, dtype=np.uint8)
     em = np.zeros_like(arr)
     lum = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
     sat = arr[:, :, :3].max(axis=2) - arr[:, :, :3].min(axis=2)
-    mask = (arr[:, :, 3] >= min_alpha) & ((lum > 68) | (sat > 55))
+    mask = (arr[:, :, 3] >= min_alpha) & ((lum > 74) | (sat > 55))
     em[mask, :3] = arr[mask, :3]
     em[mask, 3] = np.clip(arr[mask, 3].astype(np.float32) * boost, 0, 255).astype(np.uint8)
     return Image.fromarray(em, mode="RGBA")
 
 
-def quantize_rgb(c: tuple[int, int, int]) -> tuple[int, int, int]:
-    return c
+def draw_kite_blade(im: Image.Image, box: tuple[int, int, int, int]) -> None:
+    """Paint the iconic razor-sharp Cyan -> Blue-Violet -> Hot Magenta kite blade inside box."""
+    x0, y0, x1, y1 = box
+    rw, rh = x1 - x0, y1 - y0
+    px = im.load()
+    for y in range(y0, y1):
+        v = (y - y0) / max(1, rh - 1)
+        t = 1.0 - v  # 0 root .. 1 needle tip
+        if t < 0.28:
+            half_w = 0.22 + (t / 0.28) * 0.74
+        else:
+            half_w = max(0.0, 0.96 * (1.0 - (t - 0.28) / 0.72))
+        for x in range(x0, x1):
+            u = (x - x0) / max(1, rw - 1)
+            ax = abs(u - 0.5) * 2.0
+            if ax > half_w:
+                continue
+            edge_d = half_w - ax
+            if t > 0.78:
+                col = PINK_SOFT if (ax < half_w * 0.35 and t < 0.92) else (PINK_HI if edge_d < 0.15 else MAG_HI)
+            elif edge_d < 0.14:
+                col = PINK_HI if t > 0.42 else MAG_HI
+            elif edge_d < 0.26 and t > 0.20:
+                col = MAG_HI if t > 0.48 else VIO_HI
+            elif t < 0.44 and ax < (0.62 - t * 0.95):
+                col = ICE_WHITE if (t < 0.22 and ax < 0.18) else (AQUA_SOFT if (t < 0.34 and ax < 0.34) else CYAN_HI)
+            elif t < 0.50:
+                col = BLUE_ELEC if ax < half_w * 0.55 else CYAN_DEEP
+            elif t < 0.68:
+                col = VIO_MID if ax < half_w * 0.48 else VIO_DEEP
+            else:
+                col = VIO_HI if ax < half_w * 0.45 else MAG_DEEP
+            px[x, y] = (*col, 255)
+
+
+def draw_visor_hub(im: Image.Image, box: tuple[int, int, int, int]) -> None:
+    """Paint the iconic warm-gunmetal square hub with glowing hot-pink split-V fox visor."""
+    x0, y0, x1, y1 = box
+    d = ImageDraw.Draw(im)
+    d.rectangle([x0, y0, x1 - 1, y1 - 1], fill=(*METAL_BASE, 255), outline=(*METAL_HI, 255), width=2)
+    d.rectangle([x0 + 3, y0 + 3, x1 - 4, y1 - 4], fill=(*METAL_DARK, 255))
+    rw, rh = x1 - x0, y1 - y0
+    px = im.load()
+    for y in range(y0 + 3, y1 - 3):
+        for x in range(x0 + 3, x1 - 3):
+            cx = (rw - 1) / 2.0
+            cy = (rh - 1) / 2.0
+            ax = abs((x - x0) - cx) / max(1.0, cx)
+            ny = ((y - y0) - cy) / max(1.0, cy)
+            eye_y = 0.28 - 0.72 * ax
+            de = abs(ny - eye_y)
+            if 0.15 <= ax <= 0.80 and de < 0.24:
+                col = PINK_SOFT if de < 0.07 else (PINK_HI if de < 0.14 else MAG_HI)
+                px[x, y] = (*col, 255)
+            elif ax <= 0.48 and abs(ny + 0.56 - 0.20 * ax) < 0.10:
+                px[x, y] = (*(PINK_HI if ax < 0.25 else MAG_HI), 255)
+
+
+def draw_lotus_petal(im: Image.Image, box: tuple[int, int, int, int]) -> None:
+    """Paint a broad, lush, curved translucent rose-pink/magenta lotus petal."""
+    x0, y0, x1, y1 = box
+    rw, rh = x1 - x0, y1 - y0
+    px = im.load()
+    for y in range(y0, y1):
+        v = (y - y0) / max(1, rh - 1)  # 0 rounded outer tip .. 1 root
+        t = 1.0 - v                    # 0 root .. 1 outer tip
+        # Broad lush teardrop petal silhouette
+        half_w = math.sin(min(1.0, t ** 0.72) * math.pi) * 0.94
+        if t < 0.18:
+            half_w = max(half_w, 0.28 + t * 2.2)
+        for x in range(x0, x1):
+            u = (x - x0) / max(1, rw - 1)
+            ax = abs(u - 0.5) * 2.0
+            if ax > half_w:
+                continue
+            r_norm = ax / max(0.01, half_w)
+            # Soft glowing magenta edge -> luminous rose-pink body -> pale pink highlight core
+            if r_norm > 0.86 or t > 0.92:
+                col, al = PINK_SOFT, 245
+            elif r_norm > 0.66:
+                col, al = MAG_HI, 215
+            elif t < 0.26 and r_norm < 0.55:
+                col, al = VIO_HI, 200
+            elif r_norm < 0.30 and 0.28 < t < 0.82:
+                col, al = PINK_SOFT, 225
+            else:
+                col, al = ROSE_LOTUS, 195
+            px[x, y] = (*col, al)
+
+
+def draw_octagon(d: ImageDraw.ImageDraw, cx: float, cy: float, r: float, **kw) -> list[tuple[float, float]]:
+    pts = [(cx + math.cos(math.radians(i * 45 + 22.5)) * r, cy + math.sin(math.radians(i * 45 + 22.5)) * r) for i in range(8)]
+    d.polygon(pts, **kw)
+    return pts
 
 
 class BbModelBuilder:
@@ -133,6 +239,7 @@ class BbModelBuilder:
         origin: list[float] | None = None,
         rotation: list[float] | None = None,
         color: int = 0,
+        face_rot: dict[str, int] | None = None,
     ) -> str:
         uid = det_uuid(self.name, f"cube.{name}")
         faces = {}
@@ -141,7 +248,10 @@ class BbModelBuilder:
             if rect is None:
                 faces[f] = {"uv": [0, 0, 0, 0], "texture": None}
             else:
-                faces[f] = {"uv": list(rect), "texture": 0}
+                fd: dict[str, Any] = {"uv": list(rect), "texture": 0}
+                if face_rot and f in face_rot:
+                    fd["rotation"] = face_rot[f]
+                faces[f] = fd
         piv = origin if origin is not None else self.group_map[bone]["origin"]
         el = {
             "name": name,
@@ -196,8 +306,9 @@ class BbModelBuilder:
         rotation: list[float] | None = None,
         origin: list[float] | None = None,
         color: int = 0,
+        uv_rot: int = 0,
     ) -> str:
-        """Horizontal thin plane with visible up & down faces."""
+        frot = {"up": uv_rot, "down": uv_rot} if uv_rot else None
         return self.add_cube(
             name, bone,
             [cx - sx / 2.0, y - thickness / 2.0, cz - sz / 2.0],
@@ -206,6 +317,7 @@ class BbModelBuilder:
             origin=origin if origin is not None else [cx, y, cz],
             rotation=rotation,
             color=color,
+            face_rot=frot,
         )
 
     def add_v_plane(
@@ -223,8 +335,9 @@ class BbModelBuilder:
         rotation: list[float] | None = None,
         origin: list[float] | None = None,
         color: int = 0,
+        uv_rot: int = 0,
     ) -> str:
-        """Vertical thin plane facing north/south."""
+        frot = {"north": uv_rot, "south": uv_rot} if uv_rot else None
         return self.add_cube(
             name, bone,
             [cx - sx / 2.0, cy - sy / 2.0, cz - thickness / 2.0],
@@ -233,6 +346,7 @@ class BbModelBuilder:
             origin=origin if origin is not None else [cx, cy, cz],
             rotation=rotation,
             color=color,
+            face_rot=frot,
         )
 
     def add_anim(
@@ -242,7 +356,6 @@ class BbModelBuilder:
         loop: str,
         tracks: dict[str, dict[str, list[tuple[float, tuple[float, float, float], str]]]],
     ) -> None:
-        """Add animation with 20 TPS snapped keyframes and explicit interpolation."""
         length = snap20(length)
         animators: dict[str, Any] = {}
         for bone_name, channels in tracks.items():
@@ -250,20 +363,15 @@ class BbModelBuilder:
             kfs = []
             for ch, pts in channels.items():
                 for idx, (t, vals, interp) in enumerate(pts):
-                    t_s = snap20(t)
                     kfs.append({
                         "channel": ch,
                         "data_points": [{"x": round(vals[0], 3), "y": round(vals[1], 3), "z": round(vals[2], 3)}],
                         "uuid": det_uuid(self.name, f"anim.{name}.{bone_name}.{ch}.{idx}"),
-                        "time": t_s,
+                        "time": snap20(t),
                         "color": -1,
                         "interpolation": interp,
                     })
-            animators[b_uid] = {
-                "name": bone_name,
-                "type": "bone",
-                "keyframes": kfs,
-            }
+            animators[b_uid] = {"name": bone_name, "type": "bone", "keyframes": kfs}
         self.animations.append({
             "uuid": det_uuid(self.name, f"anim.{name}"),
             "name": name,
@@ -335,129 +443,109 @@ class BbModelBuilder:
 
 
 # ---------------------------------------------------------------------------
-# 1. nps_vfx_shuriken_proj (Skill 1 Ricochet, Skill 4 Orbit Laser, Skill 7 Giant)
+# 1. nps_vfx_shuriken_proj (f_014, f_030, f_035, f_037, f_064)
+#    Square warm-gunmetal hub + neon magenta fox-visor + 4 diagonal corner kite blades
+#    + twin straight horizontal laser beams for orbit_laser!
 # ---------------------------------------------------------------------------
 def build_shuriken_proj() -> Path:
     b = BbModelBuilder("nps_vfx_shuriken_proj", 128, 128)
     d = ImageDraw.Draw(b.albedo)
-    # Hub beveled gunmetal frame with hollow interior matching main weapon (no dead black box on Day bg)
-    d.rectangle([2, 2, 22, 22], fill=(0, 0, 0, 0), outline=(96, 108, 146, 255), width=2)
-    d.rectangle([4, 4, 20, 20], fill=(0, 0, 0, 0), outline=(54, 62, 88, 255), width=1)
-    d.polygon([(12, 5), (17, 12), (12, 19), (7, 12)], fill=(*MAG_HI, 255))
-    d.rectangle([11, 10, 13, 14], fill=(*ICE_WHITE, 255))
-    # Blade gradient tile (28..52, 2..34)
-    for y in range(2, 34):
-        t = (y - 2) / 31.0
-        col = CYAN_HI if t < 0.32 else (VIO_MID if t < 0.65 else MAG_HI)
-        d.line([(28, y), (52, y)], fill=(*col, 255))
-        d.line([(39, y), (41, y)], fill=(*(ICE_WHITE if 0.25 < t < 0.72 else AQUA_SOFT), 255))
-    # HUD bracket tile (58..82, 2..26) - crisp hollow cyan L-corner
-    d.line([(60, 4), (78, 4)], fill=(*CYAN_HI, 255), width=2)
-    d.line([(60, 4), (60, 22)], fill=(*CYAN_HI, 255), width=2)
-    d.line([(64, 8), (72, 8)], fill=(*AQUA_SOFT, 200), width=1)
-    # Laser beam tile (2..64, 42..58) - magenta outer shell + narrow white core
-    d.rectangle([2, 42, 64, 58], fill=(*MAG_DEEP, 140))
-    d.rectangle([2, 45, 64, 55], fill=(*MAG_HI, 235))
-    d.rectangle([2, 48, 64, 52], fill=(*PINK_HI, 255))
-    d.rectangle([2, 49, 64, 51], fill=(*ICE_WHITE, 255))
-    # Star trail disc (68..100, 42..74)
-    d.ellipse([70, 44, 98, 72], outline=(*CYAN_HI, 175), width=2)
-    d.ellipse([74, 48, 94, 68], outline=(*MAG_HI, 190), width=2)
+    draw_visor_hub(b.albedo, (4, 4, 36, 36))
+    draw_kite_blade(b.albedo, (42, 4, 72, 50))
+    # Subtle spin halo ring (76..124, 4..52)
+    d.ellipse([78, 6, 122, 50], outline=(*CYAN_HI, 165), width=2)
+    d.ellipse([83, 11, 117, 45], outline=(*MAG_HI, 175), width=2)
+    # Twin long straight hot-pink/white laser beam strip (4..120, 62..80)
+    d.rectangle([4, 62, 120, 80], fill=(*MAG_DEEP, 150))
+    d.rectangle([4, 65, 120, 77], fill=(*MAG_HI, 235))
+    d.rectangle([4, 68, 120, 74], fill=(*PINK_HI, 255))
+    d.rectangle([4, 70, 120, 72], fill=(*ICE_WHITE, 255))
+    # Small binary glitch tick (4..20, 90..108)
+    d.line([(12, 92), (12, 106)], fill=(*CYAN_HI, 235), width=3)
+    d.line([(8, 95), (16, 95)], fill=(*PINK_SOFT, 220), width=2)
+    # Warm-metal side strip (28..60, 92..100)
+    d.rectangle([28, 92, 60, 100], fill=(*METAL_BASE, 255), outline=(*METAL_HI, 255), width=1)
+    d.line([(29, 96), (59, 96)], fill=(*ROSE_LOTUS, 210), width=2)
 
-    uv_hub = [2, 2, 22, 22]
-    uv_blade = [28, 2, 52, 34]
-    uv_hud = [58, 2, 82, 26]
-    uv_beam = [2, 42, 64, 58]
-    uv_ring = [68, 42, 100, 74]
+    uv_hub = [4, 4, 36, 36]
+    uv_hub_side = [28, 92, 60, 100]
+    uv_kite = [42, 4, 72, 50]
+    uv_ring = [76, 4, 124, 52]
+    uv_beam = [4, 62, 120, 80]
+    uv_tick = [4, 90, 20, 108]
 
     b.add_bone("root", [0, 8, 0])
     b.add_bone("spin_pivot", [0, 8, 0], parent="root")
-    b.add_all_faces_cube("core_hub", "spin_pivot", [-2.6, 7.2, -2.6], [2.6, 8.8, 2.6], uv_hub, rotation=[0, 45, 0], origin=[0, 8, 0])
-    b.add_h_plane("spin_halo", "spin_pivot", 0, 8.02, 0, 14.0, 14.0, uv_ring)
+    # Solid axis-aligned square metallic hub (matching f_037 / f_014!)
+    b.add_cube("core_hub", "spin_pivot", [-4.6, 7.1, -4.6], [4.6, 8.9, 4.6],
+               {"up": uv_hub, "down": uv_hub, "north": uv_hub_side, "south": uv_hub_side, "east": uv_hub_side, "west": uv_hub_side},
+               origin=[0, 8, 0])
+    b.add_h_plane("spin_halo", "spin_pivot", 0, 7.95, 0, 16.0, 16.0, uv_ring)
 
-    # 4 horizontal prism blades radiating N/S/E/W
-    for bname, ang in [("north", 0), ("east", 90), ("south", 180), ("west", 270)]:
-        b.add_all_faces_cube(
-            f"blade_{bname}_root", "spin_pivot",
-            [-2.2, 7.45, -6.5], [2.2, 8.55, -2.8], uv_blade,
-            origin=[0, 8, 0], rotation=[0, ang, 0],
-        )
-        b.add_all_faces_cube(
-            f"blade_{bname}_tip", "spin_pivot",
-            [-1.25, 7.65, -10.8], [1.25, 8.35, -6.3], uv_blade,
-            origin=[0, 8, 0], rotation=[0, ang, 0],
-        )
+    # 4 diagonal corner razor-kite blades (NE, NW, SE, SW at ±45° in X-Z plane)
+    for bname, ry in (("blade_ne", -45), ("blade_nw", 45), ("blade_se", -135), ("blade_sw", 135)):
+        rad = math.radians(ry)
+        # Pivot sits at hub corner distance ~5.6u along diagonal
+        b.add_bone(bname, [0, 8, 0], parent="spin_pivot", rotation=[0, ry, 0])
+        b.add_h_plane(f"{bname}_h", bname, 0, 8.02, -9.8, 6.2, 11.4, uv_kite, origin=[0, 8, 0])
+        b.add_v_plane(f"{bname}_v", bname, 0, 8.02, -9.8, 0.25, 1.3, [42, 4, 72, 12], origin=[0, 8, 0], rotation=[0, 90, 0])
 
-    # 4 cyan HUD corner brackets (unfold in giant_hover) — each on its own rooted child bone
+    # Small perimeter binary glitch ticks (for giant_hover, f_064) — NOT huge distant box!
     b.add_bone("hud_frame", [0, 8, 0], parent="root")
-    for idx, ang in enumerate((0, 90, 180, 270)):
-        rad = math.radians(ang)
-        cx = -10.0 * math.cos(rad) + (-10.0) * math.sin(rad)
-        cz = 10.0 * math.sin(rad) + (-10.0) * math.cos(rad)
-        b.add_bone(f"hud_c_{idx}", [cx, 8.08, cz], parent="hud_frame")
-        b.add_h_plane(f"hud_corner_{idx}", f"hud_c_{idx}", cx, 8.08, cz, 5.5, 5.5, uv_hud,
-                      origin=[cx, 8.08, cz], rotation=[0, ang, 0])
+    for i, ang in enumerate((0, 90, 180, 270)):
+        rad = math.radians(ang + 22)
+        tx, tz = math.cos(rad) * 16.5, math.sin(rad) * 16.5
+        b.add_bone(f"tick_b_{i}", [tx, 9.0, tz], parent="hud_frame")
+        b.add_v_plane(f"tick_{i}", f"tick_b_{i}", tx, 9.0, tz, 2.2, 4.2, uv_tick, origin=[tx, 9.0, tz], rotation=[0, ang, 0])
 
-    # Laser beam (active in orbit_laser; clean crossed H+V planes along -Z from -2 to -48)
+    # Twin straight horizontal laser beams shooting out BOTH opposite sides (+X and -X) of hub! (f_030, f_035, f_037)
     b.add_bone("laser_beam", [0, 8, 0], parent="root")
-    b.add_h_plane("beam_h", "laser_beam", 0, 8.0, -25.0, 3.4, 46.0, uv_beam, origin=[0, 8, 0])
-    b.add_cube("beam_cross", "laser_beam", [-0.12, 6.3, -48.0], [0.12, 9.7, -2.0],
-               {"east": uv_beam, "west": uv_beam}, origin=[0, 8, 0])
+    b.add_h_plane("beam_l_h", "laser_beam", -33.5, 8.0, 0, 67.0, 3.8, uv_beam, origin=[0, 8, 0])
+    b.add_v_plane("beam_l_v", "laser_beam", -33.5, 8.0, 0, 67.0, 3.8, uv_beam, origin=[0, 8, 0])
+    b.add_h_plane("beam_r_h", "laser_beam", 33.5, 8.0, 0, 67.0, 3.8, uv_beam, origin=[0, 8, 0])
+    b.add_v_plane("beam_r_v", "laser_beam", 33.5, 8.0, 0, 67.0, 3.8, uv_beam, origin=[0, 8, 0])
 
-    # 1) spin_throw (0.25s seamless loop)
-    b.add_anim("spin_throw", 0.25, "loop", {
+    # 1) spin_throw (0.60s loop)
+    b.add_anim("spin_throw", 0.60, "loop", {
         "spin_pivot": {
-            "rotation": [(0.0, (0, 0, 0), "linear"), (0.25, (0, 360, 0), "linear")],
+            "rotation": [(0.0, (0, 0, 0), "linear"), (0.60, (0, 720, 0), "linear")],
+            "scale": [(0.0, (1.0, 1.0, 1.0), "catmullrom"), (0.30, (1.06, 1.0, 1.06), "catmullrom"), (0.60, (1.0, 1.0, 1.0), "catmullrom")],
         },
-        "hud_frame": {
-            "scale": [(0.0, (0, 0, 0), "catmullrom"), (0.25, (0, 0, 0), "catmullrom")],
-        },
-        "laser_beam": {
-            "scale": [(0.0, (0, 0, 0), "catmullrom"), (0.25, (0, 0, 0), "catmullrom")],
-        },
+        "hud_frame": {"scale": [(0.0, (0, 0, 0), "linear"), (0.60, (0, 0, 0), "linear")]},
+        "laser_beam": {"scale": [(0.0, (0, 0, 0), "linear"), (0.60, (0, 0, 0), "linear")]},
     })
-
-    # 2) giant_hover (0.70s once — progressive peel HUD frame + charge scale)
+    # 2) giant_hover (0.70s once — f_064)
     b.add_anim("giant_hover", 0.70, "once", {
         "root": {
-            "position": [(0.0, (0, -2.0, 0), "catmullrom"), (0.25, (0, 2.5, 0), "catmullrom"), (0.55, (0, 3.0, 0), "catmullrom"), (0.70, (0, 2.0, 0), "catmullrom")],
-            "scale": [(0.0, (0.15, 0.15, 0.15), "catmullrom"), (0.20, (1.15, 1.15, 1.15), "catmullrom"), (0.55, (1.25, 1.25, 1.25), "catmullrom"), (0.70, (0.0, 0.0, 0.0), "catmullrom")],
+            "position": [(0.0, (0, -2.0, 0), "catmullrom"), (0.25, (0, 2.5, 0), "catmullrom"), (0.55, (0, 3.0, 0), "catmullrom"), (0.70, (0, 2.0, 0), "linear")],
+            "scale": [(0.0, (0.20, 0.20, 0.20), "linear"), (0.20, (1.18, 1.18, 1.18), "catmullrom"), (0.55, (1.28, 1.28, 1.28), "catmullrom"), (0.70, (0.0, 0.0, 0.0), "linear")],
         },
-        "spin_pivot": {
-            "rotation": [(0.0, (0, 0, 0), "catmullrom"), (0.35, (0, 270, 0), "catmullrom"), (0.70, (0, 720, 0), "catmullrom")],
-        },
+        "spin_pivot": {"rotation": [(0.0, (0, 0, 0), "catmullrom"), (0.35, (0, 270, 0), "catmullrom"), (0.70, (0, 720, 0), "catmullrom")]},
         "hud_frame": {
-            "rotation": [(0.0, (0, 45, 0), "catmullrom"), (0.35, (0, -45, 0), "catmullrom"), (0.70, (0, -90, 0), "catmullrom")],
-            "scale": [(0.0, (0.0, 0.0, 0.0), "catmullrom"), (0.20, (1.1, 1.1, 1.1), "catmullrom"), (0.55, (1.2, 1.2, 1.2), "catmullrom"), (0.70, (0.0, 0.0, 0.0), "catmullrom")],
+            "rotation": [(0.0, (0, 0, 0), "linear"), (0.70, (0, -180, 0), "linear")],
+            "scale": [(0.0, (0, 0, 0), "linear"), (0.15, (1.1, 1.1, 1.1), "catmullrom"), (0.55, (1.15, 1.15, 1.15), "catmullrom"), (0.70, (0, 0, 0), "linear")],
         },
-        "laser_beam": {
-            "scale": [(0.0, (0, 0, 0), "catmullrom"), (0.70, (0, 0, 0), "catmullrom")],
-        },
+        "laser_beam": {"scale": [(0.0, (0, 0, 0), "linear"), (0.70, (0, 0, 0), "linear")]},
     })
-
-    # 3) orbit_laser (1.60s once — System Collapse orbiting shuriken firing twin lasers)
+    # 3) orbit_laser (1.60s once — f_030, f_035, f_037: twin opposing pink lasers!)
     b.add_anim("orbit_laser", 1.60, "once", {
         "root": {
-            "rotation": [(0.0, (0, 0, 0), "catmullrom"), (0.80, (0, 180, 0), "catmullrom"), (1.60, (0, 360, 0), "catmullrom")],
-            "position": [(0.0, (0, 0, 0), "catmullrom"), (0.40, (0, 4.0, 0), "catmullrom"), (1.20, (0, 3.0, 0), "catmullrom"), (1.60, (0, 0, 0), "catmullrom")],
+            "rotation": [(0.0, (0, 0, 0), "catmullrom"), (0.80, (12, 180, 0), "catmullrom"), (1.60, (0, 360, 0), "catmullrom")],
+            "position": [(0.0, (0, 0, 0), "catmullrom"), (0.40, (0, 4.0, 0), "catmullrom"), (1.20, (0, 3.0, 0), "catmullrom"), (1.60, (0, 0, 0), "linear")],
         },
-        "spin_pivot": {
-            "rotation": [(0.0, (0, 0, 0), "linear"), (1.60, (0, 1440, 0), "linear")],
-        },
-        "hud_frame": {
-            "scale": [(0.0, (0.0, 0.0, 0.0), "catmullrom"), (0.20, (1.0, 1.0, 1.0), "catmullrom"), (1.40, (1.0, 1.0, 1.0), "catmullrom"), (1.60, (0.0, 0.0, 0.0), "catmullrom")],
-        },
+        "spin_pivot": {"rotation": [(0.0, (0, 0, 0), "linear"), (1.60, (0, 1440, 0), "linear")]},
+        "hud_frame": {"scale": [(0.0, (0, 0, 0), "linear"), (1.60, (0, 0, 0), "linear")]},
         "laser_beam": {
             "scale": [
-                (0.0, (0, 0, 0), "catmullrom"),
-                (0.20, (0, 0, 0), "catmullrom"),
-                (0.30, (1.2, 1.2, 1.0), "catmullrom"),
-                (0.55, (0.25, 0.25, 0.9), "catmullrom"),
-                (0.75, (1.35, 1.35, 1.1), "catmullrom"),
-                (1.05, (0.2, 0.2, 0.8), "catmullrom"),
-                (1.25, (1.3, 1.3, 1.05), "catmullrom"),
-                (1.50, (0.0, 0.0, 0.0), "catmullrom"),
-                (1.60, (0.0, 0.0, 0.0), "catmullrom"),
+                (0.0, (0, 0, 0), "linear"),
+                (0.15, (0, 0, 0), "linear"),
+                (0.25, (1.15, 1.15, 1.15), "catmullrom"),
+                (0.60, (1.05, 0.90, 0.90), "catmullrom"),
+                (0.80, (1.25, 1.30, 1.30), "catmullrom"),
+                (1.10, (0.95, 0.85, 0.85), "catmullrom"),
+                (1.30, (1.20, 1.25, 1.25), "catmullrom"),
+                (1.50, (0.0, 0.0, 0.0), "linear"),
+                (1.60, (0.0, 0.0, 0.0), "linear"),
             ],
         },
     })
@@ -465,324 +553,361 @@ def build_shuriken_proj() -> Path:
 
 
 # ---------------------------------------------------------------------------
-# 2. nps_vfx_x_slash (Skill 1 Ricochet, Skill 7 Binary Barrage)
+# 2. nps_vfx_x_slash (f_014, f_065)
+#    4 separate razor-thin hot-pink diagonal energy lances with OPEN HOLLOW CENTER!
 # ---------------------------------------------------------------------------
 def build_x_slash() -> Path:
     b = BbModelBuilder("nps_vfx_x_slash", 128, 64)
-    d = ImageDraw.Draw(b.albedo)
-    # Tapered neon magenta slash blade (2..120, 4..26) with narrow white center spine
-    cx, cy = 61, 15
-    d.polygon([(4, 15), (61, 5), (118, 15), (61, 25)], fill=(*VIO_HI, 175))
-    d.polygon([(12, 15), (61, 8), (110, 15), (61, 22)], fill=(*MAG_HI, 240))
-    d.polygon([(22, 15), (61, 11), (100, 15), (61, 19)], fill=(*PINK_HI, 255))
-    d.polygon([(38, 15), (61, 13), (84, 15), (61, 17)], fill=(*ICE_WHITE, 255))
-    # 4-point star spark (12..40, 32..60)
-    sx, sy = 26, 46
-    d.polygon([(sx, 33), (sx + 3, sy - 3), (39, sy), (sx + 3, sy + 3), (sx, 59), (sx - 3, sy + 3), (13, sy), (sx - 3, sy - 3)], fill=(*PINK_HI, 255))
-    d.polygon([(sx, 38), (sx + 2, sy - 2), (34, sy), (sx + 2, sy + 2), (sx, 54), (sx - 2, sy + 2), (18, sy), (sx - 2, sy - 2)], fill=(*ICE_WHITE, 255))
-    # 4-point electric cyan star spark (50..78, 32..60) — replaces stray rectangular dashes
-    gx, gy = 64, 46
-    d.polygon([(gx, 34), (gx + 3, gy - 3), (76, gy), (gx + 3, gy + 3), (gx, 58), (gx - 3, gy + 3), (52, gy), (gx - 3, gy - 3)], fill=(*CYAN_HI, 255))
-    d.polygon([(gx, 39), (gx + 2, gy - 2), (71, gy), (gx + 2, gy + 2), (gx, 53), (gx - 2, gy + 2), (57, gy), (gx - 2, gy - 2)], fill=(*ICE_WHITE, 255))
+    px = b.albedo.load()
+    # Single sleek razor lance sprite (4..124, 16..48): wide glowing base near left -> razor point right
+    for x in range(4, 124):
+        t = (x - 4) / 119.0  # 0 inner .. 1 outer tip
+        # Sharp tapered lance profile (widest around t=0.22, tapering to razor point at both ends)
+        if t < 0.22:
+            hw = 0.20 + (t / 0.22) * 0.78
+        else:
+            hw = max(0.0, 0.98 * ((1.0 - (t - 0.22) / 0.78) ** 0.92))
+        for y in range(16, 48):
+            ay = abs((y - 31.5) / 15.5)
+            if ay > hw:
+                continue
+            r = ay / max(0.01, hw)
+            if r < 0.28 and 0.08 < t < 0.82:
+                col, al = ICE_WHITE, 255
+            elif r < 0.56:
+                col, al = PINK_SOFT, 245
+            elif r < 0.82:
+                col, al = MAG_HI, 235
+            else:
+                col, al = VIO_HI, 195
+            px[x, y] = (*col, al)
 
-    uv_slash = [2, 4, 120, 26]
-    uv_star = [12, 32, 40, 60]
-    uv_glitch = [50, 32, 78, 60]
-
+    uv_lance = [4, 16, 124, 48]
     b.add_bone("root", [0, 12, 0])
-    b.add_bone("slash_a", [0, 12, 0], parent="root")
-    b.add_v_plane("blade_a1", "slash_a", 0, 12, 0, 30.0, 5.5, uv_slash, rotation=[0, 0, 45])
-    b.add_h_plane("blade_a2", "slash_a", 0, 12, 0, 30.0, 3.0, uv_slash, rotation=[0, 0, 45])
 
-    b.add_bone("slash_b", [0, 12, 0], parent="root")
-    b.add_v_plane("blade_b1", "slash_b", 0, 12, 0.12, 30.0, 5.5, uv_slash, rotation=[0, 0, -45])
-    b.add_h_plane("blade_b2", "slash_b", 0, 12, 0.12, 30.0, 3.0, uv_slash, rotation=[0, 0, -45])
-
-    # Staggered star micro-shards (Wave Cascade 1-2 ticks) — child bones centered on each shard
-    b.add_bone("stars_1", [0, 12, 0], parent="root")
-    b.add_bone("star_tl_b", [-9.0, 19.0, 0.5], parent="stars_1")
-    b.add_v_plane("star_tl", "star_tl_b", -9.0, 19.0, 0.5, 5.0, 5.0, uv_star)
-    b.add_bone("star_br_b", [9.0, 5.0, -0.5], parent="stars_1")
-    b.add_v_plane("star_br", "star_br_b", 9.0, 5.0, -0.5, 4.5, 4.5, uv_star)
-
-    b.add_bone("stars_2", [0, 12, 0], parent="root")
-    b.add_bone("star_tr_b", [10.0, 18.0, 0.2], parent="stars_2")
-    b.add_v_plane("star_tr", "star_tr_b", 10.0, 18.0, 0.2, 4.0, 4.0, uv_glitch)
-    b.add_bone("star_bl_b", [-10.0, 6.0, -0.2], parent="stars_2")
-    b.add_v_plane("star_bl", "star_bl_b", -10.0, 6.0, -0.2, 4.0, 4.0, uv_glitch)
+    # 4 separate diagonal arms radiating OUT from a tight open hollow center (true X!)
+    # CCW +Z rotation: (+X, +45)->NE, (+X, -45)->SE, (-X, -45)->NW, (-X, +45)->SW
+    arm_specs = [
+        ("arm_ne", +45.0,  +1, +1),
+        ("arm_sw", +45.0,  -1, -1),
+        ("arm_nw", -45.0,  -1, +1),
+        ("arm_se", -45.0,  +1, -1),
+    ]
+    for aname, rot_z, sx, sy in arm_specs:
+        px0, py0 = sx * 2.1, 12.0 + sy * 2.1
+        b.add_bone(aname, [px0, py0, 0], parent="root")
+        uv_use = uv_lance if sx > 0 else [uv_lance[2], uv_lance[1], uv_lance[0], uv_lance[3]]
+        b.add_v_plane(f"{aname}_v", aname, px0 + sx * 8.2, py0, 0.04 if sy > 0 else -0.04,
+                      17.2, 3.4, uv_use, origin=[px0, py0, 0], rotation=[0, 0, rot_z])
+        b.add_h_plane(f"{aname}_h", aname, px0 + sx * 8.2, py0, 0.04 if sy > 0 else -0.04,
+                      17.2, 2.0, uv_use, origin=[px0, py0, 0], rotation=[0, 0, rot_z])
 
     b.add_anim("x_slash_pop", 0.35, "once", {
-        "slash_a": {
-            "scale": [(0.0, (0.05, 0.1, 1.0), "catmullrom"), (0.05, (1.35, 1.2, 1.0), "catmullrom"), (0.15, (1.15, 0.85, 1.0), "catmullrom"), (0.25, (0.82, 0.38, 1.0), "linear"), (0.35, (0.0, 0.0, 0.0), "linear")],
-            "rotation": [(0.0, (0, 0, -10), "catmullrom"), (0.35, (0, 0, 12), "catmullrom")],
+        "arm_ne": {
+            "scale": [(0.0, (0.05, 0.25, 1.0), "linear"), (0.05, (1.28, 1.15, 1.0), "catmullrom"), (0.15, (1.18, 0.95, 1.0), "catmullrom"), (0.25, (0.95, 0.42, 1.0), "linear"), (0.35, (0.0, 0.0, 0.0), "linear")],
         },
-        "slash_b": {
-            "scale": [(0.0, (0.0, 0.0, 0.0), "linear"), (0.05, (0.2, 0.2, 1.0), "catmullrom"), (0.10, (1.35, 1.25, 1.0), "catmullrom"), (0.15, (1.20, 0.95, 1.0), "catmullrom"), (0.25, (0.82, 0.38, 1.0), "linear"), (0.35, (0.0, 0.0, 0.0), "linear")],
-            "rotation": [(0.05, (0, 0, 10), "catmullrom"), (0.35, (0, 0, -14), "catmullrom")],
+        "arm_sw": {
+            "scale": [(0.0, (0.05, 0.25, 1.0), "linear"), (0.05, (1.28, 1.15, 1.0), "catmullrom"), (0.15, (1.18, 0.95, 1.0), "catmullrom"), (0.25, (0.95, 0.42, 1.0), "linear"), (0.35, (0.0, 0.0, 0.0), "linear")],
         },
-        "stars_1": {
-            "scale": [(0.0, (0, 0, 0), "linear"), (0.10, (1.3, 1.3, 1.3), "catmullrom"), (0.25, (0.65, 0.65, 0.65), "linear"), (0.30, (0.0, 0.0, 0.0), "linear")],
-            "position": [(0.0, (0, 0, 0), "catmullrom"), (0.25, (0, 3.5, 0), "catmullrom"), (0.30, (0, 4.5, 0), "linear")],
+        "arm_nw": {
+            "scale": [(0.0, (0.0, 0.0, 0.0), "linear"), (0.05, (0.25, 0.30, 1.0), "linear"), (0.10, (1.30, 1.20, 1.0), "catmullrom"), (0.15, (1.20, 1.0, 1.0), "catmullrom"), (0.25, (0.95, 0.42, 1.0), "linear"), (0.35, (0.0, 0.0, 0.0), "linear")],
         },
-        "stars_2": {
-            "scale": [(0.0, (0, 0, 0), "linear"), (0.15, (1.25, 1.25, 1.25), "catmullrom"), (0.25, (0.75, 0.75, 0.75), "linear"), (0.35, (0.0, 0.0, 0.0), "linear")],
-            "position": [(0.05, (0, 0, 0), "catmullrom"), (0.25, (2.5, -3.5, 0), "catmullrom"), (0.35, (3.5, -4.5, 0), "linear")],
+        "arm_se": {
+            "scale": [(0.0, (0.0, 0.0, 0.0), "linear"), (0.05, (0.25, 0.30, 1.0), "linear"), (0.10, (1.30, 1.20, 1.0), "catmullrom"), (0.15, (1.20, 1.0, 1.0), "catmullrom"), (0.25, (0.95, 0.42, 1.0), "linear"), (0.35, (0.0, 0.0, 0.0), "linear")],
         },
     })
     return b.save()
 
 
 # ---------------------------------------------------------------------------
-# 3. nps_vfx_lotus_tether (Skill 2 Tether, Skill 7 Binary Barrage charge)
+# 3. nps_vfx_lotus_tether (f_019, f_063)
+#    Lush 4-petal rose-pink lotus + 4 cyan diamond buds + 4 orbiting swept
+#    white-violet dart blades (4 petals <-> 4 blades! Zero gravestone crosses!)
 # ---------------------------------------------------------------------------
 def build_lotus_tether() -> Path:
-    b = BbModelBuilder("nps_vfx_lotus_tether", 128, 128)
+    b = BbModelBuilder("nps_vfx_lotus_tether", 256, 128)
     d = ImageDraw.Draw(b.albedo)
-    # Translucent lotus petal (4..48, 4..56) — alpha 75% body + bright magenta rim
-    d.polygon([(26, 4), (44, 22), (40, 50), (26, 56), (12, 50), (8, 22)], fill=(*VIO_HI, 155))
-    d.polygon([(26, 7), (40, 23), (36, 48), (26, 53), (16, 48), (12, 23)], fill=(*MAG_HI, 190))
-    d.line([(26, 6), (42, 22), (38, 49), (26, 55), (14, 49), (10, 22), (26, 6)], fill=(*PINK_HI, 255), width=2)
-    # Subtle horizontal tech scanlines
-    for sy in range(14, 48, 6):
-        d.line([(16, sy), (36, sy)], fill=(*ICE_WHITE, 120), width=1)
-    # Crescent ribbon slash (54..122, 4..34)
-    d.arc([54, 4, 122, 62], start=190, end=350, fill=(*VIO_MID, 200), width=12)
-    d.arc([56, 8, 120, 60], start=198, end=342, fill=(*MAG_HI, 240), width=7)
-    d.arc([60, 12, 116, 56], start=212, end=328, fill=(*CYAN_HI, 235), width=3)
-    d.arc([64, 14, 112, 52], start=225, end=315, fill=(*ICE_WHITE, 255), width=2)
-    # Cyber-beacon crystal pylon (4..36, 68..100) — tapered obelisk spire (NO horizontal cross-bar!)
-    d.polygon([(20, 69), (28, 82), (25, 98), (15, 98), (12, 82)], fill=(*VIO_MID, 235))
-    d.polygon([(20, 72), (25, 82), (23, 96), (17, 96), (15, 82)], fill=(*CYAN_HI, 240))
-    d.line([(20, 69), (28, 82), (25, 98), (15, 98), (12, 82), (20, 69)], fill=(*CYAN_DEEP, 255), width=2)
-    d.line([(20, 71), (20, 96)], fill=(*ICE_WHITE, 245), width=2)
-    d.polygon([(20, 68), (24, 72), (20, 76), (16, 72)], fill=(*MAG_HI, 255))
-    d.rectangle([19, 71, 21, 73], fill=(*ICE_WHITE, 255))
-    # Dark square core pad (48..84, 68..104)
-    d.rectangle([48, 68, 84, 104], fill=(32, 24, 64, 245), outline=(*CYAN_HI, 255), width=3)
-    d.polygon([(66, 76), (76, 86), (66, 96), (56, 86)], fill=(*MAG_HI, 255))
-    d.rectangle([64, 84, 68, 88], fill=(*ICE_WHITE, 255))
-    # Bright full-length tether energy beam strip (90..124, 70..82) — ZERO dark navy fade ends!
-    d.rectangle([90, 70, 124, 82], fill=(*CYAN_HI, 235))
-    d.rectangle([90, 73, 124, 79], fill=(*MAG_HI, 245))
-    d.rectangle([90, 75, 124, 77], fill=(*ICE_WHITE, 255))
+    # 1. Broad lush curved rose-pink lotus petal (4..76, 4..92)
+    draw_lotus_petal(b.albedo, (4, 4, 76, 92))
+    # 2. Dark square center chip with glowing magenta inner visor (82..118, 4..40)
+    draw_visor_hub(b.albedo, (82, 4, 118, 40))
+    # 3. Bright electric cyan diamond crystal bud (82..114, 46..78)
+    d.polygon([(98, 48), (112, 62), (98, 76), (84, 62)], fill=(*CYAN_HI, 250), outline=(*ICE_WHITE, 255))
+    d.polygon([(98, 54), (105, 62), (98, 70), (91, 62)], fill=(*ICE_WHITE, 255))
+    # 4. Swept razor white-violet energy dart blade (126..250, 6..62) — matching f_019!
+    px = b.albedo.load()
+    for x in range(126, 250):
+        t = (x - 126) / 123.0  # 0 sharp tip .. 1 swept tail
+        # Curved boomerang/arrowhead profile
+        curve_y = 32.0 + math.sin(t * math.pi) * -7.5
+        if t < 0.35:
+            hw = 0.08 + (t / 0.35) * 0.90
+        else:
+            hw = max(0.0, 0.98 * ((1.0 - (t - 0.35) / 0.65) ** 1.15))
+        for y in range(6, 62):
+            ay = abs(y - curve_y) / 24.0
+            if ay > hw:
+                continue
+            r = ay / max(0.01, hw)
+            if r < 0.35:
+                col, al = ICE_WHITE, 255
+            elif r < 0.68:
+                col, al = PINK_SOFT if t > 0.3 else AQUA_SOFT, 235
+            else:
+                col, al = VIO_HI if t > 0.25 else CYAN_HI, 210
+            px[x, y] = (*col, al)
+    # 5. Subtle floating binary glitch spark (126..150, 72..108)
+    d.line([(134, 76), (134, 96)], fill=(*PINK_HI, 235), width=3)
+    d.line([(142, 82), (142, 104)], fill=(*CYAN_HI, 220), width=3)
+    d.rectangle([132, 100, 136, 104], fill=(*ICE_WHITE, 240))
 
-    uv_petal = [4, 4, 48, 56]
-    uv_cresc = [54, 4, 122, 36]
-    uv_hud = [4, 68, 36, 100]
-    uv_pad = [48, 68, 84, 104]
-    uv_tether = [90, 70, 124, 82]
+    uv_petal = [4, 4, 76, 92]
+    uv_chip = [82, 4, 118, 40]
+    uv_bud = [82, 46, 114, 78]
+    uv_blade = [126, 6, 250, 62]
+    uv_spark = [126, 72, 150, 108]
 
-    b.add_bone("root", [0, 4, 0])
-    b.add_bone("lotus_base", [0, 2, 0], parent="root")
-    b.add_h_plane("core_pad", "lotus_base", 0, 2.0, 0, 9.5, 9.5, uv_pad)
+    b.add_bone("root", [0, 2, 0])
+    # Center glowing 4-petal lotus + dark square chip + 4 cyan diamond buds at junctions
+    b.add_bone("lotus_base", [0, 2.0, 0], parent="root")
+    b.add_h_plane("core_chip", "lotus_base", 0, 2.45, 0, 9.5, 9.5, uv_chip)
     for i, ang in enumerate((0, 90, 180, 270)):
-        b.add_h_plane(f"petal_{i}", "lotus_base", 0, 2.4 + i * 0.03, -14.0, 16.0, 22.0, uv_petal,
-                      origin=[0, 2.4, 0], rotation=[8, ang, 0])
-    # 4 inward cyber tether beams connecting outer perimeter to center hub (y=4.8, below crescents!)
-    b.add_bone("tether_links", [0, 4.8, 0], parent="root")
-    b.add_h_plane("link_n", "tether_links", 0, 4.8, -16.0, 2.6, 28.0, uv_tether, origin=[0, 4.8, 0])
-    b.add_h_plane("link_s", "tether_links", 0, 4.8, 16.0, 2.6, 28.0, uv_tether, origin=[0, 4.8, 0])
-    b.add_h_plane("link_e", "tether_links", 16.0, 4.8, 0, 28.0, 2.6, uv_tether, origin=[0, 4.8, 0])
-    b.add_h_plane("link_w", "tether_links", -16.0, 4.8, 0, 28.0, 2.6, uv_tether, origin=[0, 4.8, 0])
+        b.add_h_plane(f"petal_{i}", "lotus_base", 0, 2.15 + i * 0.04, -14.5, 22.0, 26.0, uv_petal,
+                      origin=[0, 2.15, 0], rotation=[6, ang, 0])
+    for i, ang in enumerate((45, 135, 225, 315)):
+        rad = math.radians(ang)
+        bx, bz = math.sin(rad) * -9.0, math.cos(rad) * -9.0
+        b.add_bone(f"bud_{i}", [bx, 2.8, bz], parent="lotus_base")
+        b.add_h_plane(f"bud_h_{i}", f"bud_{i}", bx, 2.8, bz, 6.2, 6.2, uv_bud, origin=[bx, 2.8, bz], rotation=[0, ang, 0])
+        b.add_v_plane(f"bud_v_{i}", f"bud_{i}", bx, 4.0, bz, 5.2, 5.2, uv_bud, origin=[bx, 2.8, bz], rotation=[0, ang, 0])
 
-    # Elevated crescents (y=13.0) floating cleanly above horizontal tether beams (zero intersection!)
-    b.add_bone("crescent_ring", [0, 13.0, 0], parent="root")
+    # 4 orbiting swept white-violet energy dart blades (matched 4 petals <-> 4 blades! f_019)
+    b.add_bone("blade_ring", [0, 9.0, 0], parent="root")
     for i, ang in enumerate((0, 90, 180, 270)):
         rad = math.radians(ang)
-        cx, cz = math.sin(rad) * -24.0, math.cos(rad) * -24.0
-        b.add_bone(f"cresc_b_{i}", [cx, 13.0, cz], parent="crescent_ring")
-        b.add_v_plane(f"crescent_{i}", f"cresc_b_{i}", cx, 13.0, cz, 26.0, 8.5, uv_cresc,
-                      origin=[cx, 13.0, cz], rotation=[18 * (1 if i % 2 == 0 else -1), ang, 10])
+        bx, bz = math.sin(rad) * -28.0, math.cos(rad) * -28.0
+        b.add_bone(f"dart_{i}", [bx, 9.5 + (i % 2) * 1.5, bz], parent="blade_ring")
+        b.add_h_plane(f"dart_h_{i}", f"dart_{i}", bx, 9.5 + (i % 2) * 1.5, bz, 26.0, 10.5, uv_blade,
+                      origin=[bx, 9.5 + (i % 2) * 1.5, bz], rotation=[16, ang, -10])
+        b.add_v_plane(f"dart_v_{i}", f"dart_{i}", bx, 9.5 + (i % 2) * 1.5, bz, 24.0, 7.2, uv_blade,
+                      origin=[bx, 9.5 + (i % 2) * 1.5, bz], rotation=[-12, ang, -10])
 
-    # 6 true 3D crossed crystal beacon pylons (2 intersecting planes each -> never 1px edge-on!)
-    b.add_bone("hud_ticks", [0, 12, 0], parent="root")
-    for i in range(6):
-        ang = i * 60
+    # 4 small floating binary sparks (f_019, f_063) — 15 bones total <= 20!
+    b.add_bone("sparks", [0, 8.0, 0], parent="root")
+    for i, ang in enumerate((45, 135, 225, 315)):
         rad = math.radians(ang)
-        cx, cy_h, cz = math.sin(rad) * -32.0, 10.5 + (i % 2) * 3.0, math.cos(rad) * -32.0
-        b.add_bone(f"hud_b_{i}", [cx, cy_h, cz], parent="hud_ticks")
-        b.add_v_plane(f"hud_{i}_a", f"hud_b_{i}", cx, cy_h, cz, 7.0, 9.5, uv_hud,
-                      origin=[cx, cy_h, cz], rotation=[0, ang, 0])
-        b.add_v_plane(f"hud_{i}_b", f"hud_b_{i}", cx, cy_h, cz, 7.0, 9.5, uv_hud,
-                      origin=[cx, cy_h, cz], rotation=[0, ang + 90, 0])
+        sx, sy, sz = math.sin(rad) * -25.0, 8.0 + (i % 2) * 4.5, math.cos(rad) * -25.0
+        b.add_bone(f"spk_{i}", [sx, sy, sz], parent="sparks")
+        b.add_v_plane(f"spk_p_{i}", f"spk_{i}", sx, sy, sz, 3.6, 5.2, uv_spark, origin=[sx, sy, sz], rotation=[0, ang, 0])
 
-    # Seamless 1.50s loop (integer rotations: +720 / -360 / +360)
+    # 1) tether_loop (1.50s seamless loop — f_019)
     b.add_anim("tether_loop", 1.50, "loop", {
         "lotus_base": {
-            "rotation": [(0.0, (0, 0, 0), "linear"), (1.50, (0, 720, 0), "linear")],
-            "scale": [(0.0, (1.0, 1.0, 1.0), "catmullrom"), (0.75, (1.10, 1.05, 1.10), "catmullrom"), (1.50, (1.0, 1.0, 1.0), "catmullrom")],
-        },
-        "tether_links": {
             "rotation": [(0.0, (0, 0, 0), "linear"), (1.50, (0, 360, 0), "linear")],
-            "scale": [(0.0, (1.15, 1.0, 1.15), "catmullrom"), (0.50, (0.75, 1.0, 0.75), "catmullrom"), (1.00, (1.05, 1.0, 1.05), "catmullrom"), (1.50, (1.15, 1.0, 1.15), "catmullrom")],
+            "scale": [(0.0, (1.0, 1.0, 1.0), "catmullrom"), (0.75, (1.08, 1.04, 1.08), "catmullrom"), (1.50, (1.0, 1.0, 1.0), "catmullrom")],
         },
-        "crescent_ring": {
-            "rotation": [(0.0, (0, 0, 0), "linear"), (1.50, (0, -360, 0), "linear")],
-            "scale": [(0.0, (1.16, 1.0, 1.16), "catmullrom"), (0.50, (0.84, 1.08, 0.84), "catmullrom"), (1.00, (1.04, 0.96, 1.04), "catmullrom"), (1.50, (1.16, 1.0, 1.16), "catmullrom")],
+        "blade_ring": {
+            "rotation": [(0.0, (0, 0, 0), "linear"), (1.50, (0, -720, 0), "linear")],
+            "scale": [(0.0, (1.06, 1.0, 1.06), "catmullrom"), (0.75, (0.90, 1.06, 0.90), "catmullrom"), (1.50, (1.06, 1.0, 1.06), "catmullrom")],
         },
-        "hud_ticks": {
+        "sparks": {
             "rotation": [(0.0, (0, 0, 0), "linear"), (1.50, (0, 360, 0), "linear")],
-            "position": [(0.0, (0, 0, 0), "catmullrom"), (0.75, (0, 2.2, 0), "catmullrom"), (1.50, (0, 0, 0), "catmullrom")],
+            "position": [(0.0, (0, 0, 0), "catmullrom"), (0.75, (0, 2.8, 0), "catmullrom"), (1.50, (0, 0, 0), "catmullrom")],
         },
     })
-
-    # Barrage charge-up (0.60s once — pure ascending pylons + converging beams lock-on cage, crescents hidden!)
+    # 2) barrage_charge (0.60s once — f_063: glowing spinning 4-petal pink lotus + cyan buds + rising binary sparks!)
     b.add_anim("barrage_charge", 0.60, "once", {
         "lotus_base": {
-            "scale": [(0.0, (0.0, 0.0, 0.0), "linear"), (0.60, (0.0, 0.0, 0.0), "linear")],
+            "rotation": [(0.0, (0, 0, 0), "catmullrom"), (0.60, (0, 540, 0), "catmullrom")],
+            "scale": [(0.0, (0.25, 1.0, 0.25), "linear"), (0.20, (1.20, 1.0, 1.20), "catmullrom"), (0.45, (1.05, 1.0, 1.05), "catmullrom"), (0.60, (0.0, 1.0, 0.0), "linear")],
         },
-        "crescent_ring": {
-            "scale": [(0.0, (0.0, 0.0, 0.0), "linear"), (0.60, (0.0, 0.0, 0.0), "linear")],
+        "blade_ring": {
+            "scale": [(0.0, (0, 0, 0), "linear"), (0.60, (0, 0, 0), "linear")],
         },
-        "tether_links": {
-            "scale": [(0.0, (0.72, 1.2, 0.72), "catmullrom"), (0.35, (0.45, 2.2, 0.45), "catmullrom"), (0.60, (0.0, 0.0, 0.0), "linear")],
-            "rotation": [(0.0, (24, 45, 24), "catmullrom"), (0.60, (0, 405, 0), "catmullrom")],
-            "position": [(0.0, (0, 12.0, 0), "catmullrom"), (0.45, (0, 24.0, 0), "catmullrom"), (0.60, (0, 28.0, 0), "linear")],
-        },
-        "hud_ticks": {
-            "scale": [(0.0, (0.85, 1.45, 0.85), "catmullrom"), (0.35, (0.55, 1.15, 0.55), "catmullrom"), (0.60, (0.0, 0.0, 0.0), "linear")],
-            "rotation": [(0.0, (0, 0, 0), "catmullrom"), (0.60, (0, 270, 0), "catmullrom")],
-            "position": [(0.0, (0, 12.0, 0), "catmullrom"), (0.45, (0, 22.0, 0), "linear")],
+        "sparks": {
+            "rotation": [(0.0, (0, 0, 0), "linear"), (0.60, (0, -360, 0), "linear")],
+            "position": [(0.0, (0, -2, 0), "linear"), (0.45, (0, 12.0, 0), "catmullrom"), (0.60, (0, 16.0, 0), "linear")],
+            "scale": [(0.0, (0.6, 0.6, 0.6), "linear"), (0.25, (1.25, 1.25, 1.25), "catmullrom"), (0.60, (0, 0, 0), "linear")],
         },
     })
     return b.save()
 
 
 # ---------------------------------------------------------------------------
-# 4. nps_vfx_vortex_cross (Skill 3 Cyber Vortex Cross)
+# 4. nps_vfx_vortex_cross (f_024, f_025)
+#    Double cyan-bordered square pad + 3-beam (1 cyan + 2 magenta) tracks
+#    + 4 HORIZONTAL spiraling cyan-magenta-white vortex cones crashing into X!
 # ---------------------------------------------------------------------------
 def build_vortex_cross() -> Path:
-    b = BbModelBuilder("nps_vfx_vortex_cross", 128, 128)
+    b = BbModelBuilder("nps_vfx_vortex_cross", 256, 128)
     d = ImageDraw.Draw(b.albedo)
-    # Cyber-grid center pad with double cyan border & glowing magenta corner nodes (no dead black void!)
-    d.rectangle([2, 2, 46, 46], fill=(32, 22, 68, 240), outline=(*CYAN_HI, 255), width=3)
-    d.rectangle([8, 8, 40, 40], fill=(44, 28, 92, 235), outline=(*AQUA_SOFT, 235), width=2)
-    d.line([(24, 10), (24, 38)], fill=(*CYAN_HI, 220), width=2)
-    d.line([(10, 24), (38, 24)], fill=(*CYAN_HI, 220), width=2)
-    d.polygon([(24, 16), (32, 24), (24, 32), (16, 24)], fill=(*MAG_HI, 240))
-    d.rectangle([22, 22, 26, 26], fill=(*ICE_WHITE, 255))
-    # Rail strip (52..76, 2..98) — central cyan beam + dual magenta outer rails
-    d.rectangle([52, 2, 76, 98], fill=(28, 22, 54, 110))
-    d.rectangle([53, 2, 57, 98], fill=(*MAG_HI, 255))
-    d.rectangle([71, 2, 75, 98], fill=(*MAG_HI, 255))
-    d.rectangle([61, 2, 67, 98], fill=(*CYAN_HI, 255))
-    d.rectangle([63, 2, 65, 98], fill=(*ICE_WHITE, 235))
-    # Plasma cone spiral wind streak (80..124, 2..78)
-    d.polygon([(102, 4), (122, 42), (112, 76), (92, 76), (82, 42)], fill=(*VIO_MID, 175))
-    d.polygon([(102, 8), (116, 40), (108, 72), (96, 72), (88, 40)], fill=(*MAG_HI, 225))
-    d.polygon([(102, 10), (108, 36), (104, 62), (100, 62), (96, 36)], fill=(*ICE_WHITE, 250))
-    d.line([(86, 46), (118, 46)], fill=(*CYAN_HI, 235), width=2)
-    # Nexus burst ring (4..52, 56..104)
-    d.ellipse([6, 58, 50, 102], outline=(*CYAN_HI, 235), width=4)
-    d.ellipse([12, 64, 44, 96], fill=(*MAG_HI, 185), outline=(*PINK_HI, 255), width=3)
-    d.ellipse([21, 73, 35, 87], fill=(*ICE_WHITE, 255))
+    # 1. Sleek dark square center pad with razor-bright DOUBLE electric cyan border (4..68, 4..68)
+    d.rectangle([4, 4, 68, 68], fill=(16, 20, 32, 245), outline=(*CYAN_HI, 255), width=4)
+    d.rectangle([11, 11, 61, 61], fill=(18, 22, 34, 245), outline=(*AQUA_SOFT, 235), width=2)
+    d.rectangle([16, 16, 56, 56], fill=(16, 18, 28, 245))
+    # 2. 3-beam laser rail track (76..108, 4..120): 2 hot magenta outer beams + 1 cyan center beam + air gaps!
+    d.rectangle([78, 4, 83, 120], fill=(*MAG_HI, 245))
+    d.rectangle([80, 4, 81, 120], fill=(*PINK_SOFT, 255))
+    d.rectangle([89, 4, 95, 120], fill=(*CYAN_HI, 255))
+    d.rectangle([91, 4, 93, 120], fill=(*ICE_WHITE, 255))
+    d.rectangle([101, 4, 106, 120], fill=(*MAG_HI, 245))
+    d.rectangle([103, 4, 104, 120], fill=(*PINK_SOFT, 255))
+    # Subtle speed dashes flanking outer edge
+    d.rectangle([75, 22, 77, 74], fill=(*PINK_HI, 175))
+    d.rectangle([107, 40, 109, 98], fill=(*PINK_HI, 175))
 
-    uv_pad = [2, 2, 46, 46]
-    uv_rail = [52, 2, 76, 98]
-    uv_cone = [80, 2, 124, 78]
-    uv_burst = [4, 56, 52, 104]
+    # 3. Horizontal sleek plasma wind-stream cone (116..248, 4..78) — f_025 (NO plaid checkerboard!)
+    px = b.albedo.load()
+    for x in range(116, 248):
+        t = (x - 116) / 131.0  # 0 wide billowing tail .. 1 sharp converging nose
+        hw = max(0.0, (1.0 - t ** 1.05) * 0.94)
+        for y in range(4, 78):
+            norm_y = (y - 41.0) / 36.0
+            ay = abs(norm_y)
+            if ay > hw:
+                continue
+            r = ay / max(0.01, hw)
+            # Smooth longitudinal plasma strands with gentle spiral wave along the cone length
+            wave = math.sin(norm_y * 7.5 + t * 5.2)
+            # Tapered wispy streaks near edges, bright solid plasma core
+            if r < 0.24:
+                col, al = ICE_WHITE, 245
+            elif r < 0.50:
+                if wave > 0.15:
+                    col, al = AQUA_SOFT, 235
+                elif wave < -0.20:
+                    col, al = PINK_SOFT, 230
+                else:
+                    col, al = MAG_HI, 175
+            elif r < 0.80:
+                if wave > 0.25:
+                    col, al = CYAN_HI, 220
+                elif wave < -0.10:
+                    col, al = MAG_HI, 200
+                else:
+                    continue  # airy transparent wind gap between ribbons!
+            else:
+                if wave > 0.35:
+                    col, al = CYAN_HI, 165
+                elif wave < -0.35:
+                    col, al = VIO_HI, 155
+                else:
+                    continue
+            # Soft feather fade at very back edge of wide tail
+            tail_fade = min(1.0, t / 0.18)
+            px[x, y] = (*col, int(al * (0.35 + 0.65 * tail_fade)))
+
+    # 4. Horizontal X-vortex crash ring (116..180, 82..124) -> concentric glowing cyan/magenta plasma disc
+    d.ellipse([120, 82, 176, 124], outline=(*CYAN_HI, 240), width=5)
+    d.ellipse([128, 88, 168, 118], fill=(*MAG_HI, 175), outline=(*PINK_SOFT, 255), width=3)
+    d.ellipse([138, 95, 158, 111], fill=(*ICE_WHITE, 245))
+    # 5. Small magenta outer tip glitch spark (190..222, 86..118)
+    d.line([(206, 90), (206, 114)], fill=(*MAG_HI, 255), width=4)
+    d.line([(194, 102), (218, 102)], fill=(*PINK_SOFT, 255), width=3)
+    # 6. Symmetric double-pointed horizontal X-burst ribbon (4..72, 76..122 — unused atlas space!)
+    for x in range(4, 72):
+        u = abs((x - 37.5) / 33.5)  # 0 center .. 1 razor tips at BOTH ends
+        hw = max(0.0, (1.0 - u ** 1.15) * 0.92)
+        for y in range(76, 122):
+            ny = (y - 98.5) / 22.5
+            ay = abs(ny)
+            if ay > hw:
+                continue
+            r = ay / max(0.01, hw)
+            wave = math.sin(ny * 6.0 + u * 4.0)
+            if r < 0.25:
+                col, al = ICE_WHITE, 245
+            elif r < 0.56:
+                col, al = (PINK_SOFT if wave >= 0 else AQUA_SOFT), 230
+            elif r < 0.85:
+                col, al = (MAG_HI if wave < 0.15 else CYAN_HI), 205
+            else:
+                col, al = CYAN_HI, 155
+            px[x, y] = (*col, al)
+
+    uv_pad = [4, 4, 68, 68]
+    uv_rail = [76, 4, 108, 120]
+    uv_cone = [116, 4, 248, 78]
+    uv_crash = [116, 82, 180, 124]
+    uv_tip = [190, 86, 222, 118]
+    uv_burst = [4, 76, 72, 122]
 
     b.add_bone("root", [0, 1, 0])
     b.add_bone("pad_bone", [0, 1.0, 0], parent="root")
-    b.add_h_plane("center_pad", "pad_bone", 0, 1.0, 0, 16.0, 16.0, uv_pad)
+    b.add_h_plane("center_pad", "pad_bone", 0, 1.0, 0, 22.0, 22.0, uv_pad)
 
-    # Radial directions: (name, ux, uz, scale_axis, rot_y)
-    # Use uniform horizontal min_scale (0,1,0) so rails stay slim & attached to center_pad (never detached fat stubs!)
     dirs = [
-        ("n",  0, -1, (0.0, 1.0, 0.0), 0),
-        ("s",  0,  1, (0.0, 1.0, 0.0), 180),
-        ("e",  1,  0, (0.0, 1.0, 0.0), 270),
-        ("w", -1,  0, (0.0, 1.0, 0.0), 90),
+        ("n",  0, -1, 0),
+        ("s",  0,  1, 180),
+        ("e",  1,  0, 90),
+        ("w", -1,  0, 270),
     ]
-    for cname, ux, uz, min_scale, ry in dirs:
-        rx0, rz0 = ux * 8.0, uz * 8.0
-        rcx, rcz = ux * 36.0, uz * 36.0
-        rsx, rsz = (9.0, 56.0) if ux == 0 else (56.0, 9.0)
+    for cname, ux, uz, ry in dirs:
+        rx0, rz0 = ux * 11.0, uz * 11.0
+        rcx, rcz = ux * 38.0, uz * 38.0
+        rsx, rsz = (12.0, 54.0) if ux == 0 else (54.0, 12.0)
         b.add_bone(f"rail_{cname}", [rx0, 1.04, rz0], parent="root")
         b.add_h_plane(f"rail_{cname}_p", f"rail_{cname}", rcx, 1.04, rcz, rsx, rsz, uv_rail,
-                      origin=[rx0, 1.04, rz0])
-        if ux != 0:
-            el = b.elements[-1]
-            for fk in ("up", "down"):
-                el["faces"][fk]["rotation"] = 90
+                      origin=[rx0, 1.04, rz0], uv_rot=(90 if ux != 0 else 0))
 
+        # Low, sleek horizontal spiraling vortex cone flying IN along axis (NO vertical paper hat!)
         cx, cz = ux * 54.0, uz * 54.0
-        b.add_bone(f"cone_{cname}", [cx, 9.0, cz], parent="root")
-        b.add_h_plane(f"cone_{cname}_h", f"cone_{cname}", cx, 9.0, cz, 13.0, 22.0, uv_cone,
-                      origin=[cx, 9.0, cz], rotation=[0, ry, 0])
-        if ux == 0:
-            b.add_cube(f"cone_{cname}_v", f"cone_{cname}",
-                       [cx - 0.1, 2.5, cz - 11.0], [cx + 0.1, 15.5, cz + 11.0],
-                       {"east": uv_cone, "west": uv_cone}, origin=[cx, 9.0, cz])
+        b.add_bone(f"cone_{cname}", [cx, 4.8, cz], parent="root")
+        if cname == "w":
+            uv_c, hr = uv_cone, 0
+        elif cname == "e":
+            uv_c, hr = [uv_cone[2], uv_cone[1], uv_cone[0], uv_cone[3]], 0
+        elif cname == "n":
+            uv_c, hr = uv_cone, 90
         else:
-            b.add_cube(f"cone_{cname}_v", f"cone_{cname}",
-                       [cx - 11.0, 2.5, cz - 0.1], [cx + 11.0, 15.5, cz + 0.1],
-                       {"north": uv_cone, "south": uv_cone}, origin=[cx, 9.0, cz])
+            uv_c, hr = [uv_cone[2], uv_cone[1], uv_cone[0], uv_cone[3]], 90
 
-    # Anchor nexus_burst directly onto the floor hub [0, 1.2, 0] so shrinking stays locked dead-center!
-    b.add_bone("nexus_burst", [0, 1.2, 0], parent="root")
-    b.add_h_plane("burst_h", "nexus_burst", 0, 1.4, 0, 30.0, 30.0, uv_burst, origin=[0, 1.2, 0])
-    b.add_v_plane("burst_v", "nexus_burst", 0, 13.2, 0, 24.0, 24.0, uv_burst, origin=[0, 1.2, 0])
-    b.add_v_plane("burst_v2", "nexus_burst", 0, 13.2, 0, 24.0, 24.0, uv_burst, origin=[0, 1.2, 0], rotation=[0, 90, 0])
+        if ux != 0:
+            b.add_h_plane(f"cone_{cname}_h", f"cone_{cname}", cx, 4.8, cz, 34.0, 16.0, uv_c, origin=[cx, 4.8, cz], uv_rot=hr)
+            b.add_v_plane(f"cone_{cname}_v", f"cone_{cname}", cx, 4.8, cz, 34.0, 8.8, uv_c, origin=[cx, 4.8, cz])
+        else:
+            b.add_h_plane(f"cone_{cname}_h", f"cone_{cname}", cx, 4.8, cz, 16.0, 34.0, uv_c, origin=[cx, 4.8, cz], uv_rot=hr)
+            b.add_cube(f"cone_{cname}_v", f"cone_{cname}",
+                       [cx - 0.1, 0.4, cz - 17.0], [cx + 0.1, 9.2, cz + 17.0],
+                       {"east": uv_c, "west": uv_c}, origin=[cx, 4.8, cz])
+        # Small outer tip glitch spark pivoted at its own rail end (zero quadrant drift!)
+        b.add_v_plane(f"tip_{cname}", f"rail_{cname}", ux * 64.0, 3.6, uz * 64.0, 5.0, 5.0, uv_tip,
+                      origin=[ux * 64.0, 3.6, uz * 64.0], rotation=[0, ry, 0])
+
+    # Balanced horizontal X-vortex crash ring (symmetric double-pointed ribbons + disc)
+    b.add_bone("nexus_burst", [0, 2.5, 0], parent="root")
+    b.add_h_plane("crash_disc", "nexus_burst", 0, 2.0, 0, 42.0, 42.0, uv_crash, origin=[0, 2.5, 0])
+    b.add_h_plane("crash_x1", "nexus_burst", 0, 3.1, 0, 52.0, 15.0, uv_burst, origin=[0, 2.5, 0], rotation=[0, 45, 0])
+    b.add_h_plane("crash_x2", "nexus_burst", 0, 3.4, 0, 52.0, 15.0, uv_burst, origin=[0, 2.5, 0], rotation=[0, -45, 0])
 
     tracks: dict[str, Any] = {
         "pad_bone": {
-            "scale": [
-                (0.0, (0.2, 1.0, 0.2), "catmullrom"),
-                (0.15, (1.05, 1.0, 1.05), "catmullrom"),
-                (1.15, (1.0, 1.0, 1.0), "catmullrom"),
-                (1.35, (0.65, 1.0, 0.65), "linear"),
-                (1.50, (0.0, 1.0, 0.0), "linear"),
-            ],
+            "scale": [(0.0, (0.25, 1.0, 0.25), "linear"), (0.15, (1.06, 1.0, 1.06), "catmullrom"), (1.20, (1.0, 1.0, 1.0), "catmullrom"), (1.50, (0.0, 1.0, 0.0), "linear")],
         },
         "nexus_burst": {
             "scale": [
                 (0.0, (0, 0, 0), "linear"),
-                (0.80, (0, 0, 0), "linear"),
-                (0.95, (1.15, 1.20, 1.15), "catmullrom"),
-                (1.25, (1.65, 1.55, 1.65), "catmullrom"),
-                (1.45, (0.35, 0.45, 0.35), "linear"),
+                (0.75, (0, 0, 0), "linear"),
+                (0.95, (1.10, 1.10, 1.10), "catmullrom"),
+                (1.15, (1.42, 1.30, 1.42), "catmullrom"),
+                (1.40, (0.42, 0.42, 0.42), "linear"),
                 (1.50, (0.0, 0.0, 0.0), "linear"),
             ],
-            "rotation": [(0.80, (0, 0, 0), "catmullrom"), (1.50, (0, 270, 0), "catmullrom")],
-        }
+            "rotation": [(0.80, (0, 0, 0), "catmullrom"), (1.50, (0, 360, 0), "catmullrom")],
+        },
     }
-    for i, (cname, ux, uz, min_scale, ry) in enumerate(dirs):
+    for i, (cname, ux, uz, ry) in enumerate(dirs):
         dly = i * 0.05
         tracks[f"rail_{cname}"] = {
-            "scale": [
-                (0.0, min_scale, "linear"),
-                (snap20(dly + 0.25), (1.0, 1.0, 1.0), "catmullrom"),
-                (1.15, (1.0, 1.0, 1.0), "catmullrom"),
-                (1.35, (0.55, 1.0, 0.55), "linear"),
-                (1.50, min_scale, "linear"),
-            ],
-            "position": [
-                (0.0, (-ux * 6.0, 0, -uz * 6.0), "linear"),
-                (snap20(dly + 0.25), (0, 0, 0), "catmullrom"),
-                (1.15, (0, 0, 0), "catmullrom"),
-                (1.50, (-ux * 7.5, 0, -uz * 7.5), "linear"),
-            ],
+            "scale": [(0.0, (0.0, 1.0, 0.0), "linear"), (snap20(dly + 0.25), (1.0, 1.0, 1.0), "catmullrom"), (1.20, (1.0, 1.0, 1.0), "catmullrom"), (1.40, (0.45, 1.0, 0.45), "linear"), (1.50, (0.0, 1.0, 0.0), "linear")],
+            "position": [(0.0, (-ux * 8.0, 0, -uz * 8.0), "linear"), (snap20(dly + 0.25), (0, 0, 0), "catmullrom"), (1.20, (0, 0, 0), "catmullrom"), (1.50, (-ux * 10.0, 0, -uz * 10.0), "linear")],
         }
         in_x, in_z = -ux * 48.0, -uz * 48.0
         spin_rot = (0, 0, 540) if ux == 0 else (540, 0, 0)
         tracks[f"cone_{cname}"] = {
-            "position": [
-                (0.0, (0, 0, 0), "catmullrom"),
-                (0.30, (0, 0, 0), "catmullrom"),
-                (0.85, (in_x, 0, in_z), "catmullrom"),
-                (0.90, (in_x, 1.5, in_z), "linear"),
-            ],
-            "rotation": [
-                (0.30, (0, 0, 0), "catmullrom"),
-                (0.90, spin_rot, "catmullrom"),
-            ],
-            "scale": [
-                (0.0, (0, 0, 0), "linear"),
-                (0.30, (0.95, 0.95, 0.95), "catmullrom"),
-                (0.80, (1.20, 1.20, 1.20), "catmullrom"),
-                (0.90, (0.0, 0.0, 0.0), "linear"),
-            ],
+            "position": [(0.0, (0, 0, 0), "linear"), (0.25, (0, 0, 0), "catmullrom"), (0.85, (in_x, 0, in_z), "catmullrom"), (1.10, (in_x * 1.1, 0, in_z * 1.1), "linear")],
+            "rotation": [(0.25, (0, 0, 0), "catmullrom"), (0.95, spin_rot, "catmullrom")],
+            "scale": [(0.0, (0, 0, 0), "linear"), (0.25, (1.0, 1.0, 1.0), "catmullrom"), (0.85, (1.28, 1.28, 1.28), "catmullrom"), (1.10, (0.0, 0.0, 0.0), "linear")],
         }
 
     b.add_anim("cross_expand", 1.50, "once", tracks)
@@ -790,441 +915,381 @@ def build_vortex_cross() -> Path:
 
 
 # ---------------------------------------------------------------------------
-# 5. nps_vfx_collapse_domain (Skill 4 System Collapse — Ultimate)
+# 5. nps_vfx_collapse_domain (f_028..f_039)
+#    Octagonal stepped cyan arena + magenta inner disc + 2 sweeping cyan-white
+#    wave crests + crackling lightning pillar + spiral purple helix + 6 splayed
+#    diagonal razor-laser spikes (exact 20 bones <= 20!)
 # ---------------------------------------------------------------------------
 def build_collapse_domain() -> Path:
     b = BbModelBuilder("nps_vfx_collapse_domain", 256, 256)
     d = ImageDraw.Draw(b.albedo)
-
-    # Outer cyan segmented arc ring (0..128, 0..128)
-    cx, cy = 64, 64
+    # 1. Sharp 8-sided OCTAGONAL electric-cyan outer arena wireframe + segmented arcs (0..128, 0..128)
+    draw_octagon(d, 64, 64, 60, outline=(*CYAN_HI, 255), width=4)
+    draw_octagon(d, 64, 64, 54, outline=(*CYAN_DEEP, 200), width=3)
     for i in range(8):
         a0 = i * 45 + 6
         a1 = i * 45 + 39
-        d.arc([6, 6, 122, 122], start=a0, end=a1, fill=(*CYAN_HI, 255), width=10)
-        d.arc([9, 9, 119, 119], start=a0 + 2, end=a1 - 2, fill=(*AQUA_SOFT, 235), width=4)
-    # Mid translucent violet disc + inner notched magenta ring (128..256, 0..128)
-    mx, my = 192, 64
-    d.ellipse([134, 6, 250, 122], fill=(*VIO_HI, 120), outline=(*CYAN_DEEP, 200), width=4)
-    d.ellipse([150, 22, 234, 106], fill=(*VIO_DEEP, 155), outline=(*MAG_HI, 240), width=12)
-    for i in range(12):
-        ang = math.radians(i * 30)
-        x0, y0 = mx + math.cos(ang) * 34, my + math.sin(ang) * 34
-        x1, y1 = mx + math.cos(ang) * 44, my + math.sin(ang) * 44
-        d.line([(x0, y0), (x1, y1)], fill=(*DARK_BG, 240), width=3)
-    d.ellipse([172, 44, 212, 84], fill=(*DARK_BG, 230), outline=(*PINK_HI, 255), width=3)
+        d.arc([14, 14, 114, 114], start=a0, end=a1, fill=(*CYAN_HI, 255), width=7)
+        d.arc([17, 17, 111, 111], start=a0 + 3, end=a1 - 3, fill=(*AQUA_SOFT, 240), width=3)
 
-    # Futuristic cyber HUD holo-shield frame (4..120, 136..196) — ZERO horizontal bench slats!
-    d.rectangle([8, 140, 116, 192], fill=(*VIO_DEEP, 115))
-    # Corner L-brackets in electric cyan
-    for (cx0, cy0, sx, sy) in [(6, 138, 1, 1), (118, 138, -1, 1), (6, 194, 1, -1), (118, 194, -1, -1)]:
-        d.line([(cx0, cy0), (cx0 + sx * 22, cy0)], fill=(*CYAN_HI, 255), width=4)
-        d.line([(cx0, cy0), (cx0, cy0 + sy * 16)], fill=(*CYAN_HI, 255), width=4)
-    # Diagonal inner chevron accents
-    d.line([(20, 152), (38, 166), (20, 180)], fill=(*AQUA_SOFT, 215), width=4)
-    d.line([(104, 152), (86, 166), (104, 180)], fill=(*AQUA_SOFT, 215), width=4)
-    # Central vertical glowing prism emblem
-    d.polygon([(62, 144), (76, 166), (62, 188), (48, 166)], fill=(*MAG_HI, 215), outline=(*CYAN_HI, 255))
-    d.polygon([(62, 152), (69, 166), (62, 180), (55, 166)], fill=(*PINK_HI, 245))
-    d.line([(62, 148), (62, 184)], fill=(*ICE_WHITE, 255), width=2)
+    # 2. Inner translucent violet-magenta circular disc + solid notched hot-pink core ring (128..256, 0..128)
+    d.ellipse([134, 6, 250, 122], fill=(*MAG_DEEP, 130), outline=(*CYAN_HI, 210), width=3)
+    d.ellipse([152, 24, 232, 104], fill=(*VIO_DEEP, 165), outline=(*MAG_HI, 245), width=11)
+    d.ellipse([168, 40, 216, 88], fill=(12, 10, 22, 235), outline=(*PINK_HI, 255), width=5)
 
-    # Crystal spire texture (132..172, 136..244) — translucent violet body + sharp cyan/pink edges
-    d.polygon([(152, 138), (170, 242), (134, 242)], fill=(*VIO_MID, 185))
-    d.line([(152, 138), (170, 242)], fill=(*CYAN_HI, 255), width=3)
-    d.line([(152, 138), (134, 242)], fill=(*MAG_HI, 255), width=3)
-    d.line([(152, 142), (152, 238)], fill=(*ICE_WHITE, 230), width=2)
+    # 3. Sweeping organic curved cyan-white plasma wave crest (4..122, 134..194) — NO rectangular HUD!
+    px = b.albedo.load()
+    for x in range(4, 122):
+        t = (x - 4) / 117.0
+        # Sweeping rising wave arc hugging the arena curve
+        cy = 186.0 - math.sin(t * math.pi) * 44.0
+        thick = math.sin(t * math.pi) * 18.0
+        for y in range(134, 194):
+            dy = abs(y - cy)
+            if dy > thick:
+                continue
+            r = dy / max(0.01, thick)
+            if r < 0.28:
+                col, al = ICE_WHITE, 235
+            elif r < 0.65:
+                col, al = AQUA_SOFT, 215
+            else:
+                col, al = CYAN_HI, 175
+            px[x, y] = (*col, al)
 
-    # Vertical lightning beam (180..212, 136..244) with tapered lance top & deep violet edge rim for Day/Snow!
-    for by in range(136, 245):
-        t_top = min(1.0, max(0.0, (by - 136) / 32.0))
-        hw_rim = int(round(16 * (0.20 + 0.80 * t_top)))
-        hw_out = max(1, hw_rim - 2)
-        hw_mid = max(1, int(round(10 * (0.18 + 0.82 * t_top))))
-        hw_core = int(round(3 * (0.35 + 0.65 * t_top)))
-        a_rim = int(round(235 * (0.35 + 0.65 * t_top)))
-        a_out = int(round(190 * (0.3 + 0.7 * t_top)))
-        a_mid = int(round(240 * (0.25 + 0.75 * t_top)))
-        a_core = int(round(255 * (0.2 + 0.8 * t_top)))
-        d.line([(196 - hw_rim, by), (196 + hw_rim, by)], fill=(*VIO_DEEP, a_rim))
-        d.line([(196 - hw_out, by), (196 + hw_out, by)], fill=(*MAG_DEEP, a_out))
-        d.line([(196 - hw_mid, by), (196 + hw_mid, by)], fill=(*PINK_HI, a_mid))
-        if hw_core > 0:
-            d.line([(196 - hw_core, by), (196 + hw_core, by)], fill=(*ICE_WHITE, a_core))
+    # 4. Razor-sharp diagonal laser spike (132..168, 134..246)
+    d.polygon([(150, 136), (164, 244), (136, 244)], fill=(*VIO_HI, 195))
+    d.polygon([(150, 140), (158, 242), (142, 242)], fill=(*MAG_HI, 245))
+    d.line([(150, 136), (164, 244)], fill=(*CYAN_HI, 255), width=2)
+    d.line([(150, 136), (136, 244)], fill=(*PINK_SOFT, 255), width=2)
+    d.line([(150, 138), (150, 242)], fill=(*ICE_WHITE, 255), width=2)
 
-    # Glitch glyph tile (220..250, 136..166)
-    d.line([(224, 140), (246, 140), (246, 160)], fill=(*MAG_HI, 255), width=4)
-    d.line([(224, 154), (236, 154)], fill=(*CYAN_HI, 255), width=3)
+    # 5. Crackling jagged vertical lightning pillar (174..216, 134..246) with deep violet rim for Day/Snow!
+    pts_l = [(195, 136), (188, 158), (200, 176), (186, 196), (201, 218), (194, 244)]
+    d.line(pts_l, fill=(*VIO_DEEP, 235), width=18)
+    d.line(pts_l, fill=(*MAG_HI, 240), width=12)
+    d.line(pts_l, fill=(*PINK_HI, 255), width=7)
+    d.line(pts_l, fill=(*ICE_WHITE, 255), width=3)
 
-    # Corrupted core cube (220..250, 174..204)
-    d.rectangle([220, 174, 250, 204], fill=(*DARK_BG, 250), outline=(*VIO_HI, 255), width=4)
-    d.rectangle([228, 182, 242, 196], fill=(*MAG_HI, 255))
+    # 6. Coiling purple-magenta spiral helix ribbon (220..252, 134..246)
+    pts_h = [(236 + math.sin(i * 0.45) * 12, 136 + i * 4.5) for i in range(25)]
+    d.line(pts_h, fill=(*VIO_HI, 215), width=8)
+    d.line(pts_h, fill=(*MAG_HI, 245), width=4)
+    d.line(pts_h, fill=(*PINK_SOFT, 255), width=1)
 
-    # Expanding horizontal shockwave ring (2..54, 200..252)
-    d.ellipse([4, 202, 52, 250], outline=(*CYAN_HI, 235), width=6)
-    d.ellipse([8, 206, 48, 246], outline=(*MAG_HI, 240), width=4)
-    d.ellipse([12, 210, 44, 242], outline=(*ICE_WHITE, 230), width=2)
+    # 7. Expanding horizontal shockwave ring (4..54, 198..248)
+    d.ellipse([6, 200, 52, 246], outline=(*CYAN_HI, 240), width=6)
+    d.ellipse([11, 205, 47, 241], outline=(*MAG_HI, 240), width=4)
+    d.ellipse([16, 210, 42, 236], outline=(*ICE_WHITE, 230), width=2)
+
+    # 8. Small glitch shard tile (62..96, 204..238)
+    d.line([(66, 208), (92, 208), (92, 230)], fill=(*CYAN_HI, 255), width=4)
+    d.line([(66, 224), (80, 224)], fill=(*MAG_HI, 255), width=3)
 
     uv_outer = [0, 0, 128, 128]
     uv_mid = [128, 0, 256, 128]
-    uv_wave = [4, 136, 120, 196]
-    uv_spire = [132, 136, 172, 244]
-    uv_beam = [180, 136, 212, 244]
-    uv_glyph = [220, 136, 250, 166]
-    uv_core = [220, 174, 250, 204]
-    uv_shock = [2, 200, 54, 252]
+    uv_wave = [4, 134, 122, 194]
+    uv_spire = [132, 134, 168, 246]
+    uv_beam = [174, 134, 216, 246]
+    uv_helix = [220, 134, 252, 246]
+    uv_shock = [4, 198, 54, 248]
+    uv_glyph = [62, 204, 96, 238]
 
     b.add_bone("root", [0, 0, 0])
-    # 3 concentric rings offset strictly on Y (0.02 / 0.05 / 0.08 -> converted cleanly to world u)
+    # 1. Octagonal outer arena
     b.add_bone("ring_outer", [0, 0.4, 0], parent="root")
     b.add_h_plane("ring_outer_p", "ring_outer", 0, 0.4, 0, 128.0, 128.0, uv_outer)
-
+    # 2. Inner violet-magenta disc
     b.add_bone("ring_mid", [0, 0.9, 0], parent="root")
-    b.add_h_plane("ring_mid_p", "ring_mid", 0, 0.9, 0, 96.0, 96.0, uv_mid)
-
-    # 20th bone exact (<= 20): expanding cyan-magenta horizontal shockwave ring at overload
+    b.add_h_plane("ring_mid_p", "ring_mid", 0, 0.9, 0, 92.0, 92.0, uv_mid)
+    # 3. Shockwave ring
     b.add_bone("shockwave", [0, 1.4, 0], parent="root")
     b.add_h_plane("shockwave_p", "shockwave", 0, 1.4, 0, 118.0, 118.0, uv_shock)
-
-    b.add_bone("corrupted_core", [0, 14, 0], parent="root")
-    b.add_all_faces_cube("core_cube", "corrupted_core", [-7, 7, -7], [7, 21, 7], uv_core, rotation=[15, 45, 15], origin=[0, 14, 0])
-
-    # 2 orbiting curved cyan hologram wave shields (child bones rooted at each shield)
-    b.add_bone("wave_arcs", [0, 14, 0], parent="root")
-    for side_i, ang in enumerate((0, 180)):
-        rad = math.radians(ang)
-        wz = math.cos(rad) * -56.0
-        b.add_bone(f"wave_b_{side_i}", [0, 14.0, wz], parent="wave_arcs")
-        b.add_h_plane(f"wave_arc_{side_i}_a", f"wave_b_{side_i}", 0, 10.0, wz, 48.0, 18.0, uv_wave,
-                      origin=[0, 14.0, wz], rotation=[22, ang, 0])
-        b.add_v_plane(f"wave_arc_{side_i}_b", f"wave_b_{side_i}", 0, 18.0, wz, 44.0, 16.0, uv_wave,
-                      origin=[0, 14.0, wz], rotation=[-12, ang, 0])
-
-    # 6 Wave-Cascade crystal spires
-    for i in range(6):
-        ang = i * 60
-        rad = 14.0 if i % 2 == 0 else 24.0
-        px = math.cos(math.radians(ang)) * rad
-        pz = math.sin(math.radians(ang)) * rad
-        b.add_bone(f"spire_{i}", [px, 0.8, pz], parent="root")
-        b.add_v_plane(f"spire_{i}_a", f"spire_{i}", px, 28.0, pz, 10.0, 54.0, uv_spire,
-                      origin=[px, 0.8, pz], rotation=[8 if i % 2 == 0 else -10, ang, 10 if i % 2 == 0 else -8])
-        b.add_v_plane(f"spire_{i}_b", f"spire_{i}", px, 28.0, pz, 10.0, 54.0, uv_spire,
-                      origin=[px, 0.8, pz], rotation=[8 if i % 2 == 0 else -10, ang + 90, 10 if i % 2 == 0 else -8])
-
-    # Central vertical overload beam (widened to 14u for dramatic Ult silhouette)
+    # 4. 2 Sweeping curved cyan-white plasma wave crests hugging the inner disc
+    b.add_bone("wave_arcs", [0, 12, 0], parent="root")
+    for si, ang in enumerate((0, 180)):
+        wz = math.cos(math.radians(ang)) * -44.0
+        b.add_bone(f"wave_b_{si}", [0, 10.0, wz], parent="wave_arcs")
+        b.add_v_plane(f"wave_{si}_v", f"wave_b_{si}", 0, 10.0, wz, 58.0, 22.0, uv_wave,
+                      origin=[0, 10.0, wz], rotation=[18, ang, 0])
+        b.add_h_plane(f"wave_{si}_h", f"wave_b_{si}", 0, 6.0, wz, 54.0, 20.0, uv_wave,
+                      origin=[0, 10.0, wz], rotation=[0, ang, 0])
+    # 5. Crackling vertical lightning pillar (NO dark clipping cube!)
     b.add_bone("center_beam", [0, 1.0, 0], parent="root")
-    b.add_v_plane("beam_a", "center_beam", 0, 56.0, 0, 14.0, 112.0, uv_beam, origin=[0, 1, 0])
-    b.add_v_plane("beam_b", "center_beam", 0, 56.0, 0, 14.0, 112.0, uv_beam, origin=[0, 1, 0], rotation=[0, 90, 0])
-
-    # 4 floating magenta glitch glyphs (keeps total rig at 20 bones exact <= 20)
-    b.add_bone("glyphs", [0, 26, 0], parent="root")
+    b.add_v_plane("beam_a", "center_beam", 0, 56.0, 0, 16.0, 112.0, uv_beam, origin=[0, 1.0, 0])
+    b.add_v_plane("beam_b", "center_beam", 0, 56.0, 0, 16.0, 112.0, uv_beam, origin=[0, 1.0, 0], rotation=[0, 90, 0])
+    # 6. Coiling purple-magenta spiral ribbon helix (f_036!)
+    b.add_bone("helix", [0, 2.0, 0], parent="root")
+    b.add_v_plane("helix_a", "helix", 0, 46.0, 0, 22.0, 88.0, uv_helix, origin=[0, 2.0, 0])
+    b.add_v_plane("helix_b", "helix", 0, 46.0, 0, 22.0, 88.0, uv_helix, origin=[0, 2.0, 0], rotation=[0, 90, 0])
+    # 7. 6 Dramatic splayed diagonal razor-laser spikes (28°–55° outward diagonals! f_028, f_035, f_039)
+    spire_tilts = [(34, 0, -28), (-32, 60, 30), (42, 120, 26), (-38, 180, -36), (30, 240, 40), (-44, 300, -24)]
+    for i, (rx, ry, rz) in enumerate(spire_tilts):
+        rad = math.radians(i * 60)
+        px, pz = math.cos(rad) * 14.0, math.sin(rad) * 14.0
+        b.add_bone(f"spire_{i}", [px, 1.2, pz], parent="root", rotation=[rx, ry, rz])
+        b.add_v_plane(f"spire_{i}_a", f"spire_{i}", px, 38.0, pz, 7.5, 74.0, uv_spire, origin=[px, 1.2, pz])
+        b.add_v_plane(f"spire_{i}_b", f"spire_{i}", px, 38.0, pz, 7.5, 74.0, uv_spire, origin=[px, 1.2, pz], rotation=[0, 90, 0])
+    # 8. 4 floating glitch shards (EXACTLY 20 bones total <= 20!)
+    b.add_bone("glyphs", [0, 24, 0], parent="root")
     for i in range(4):
         ang = math.radians(i * 90 + 35)
-        gx, gy_g, gz = math.cos(ang) * 44.0, 24.0 + (i % 2) * 14.0, math.sin(ang) * 44.0
-        b.add_bone(f"glyph_b_{i}", [gx, gy_g, gz], parent="glyphs")
-        b.add_v_plane(f"glyph_{i}", f"glyph_b_{i}", gx, gy_g, gz,
-                      8.5, 8.5, uv_glyph, origin=[gx, gy_g, gz], rotation=[0, i * 90, 0])
+        gx, gy, gz = math.cos(ang) * 44.0, 22.0 + (i % 2) * 14.0, math.sin(ang) * 44.0
+        b.add_bone(f"glyph_b_{i}", [gx, gy, gz], parent="glyphs")
+        b.add_v_plane(f"glyph_{i}", f"glyph_b_{i}", gx, gy, gz, 8.0, 8.0, uv_glyph, origin=[gx, gy, gz], rotation=[0, i * 90, 0])
 
     tracks: dict[str, Any] = {
         "ring_outer": {
-            "scale": [
-                (0.0, (0.05, 1.0, 0.05), "catmullrom"),
-                (0.35, (1.05, 1.0, 1.05), "catmullrom"),
-                (2.90, (1.0, 1.0, 1.0), "catmullrom"),
-                (3.30, (0.58, 1.0, 0.58), "linear"),
-                (3.60, (0.18, 1.0, 0.18), "linear"),
-                (3.80, (0.0, 1.0, 0.0), "linear"),
-            ],
-            "rotation": [(0.0, (0, 0, 0), "linear"), (3.80, (0, 360, 0), "linear")],
+            "scale": [(0.0, (0.05, 1.0, 0.05), "linear"), (0.35, (1.04, 1.0, 1.04), "catmullrom"), (2.90, (1.0, 1.0, 1.0), "catmullrom"), (3.35, (0.52, 1.0, 0.52), "linear"), (3.60, (0.18, 1.0, 0.18), "linear"), (3.80, (0.0, 1.0, 0.0), "linear")],
+            "rotation": [(0.0, (0, 0, 0), "linear"), (3.80, (0, 180, 0), "linear")],
         },
         "ring_mid": {
-            "scale": [
-                (0.0, (0.0, 1.0, 0.0), "linear"),
-                (0.45, (1.0, 1.0, 1.0), "catmullrom"),
-                (2.85, (1.05, 1.0, 1.05), "catmullrom"),
-                (3.20, (0.48, 1.0, 0.48), "linear"),
-                (3.45, (0.0, 1.0, 0.0), "linear"),
-                (3.80, (0.0, 1.0, 0.0), "linear"),
-            ],
-            "rotation": [(0.0, (0, 0, 0), "linear"), (3.80, (0, -720, 0), "linear")],
+            "scale": [(0.0, (0.0, 1.0, 0.0), "linear"), (0.45, (1.0, 1.0, 1.0), "catmullrom"), (2.85, (1.05, 1.0, 1.05), "catmullrom"), (3.25, (0.45, 1.0, 0.45), "linear"), (3.50, (0.0, 1.0, 0.0), "linear")],
+            "rotation": [(0.0, (0, 0, 0), "linear"), (3.80, (0, -540, 0), "linear")],
         },
         "shockwave": {
-            "scale": [
-                (0.0, (0.0, 1.0, 0.0), "linear"),
-                (2.15, (0.0, 1.0, 0.0), "linear"),
-                (2.25, (0.35, 1.0, 0.35), "catmullrom"),
-                (2.55, (1.15, 1.0, 1.15), "catmullrom"),
-                (2.80, (1.35, 1.0, 1.35), "catmullrom"),
-                (3.15, (0.0, 1.0, 0.0), "linear"),
-                (3.80, (0.0, 1.0, 0.0), "linear"),
-            ],
-            "position": [
-                (0.0, (0, 0, 0), "linear"),
-                (2.20, (0, 0, 0), "linear"),
-                (2.80, (0, 8.0, 0), "catmullrom"),
-                (3.15, (0, 14.0, 0), "linear"),
-            ],
-            "rotation": [(2.20, (0, 0, 0), "linear"), (2.80, (0, 180, 0), "linear")],
-        },
-        "corrupted_core": {
-            "scale": [(0.0, (0, 0, 0), "linear"), (0.50, (1.1, 1.1, 1.1), "catmullrom"), (2.30, (1.45, 1.45, 1.45), "catmullrom"), (3.00, (0.2, 0.2, 0.2), "linear"), (3.80, (0, 0, 0), "linear")],
-            "rotation": [(0.0, (0, 0, 0), "catmullrom"), (1.90, (180, 360, 90), "catmullrom"), (3.80, (360, 720, 180), "catmullrom")],
-            "position": [(0.0, (0, 0, 0), "catmullrom"), (1.80, (0, 12, 0), "catmullrom"), (2.40, (0, 18, 0), "catmullrom"), (3.80, (0, 0, 0), "linear")],
+            "scale": [(0.0, (0, 1, 0), "linear"), (2.15, (0, 1, 0), "linear"), (2.30, (0.45, 1, 0.45), "catmullrom"), (2.65, (1.35, 1, 1.35), "catmullrom"), (3.15, (0, 1, 0), "linear")],
+            "position": [(2.15, (0, 0, 0), "linear"), (2.65, (0, 7.0, 0), "catmullrom"), (3.15, (0, 14.0, 0), "linear")],
         },
         "wave_arcs": {
-            "scale": [
-                (0.0, (0, 0, 0), "linear"),
-                (0.50, (1.0, 1.0, 1.0), "catmullrom"),
-                (2.90, (1.0, 1.0, 1.0), "catmullrom"),
-                (3.25, (0.48, 0.48, 0.48), "linear"),
-                (3.45, (0, 0, 0), "linear"),
-                (3.80, (0, 0, 0), "linear"),
-            ],
-            "rotation": [(0.0, (0, 0, 0), "catmullrom"), (1.90, (0, 420, 0), "catmullrom"), (3.80, (0, 840, 0), "catmullrom")],
+            "scale": [(0.0, (0, 0, 0), "linear"), (0.45, (1.0, 1.0, 1.0), "catmullrom"), (2.90, (1.0, 1.0, 1.0), "catmullrom"), (3.45, (0, 0, 0), "linear")],
+            "rotation": [(0.0, (0, 0, 0), "linear"), (3.80, (0, 720, 0), "linear")],
         },
         "center_beam": {
-            "scale": [
-                (0.0, (0, 0, 0), "linear"),
-                (2.15, (0, 0, 0), "linear"),
-                (2.30, (1.65, 1.35, 1.65), "catmullrom"),
-                (2.60, (1.15, 1.25, 1.15), "catmullrom"),
-                (3.10, (0.45, 1.1, 0.45), "linear"),
-                (3.50, (0, 0, 0), "linear"),
-                (3.80, (0, 0, 0), "linear"),
-            ],
+            "scale": [(0.0, (0, 0, 0), "linear"), (2.05, (0, 0, 0), "linear"), (2.25, (1.55, 1.35, 1.55), "catmullrom"), (2.65, (1.20, 1.25, 1.20), "catmullrom"), (3.15, (0.45, 1.05, 0.45), "linear"), (3.50, (0, 0, 0), "linear")],
+        },
+        "helix": {
+            "scale": [(0.0, (0, 0, 0), "linear"), (1.60, (0, 0, 0), "linear"), (2.00, (1.0, 0.6, 1.0), "catmullrom"), (2.55, (1.25, 1.30, 1.25), "catmullrom"), (3.20, (0.35, 0.85, 0.35), "linear"), (3.50, (0, 0, 0), "linear")],
+            "rotation": [(1.60, (0, 0, 0), "linear"), (3.50, (0, 1080, 0), "linear")],
         },
         "glyphs": {
-            "scale": [(0.0, (0, 0, 0), "linear"), (0.80, (1.0, 1.0, 1.0), "catmullrom"), (2.40, (1.35, 1.35, 1.35), "catmullrom"), (3.45, (0.28, 0.28, 0.28), "linear"), (3.60, (0.14, 0.14, 0.14), "linear"), (3.80, (0, 0, 0), "linear")],
+            "scale": [(0.0, (0, 0, 0), "linear"), (0.75, (1.0, 1.0, 1.0), "catmullrom"), (2.50, (1.30, 1.30, 1.30), "catmullrom"), (3.60, (0.16, 0.16, 0.16), "linear"), (3.80, (0, 0, 0), "linear")],
             "rotation": [(0.0, (0, 0, 0), "linear"), (3.80, (0, -360, 0), "linear")],
-            "position": [(0.0, (0, 0, 0), "catmullrom"), (2.30, (0, 6, 0), "catmullrom"), (3.60, (0, 4, 0), "linear"), (3.80, (0, 2, 0), "linear")],
+            "position": [(0.0, (0, 0, 0), "catmullrom"), (2.35, (0, 6, 0), "catmullrom"), (3.60, (0, 4, 0), "linear")],
         },
     }
-    # Wave Cascade spires firing around t=2.20s -> 2.45s
     for i in range(6):
-        st = snap20(2.15 + i * 0.05)
+        st = snap20(2.00 + i * 0.05)
         pk = snap20(st + 0.15)
         tracks[f"spire_{i}"] = {
-            "scale": [
-                (0.0, (0, 0, 0), "linear"),
-                (st, (0.1, 0.0, 0.1), "linear"),
-                (pk, (1.25, 1.4 + (i % 2) * 0.35, 1.25), "catmullrom"),
-                (3.10, (0.85, 0.95, 0.85), "catmullrom"),
-                (3.55, (0.15, 0.15, 0.15), "linear"),
-                (3.65, (0.0, 0.0, 0.0), "linear"),
-            ],
+            "scale": [(0.0, (0, 0, 0), "linear"), (st, (0.15, 0.0, 0.15), "linear"), (pk, (1.15, 1.30 + (i % 2) * 0.25, 1.15), "catmullrom"), (3.10, (0.85, 0.90, 0.85), "catmullrom"), (3.55, (0.12, 0.12, 0.12), "linear"), (3.65, (0, 0, 0), "linear")],
         }
-
     b.add_anim("collapse_full", 3.80, "once", tracks)
     return b.save()
 
 
 # ---------------------------------------------------------------------------
-# 6. nps_vfx_ground_crack (Skill 4 Phase 4 Aftermath)
+# 6. nps_vfx_ground_crack (Tapered branching lightning cracks — zero PCB squares!)
 # ---------------------------------------------------------------------------
 def build_ground_crack() -> Path:
     b = BbModelBuilder("nps_vfx_ground_crack", 128, 128)
     d = ImageDraw.Draw(b.albedo)
-    # Branching neon magenta + electric cyan ground lightning cracks radiating from center
+    def draw_tapered_branch(pts: list[tuple[float, float]], w_start: float, outer_c, mid_c, core_c) -> None:
+        n = len(pts) - 1
+        for i in range(n):
+            t0, t1 = i / max(1, n), (i + 1) / max(1, n)
+            w = max(1, int(round(w_start * (1.0 - t0 * 0.82))))
+            d.line([pts[i], pts[i + 1]], fill=(*outer_c, 200), width=w + 2)
+            d.line([pts[i], pts[i + 1]], fill=(*mid_c, 245), width=w)
+            if t0 < 0.72:
+                d.line([pts[i], pts[i + 1]], fill=(*core_c, 255), width=max(1, w - 2))
+
     branches = [
-        [(64, 64), (56, 48), (62, 34), (50, 16), (46, 6)],
-        [(64, 64), (78, 52), (96, 44), (112, 24)],
-        [(64, 64), (82, 70), (104, 80), (120, 96)],
-        [(64, 64), (66, 84), (58, 102), (62, 120)],
-        [(64, 64), (48, 76), (30, 88), (12, 106)],
-        [(64, 64), (42, 58), (22, 46), (8, 32)],
-        # Secondary forks
-        [(56, 48), (44, 38)],
-        [(78, 52), (88, 32)],
-        [(82, 70), (96, 62)],
-        [(48, 76), (40, 98)],
-    ]
-    cyan_forks = [
-        [(64, 64), (60, 42), (48, 28)],
-        [(64, 64), (84, 58), (102, 48)],
-        [(64, 64), (74, 80), (92, 92)],
-        [(64, 64), (46, 70), (26, 68)],
-        [(56, 48), (68, 38)],
-        [(82, 70), (76, 88)],
-        [(42, 58), (32, 38)],
+        [(64, 64), (55, 48), (62, 34), (49, 17), (44, 5)],
+        [(64, 64), (79, 51), (97, 43), (112, 26), (122, 16)],
+        [(64, 64), (82, 70), (103, 79), (119, 96)],
+        [(64, 64), (66, 84), (58, 102), (62, 122)],
+        [(64, 64), (48, 76), (31, 88), (10, 108)],
+        [(64, 64), (42, 58), (23, 46), (6, 30)],
+        [(55, 48), (42, 36), (32, 22)],
+        [(79, 51), (89, 32), (96, 18)],
+        [(82, 70), (96, 60), (112, 56)],
+        [(48, 76), (39, 98), (32, 114)],
     ]
     for br in branches:
-        d.line(br, fill=(*VIO_HI, 175), width=6)
-        d.line(br, fill=(*MAG_HI, 245), width=3)
-        d.line(br, fill=(*PINK_HI, 255), width=1)
-    for cf in cyan_forks:
-        d.line(cf, fill=(*CYAN_DEEP, 190), width=4)
-        d.line(cf, fill=(*CYAN_HI, 255), width=2)
-        d.line(cf, fill=(*ICE_WHITE, 230), width=1)
-    # Outer cyan diamond spark nodes at crack tips (energy sparks, NOT chunky PCB squares)
-    for gx, gy in [(46, 6), (112, 24), (120, 96), (62, 120), (12, 106), (8, 32), (102, 48), (26, 68)]:
-        d.polygon([(gx, gy - 4), (gx + 4, gy), (gx, gy + 4), (gx - 4, gy)], fill=(*CYAN_HI, 245))
-        d.rectangle([gx - 1, gy - 1, gx + 1, gy + 1], fill=(*ICE_WHITE, 255))
-    # Dual cyan-magenta core ring
-    d.ellipse([48, 48, 80, 80], outline=(*CYAN_HI, 245), width=3)
-    d.ellipse([54, 54, 74, 74], fill=(*VIO_DEEP, 210), outline=(*MAG_HI, 255), width=3)
-    d.ellipse([60, 60, 68, 68], fill=(*ICE_WHITE, 255))
+        draw_tapered_branch(br, 5, VIO_DEEP, MAG_HI, PINK_SOFT)
+    cyan_veins = [
+        [(64, 64), (60, 44), (50, 30), (46, 14)],
+        [(64, 64), (83, 58), (102, 48), (116, 40)],
+        [(64, 64), (73, 81), (90, 96)],
+        [(64, 64), (45, 70), (24, 67), (10, 72)],
+    ]
+    for cv in cyan_veins:
+        draw_tapered_branch(cv, 3, CYAN_DEEP, CYAN_HI, ICE_WHITE)
+    d.ellipse([52, 52, 76, 76], fill=(*VIO_DEEP, 200), outline=(*MAG_HI, 255), width=3)
+    d.ellipse([58, 58, 70, 70], fill=(*PINK_HI, 240), outline=(*ICE_WHITE, 255), width=1)
 
     uv_crack = [0, 0, 128, 128]
-    uv_spark = [50, 50, 78, 78]
+    uv_spark = [56, 56, 72, 72]
     b.add_bone("root", [0, 0.5, 0])
     b.add_bone("crack_plane", [0, 0.5, 0], parent="root")
     b.add_h_plane("crack_mesh", "crack_plane", 0, 0.5, 0, 112.0, 112.0, uv_crack)
-
     b.add_bone("sparks", [0, 4, 0], parent="root")
     for i in range(4):
         ang = math.radians(i * 90 + 30)
         sx, sz = math.cos(ang) * 28, math.sin(ang) * 28
         b.add_bone(f"spark_b_{i}", [sx, 6.0, sz], parent="sparks")
-        b.add_v_plane(f"spark_{i}", f"spark_b_{i}", sx, 6.0, sz, 4.0, 9.0, uv_spark, origin=[sx, 6.0, sz])
+        b.add_v_plane(f"spark_{i}", f"spark_b_{i}", sx, 6.0, sz, 3.6, 8.5, uv_spark, origin=[sx, 6.0, sz])
 
     b.add_anim("crack_fade", 1.20, "once", {
         "crack_plane": {
-            "scale": [(0.0, (0.2, 1.0, 0.2), "catmullrom"), (0.15, (1.05, 1.0, 1.05), "catmullrom"), (0.85, (1.0, 1.0, 1.0), "catmullrom"), (1.20, (0.0, 1.0, 0.0), "catmullrom")],
+            "scale": [(0.0, (0.2, 1.0, 0.2), "linear"), (0.15, (1.05, 1.0, 1.05), "catmullrom"), (0.85, (1.0, 1.0, 1.0), "catmullrom"), (1.20, (0.0, 1.0, 0.0), "linear")],
         },
         "sparks": {
-            "position": [(0.0, (0, 0, 0), "catmullrom"), (0.90, (0, 18, 0), "catmullrom"), (1.20, (0, 24, 0), "catmullrom")],
-            "scale": [(0.0, (0.4, 0.4, 0.4), "catmullrom"), (0.20, (1.2, 1.5, 1.2), "catmullrom"), (1.20, (0.0, 0.0, 0.0), "catmullrom")],
+            "position": [(0.0, (0, 0, 0), "catmullrom"), (0.90, (0, 18, 0), "catmullrom"), (1.20, (0, 24, 0), "linear")],
+            "scale": [(0.0, (0.4, 0.4, 0.4), "linear"), (0.20, (1.2, 1.5, 1.2), "catmullrom"), (1.20, (0.0, 0.0, 0.0), "linear")],
         },
     })
     return b.save()
 
 
 # ---------------------------------------------------------------------------
-# 7. nps_vfx_updraft_vortex (Skill 5 Plasma Updraft Phase 1)
+# 7. nps_vfx_updraft_vortex (f_041, f_043)
+#    4-petal glowing pink lotus base + BRAIDED DOUBLE-HELIX crisscrossing
+#    purple-magenta ribbon tower + sweeping white-pink wind blades!
 # ---------------------------------------------------------------------------
 def build_updraft_vortex() -> Path:
-    b = BbModelBuilder("nps_vfx_updraft_vortex", 128, 128)
+    b = BbModelBuilder("nps_vfx_updraft_vortex", 256, 128)
     d = ImageDraw.Draw(b.albedo)
-    # Dedicated tight cyan-violet cyclone ground ring (4..54, 4..54) — distinct from Tether lotus!
-    d.ellipse([6, 6, 52, 52], outline=(*CYAN_HI, 235), width=6)
-    d.ellipse([11, 11, 47, 47], outline=(*VIO_HI, 225), width=5)
-    d.ellipse([17, 17, 41, 41], outline=(*MAG_HI, 210), width=3)
-    # Turbine notch gaps for dynamic updraft spin readability
-    for i in range(4):
-        ang = math.radians(i * 90 + 20)
-        x0, y0 = 29 + math.cos(ang) * 12, 29 + math.sin(ang) * 12
-        x1, y1 = 29 + math.cos(ang) * 26, 29 + math.sin(ang) * 26
-        d.line([(x0, y0), (x1, y1)], fill=(0, 0, 0, 0), width=4)
-    # Spiral violet ribbon ring (56..124, 4..72)
-    d.ellipse([58, 6, 122, 70], outline=(*VIO_HI, 215), width=9)
-    d.ellipse([61, 9, 119, 67], outline=(*MAG_HI, 240), width=4)
-    d.arc([64, 12, 116, 64], start=30, end=210, fill=(*CYAN_HI, 235), width=3)
-    # Cut gaps to give swirling ribbon feel
-    d.line([(56, 38), (74, 38)], fill=(0, 0, 0, 0), width=10)
-    d.line([(106, 38), (124, 38)], fill=(0, 0, 0, 0), width=10)
-    # Wind shear crescent (4..80, 82..116)
-    d.arc([6, 82, 78, 140], start=195, end=345, fill=(*CYAN_HI, 215), width=10)
-    d.arc([10, 86, 74, 136], start=210, end=330, fill=(*ICE_WHITE, 235), width=3)
+    # 1. Lush glowing pink 4-petal lotus flower base (4..76, 4..92) — f_041!
+    draw_lotus_petal(b.albedo, (4, 4, 76, 92))
+    # 2. Tall braided double-helix crisscrossing purple-magenta ribbon cylinder (84..164, 4..124) — f_041!
+    for strand, col_out, col_in in [(0, VIO_MID, MAG_HI), (math.pi, VIO_HI, PINK_SOFT)]:
+        pts = [(124 + math.sin(i * 0.52 + strand) * 28, 6 + i * 4.6) for i in range(26)]
+        d.line(pts, fill=(*col_out, 215), width=11)
+        d.line(pts, fill=(*col_in, 245), width=5)
+        d.line(pts, fill=(*ICE_WHITE, 235), width=2)
+    # 3. Cyan-magenta lotus core bud (4..44, 96..124)
+    d.ellipse([8, 96, 40, 124], fill=(*CYAN_HI, 235), outline=(*ICE_WHITE, 255), width=2)
+    d.ellipse([16, 102, 32, 118], fill=(*MAG_HI, 245))
+    # 4. Sweeping white-edged pink-violet crescent wind blade (172..252, 8..88) — f_043!
+    d.arc([174, 10, 250, 110], start=190, end=345, fill=(*VIO_HI, 215), width=14)
+    d.arc([178, 14, 246, 106], start=198, end=338, fill=(*MAG_HI, 245), width=9)
+    d.arc([184, 20, 240, 100], start=210, end=326, fill=(*ICE_WHITE, 255), width=4)
 
-    uv_ground = [4, 4, 54, 54]
-    uv_ring = [56, 4, 124, 72]
-    uv_shear = [4, 82, 80, 116]
+    uv_petal = [4, 4, 76, 92]
+    uv_helix = [84, 4, 164, 124]
+    uv_core = [4, 96, 44, 124]
+    uv_shear = [172, 8, 252, 88]
 
     b.add_bone("root", [0, 1, 0])
-    b.add_bone("ground_ring", [0, 1.2, 0], parent="root")
-    b.add_h_plane("ground_ring_base", "ground_ring", 0, 1.2, 0, 30.0, 30.0, uv_ground, origin=[0, 1.2, 0])
-    b.add_h_plane("ground_ring_inner", "ground_ring", 0, 2.2, 0, 22.0, 22.0, uv_ring, origin=[0, 2.2, 0], rotation=[0, 45, 0])
+    # Ground glowing 4-petal rose-pink lotus flower (flush at y=1.4!)
+    b.add_bone("ground_lotus", [0, 1.4, 0], parent="root")
+    b.add_h_plane("lotus_core", "ground_lotus", 0, 1.6, 0, 11.0, 11.0, uv_core)
+    for i, ang in enumerate((0, 90, 180, 270)):
+        b.add_h_plane(f"petal_{i}", "ground_lotus", 0, 1.5 + i * 0.04, -18.0, 24.0, 30.0, uv_petal,
+                      origin=[0, 1.5, 0], rotation=[8, ang, 0])
 
-    # 6 tightly stacked spiral ribbon rings starting flush at y=2.8u (zero gap above ground_ring!)
-    for i in range(6):
-        ry = 2.8 + i * 6.2
-        sz = 18.0 + i * 5.0
-        b.add_bone(f"ring_{i}", [0, ry, 0], parent="root")
-        b.add_h_plane(f"ring_{i}_p", f"ring_{i}", 0, ry, 0, sz, sz, uv_ring,
-                      origin=[0, ry, 0], rotation=[8 * (1 if i % 2 == 0 else -1), i * 35, 5])
+    # Tall double-helix braided purple-magenta ribbon tower (2 stacked crossed layers -> ZERO flat hula hoops!)
+    for li, (ly, w, h, ry) in enumerate([(20.0, 22.0, 38.0, 0), (44.0, 24.0, 36.0, 45), (32.0, 20.0, 44.0, 90)]):
+        b.add_bone(f"ring_{li}", [0, ly, 0], parent="root")
+        b.add_v_plane(f"helix_{li}_a", f"ring_{li}", 0, ly, 0, w, h, uv_helix, origin=[0, ly, 0], rotation=[0, ry, 0])
+        b.add_v_plane(f"helix_{li}_b", f"ring_{li}", 0, ly, 0, w, h, uv_helix, origin=[0, ly, 0], rotation=[0, ry + 90, 0])
 
-    # 2 tall sweeping diagonal wind ribbons wrapping vertically around the rings (unmistakable tornado!)
-    b.add_bone("shear", [0, 20, 0], parent="root")
-    b.add_bone("shear_ba", [0, 20, -18], parent="shear")
-    b.add_v_plane("shear_a", "shear_ba", 0, 20, -18, 16.0, 38.0, uv_shear, origin=[0, 20, -18], rotation=[0, 0, 28])
-    b.add_bone("shear_bb", [0, 20, 18], parent="shear")
-    b.add_v_plane("shear_b", "shear_bb", 0, 20, 18, 16.0, 38.0, uv_shear, origin=[0, 20, 18], rotation=[0, 180, -28])
+    # 2 wide sweeping white-pink wind-shear crescents (f_043!)
+    b.add_bone("shear", [0, 24, 0], parent="root")
+    b.add_bone("shear_ba", [0, 24, -20], parent="shear")
+    b.add_h_plane("shear_a", "shear_ba", 0, 24, -20, 30.0, 14.0, uv_shear, origin=[0, 24, -20], rotation=[22, 0, 12])
+    b.add_bone("shear_bb", [0, 30, 20], parent="shear")
+    b.add_h_plane("shear_b", "shear_bb", 0, 30, 20, 30.0, 14.0, uv_shear, origin=[0, 30, 20], rotation=[-22, 180, -12])
 
-    tracks: dict[str, Any] = {
-        "ground_ring": {
-            "rotation": [(0.0, (0, 0, 0), "catmullrom"), (1.40, (0, -720, 0), "catmullrom")],
-            "scale": [(0.0, (0.20, 1.0, 0.20), "catmullrom"), (0.15, (1.15, 1.0, 1.15), "catmullrom"), (1.05, (1.0, 1.0, 1.0), "catmullrom"), (1.40, (0.0, 1.0, 0.0), "linear")],
+    b.add_anim("updraft_rise", 1.40, "once", {
+        "ground_lotus": {
+            "rotation": [(0.0, (0, 0, 0), "linear"), (1.40, (0, 540, 0), "linear")],
+            "scale": [(0.0, (0.20, 1.0, 0.20), "linear"), (0.15, (1.18, 1.0, 1.18), "catmullrom"), (1.05, (1.0, 1.0, 1.0), "catmullrom"), (1.40, (0.0, 1.0, 0.0), "linear")],
+        },
+        "ring_0": {
+            "rotation": [(0.0, (0, 0, 0), "linear"), (1.40, (0, 720, 0), "linear")],
+            "scale": [(0.0, (0.2, 0.0, 0.2), "linear"), (0.20, (1.05, 1.05, 1.05), "catmullrom"), (1.10, (1.0, 1.0, 1.0), "catmullrom"), (1.40, (0, 0, 0), "linear")],
+        },
+        "ring_1": {
+            "rotation": [(0.0, (0, 0, 0), "linear"), (1.40, (0, -720, 0), "linear")],
+            "scale": [(0.0, (0.0, 0.0, 0.0), "linear"), (0.10, (0.2, 0.1, 0.2), "linear"), (0.30, (1.05, 1.05, 1.05), "catmullrom"), (1.15, (1.0, 1.0, 1.0), "catmullrom"), (1.40, (0, 0, 0), "linear")],
+        },
+        "ring_2": {
+            "rotation": [(0.0, (0, 0, 0), "linear"), (1.40, (0, 540, 0), "linear")],
+            "scale": [(0.0, (0.2, 0.0, 0.2), "linear"), (0.25, (1.0, 1.08, 1.0), "catmullrom"), (1.10, (0.95, 1.0, 0.95), "catmullrom"), (1.40, (0, 0, 0), "linear")],
         },
         "shear": {
             "rotation": [(0.0, (0, 0, 0), "linear"), (1.40, (0, -720, 0), "linear")],
-            "position": [(0.0, (0, -6, 0), "catmullrom"), (0.90, (0, 10, 0), "catmullrom"), (1.40, (0, 18, 0), "linear")],
-            "scale": [(0.0, (0.25, 0.35, 0.25), "linear"), (0.20, (1.1, 1.05, 1.1), "catmullrom"), (1.10, (1.0, 1.0, 1.0), "catmullrom"), (1.40, (0.0, 0.0, 0.0), "linear")],
+            "position": [(0.0, (0, -10, 0), "catmullrom"), (0.85, (0, 14, 0), "catmullrom"), (1.40, (0, 22, 0), "linear")],
+            "scale": [(0.0, (0.25, 0.25, 0.25), "linear"), (0.20, (1.15, 1.15, 1.15), "catmullrom"), (1.10, (1.0, 1.0, 1.0), "catmullrom"), (1.40, (0, 0, 0), "linear")],
         },
-    }
-    for i in range(6):
-        st = snap20(i * 0.05)
-        tracks[f"ring_{i}"] = {
-            "rotation": [(0.0, (0, 0, 0), "linear"), (1.40, (0, 720 * (1 if i % 2 == 0 else -1), 0), "linear")],
-            "position": [(st, (0, -4, 0), "catmullrom"), (snap20(st + 0.55), (0, 12, 0), "catmullrom"), (1.40, (0, 22, 0), "catmullrom")],
-            "scale": [(0.0, (0, 0, 0), "catmullrom"), (snap20(st + 0.15), (1.1, 1.0, 1.1), "catmullrom"), (1.15, (0.95, 1.0, 0.95), "catmullrom"), (1.40, (0, 0, 0), "catmullrom")],
-        }
-    b.add_anim("updraft_rise", 1.40, "once", tracks)
+    })
     return b.save()
 
 
 # ---------------------------------------------------------------------------
-# 8. nps_vfx_plasma_wings (Skill 5 Plasma Updraft Phase 2)
+# 8. nps_vfx_plasma_wings (f_046)
+#    Multi-feathered angelic cyber wings: brilliant ice-white/cyan root ->
+#    vibrant hot neon magenta fanned plumes (7-9 sweeping distinct feathers!)
 # ---------------------------------------------------------------------------
 def build_plasma_wings() -> Path:
-    b = BbModelBuilder("nps_vfx_plasma_wings", 128, 128)
+    b = BbModelBuilder("nps_vfx_plasma_wings", 256, 128)
     d = ImageDraw.Draw(b.albedo)
-    # Feather segment 1: root (white-cyan) (4..56, 4..56)
-    d.polygon([(4, 24), (24, 6), (54, 14), (48, 38), (22, 52), (4, 42)], fill=(*CYAN_HI, 230))
-    d.polygon([(8, 26), (26, 12), (48, 18), (42, 34), (22, 44)], fill=(*AQUA_SOFT, 245))
-    d.line([(8, 28), (42, 20)], fill=(*ICE_WHITE, 255), width=3)
-    # Feather segment 2: mid (cyan -> violet -> magenta) (64..122, 4..62)
-    d.polygon([(66, 20), (118, 6), (112, 32), (120, 44), (92, 52), (72, 60), (66, 42)], fill=(*VIO_HI, 230))
-    d.polygon([(70, 22), (112, 12), (104, 30), (88, 44), (72, 48)], fill=(*MAG_HI, 240))
-    d.line([(68, 24), (108, 14)], fill=(*CYAN_HI, 255), width=3)
-    # Feather segment 3: tip plume (sleek swept dual-feather cyber blade matching root/mid style)
-    d.polygon([(6, 86), (116, 72), (102, 92), (76, 106), (38, 114), (8, 102)], fill=(*VIO_HI, 225))
-    d.polygon([(8, 88), (110, 75), (92, 92), (66, 102), (24, 104)], fill=(*MAG_HI, 245))
-    d.polygon([(14, 90), (96, 79), (74, 93), (34, 99)], fill=(*PINK_HI, 250))
-    d.line([(8, 88), (108, 76)], fill=(*CYAN_HI, 235), width=2)
-    d.line([(10, 91), (84, 82)], fill=(*ICE_WHITE, 240), width=2)
+    # Single full sweeping wing silhouette atlas (left half root -> tip), split into 3 articulated segments:
+    # 1) Root feathers (ice-white -> electric cyan-blue) (4..78, 8..116)
+    d.polygon([(6, 48), (34, 24), (74, 16), (76, 52), (50, 74), (20, 76)], fill=(*ICE_WHITE, 250))
+    d.polygon([(14, 52), (38, 32), (72, 24), (74, 50), (48, 66)], fill=(*AQUA_SOFT, 245))
+    d.polygon([(18, 68), (52, 56), (76, 50), (74, 82), (42, 96)], fill=(*CYAN_HI, 235))
+    d.polygon([(28, 86), (62, 74), (76, 78), (68, 108), (44, 112)], fill=(*BLUE_ELEC, 225))
+    d.line([(8, 48), (74, 20)], fill=(*ICE_WHITE, 255), width=4)
+    # 2) Mid fanned wing feathers (electric blue-violet -> blazing hot magenta) (84..166, 8..120)
+    mid_feathers = [
+        [(84, 18), (164, 10), (156, 34), (84, 42)],
+        [(84, 38), (162, 32), (146, 56), (84, 62)],
+        [(84, 58), (152, 58), (132, 82), (84, 82)],
+        [(84, 78), (134, 82), (112, 106), (84, 102)],
+    ]
+    for idx, poly in enumerate(mid_feathers):
+        c_fill = (BLUE_ELEC if idx == 0 else VIO_HI) if idx < 1 else MAG_HI
+        d.polygon(poly, fill=(*c_fill, 235))
+        d.line([poly[0], poly[1], poly[2]], fill=(*(CYAN_HI if idx == 0 else PINK_HI), 255), width=3)
+    d.polygon([(84, 14), (162, 10), (150, 26), (84, 32)], fill=(*AQUA_SOFT, 235))
+    # 3) Outer fanned magenta feather plumes (long swept angelic spikes!) (170..254, 4..122)
+    outer_feathers = [
+        [(170, 14), (252, 6),  (228, 28), (170, 34)],
+        [(170, 30), (244, 26), (218, 48), (170, 52)],
+        [(170, 48), (232, 50), (206, 70), (170, 70)],
+        [(170, 66), (218, 72), (194, 90), (170, 88)],
+        [(170, 84), (204, 94), (186, 112), (170, 106)],
+    ]
+    for poly in outer_feathers:
+        d.polygon(poly, fill=(*MAG_HI, 245))
+        d.line([poly[0], poly[1]], fill=(*PINK_SOFT, 255), width=3)
+        d.line([poly[1], poly[2]], fill=(*PINK_HI, 245), width=2)
 
-    uv_root = [4, 4, 56, 56]
-    uv_mid = [64, 4, 122, 62]
-    uv_tip = [4, 70, 118, 124]
+    uv_root = [4, 8, 78, 116]
+    uv_mid = [84, 8, 166, 120]
+    uv_tip = [170, 4, 254, 122]
 
     b.add_bone("back_anchor", [0, 20, 4])
     for side_name, sgn in (("left", -1), ("right", 1)):
-        # Flip UV horizontally for left wing
         u_r = uv_root if sgn > 0 else [uv_root[2], uv_root[1], uv_root[0], uv_root[3]]
         u_m = uv_mid if sgn > 0 else [uv_mid[2], uv_mid[1], uv_mid[0], uv_mid[3]]
         u_t = uv_tip if sgn > 0 else [uv_tip[2], uv_tip[1], uv_tip[0], uv_tip[3]]
 
         b.add_bone(f"wing_{side_name}_base", [sgn * 2.0, 22.0, 4.5], parent="back_anchor")
-        b.add_v_plane(f"w_{side_name}_b1", f"wing_{side_name}_base", sgn * 8.0, 22.0, 5.2, 13.0, 11.0, u_r,
-                      origin=[sgn * 2.0, 22.0, 4.5], rotation=[0, sgn * -16, sgn * 10])
-        b.add_v_plane(f"w_{side_name}_b2", f"wing_{side_name}_base", sgn * 7.5, 19.0, 5.8, 11.0, 8.0, u_r,
-                      origin=[sgn * 2.0, 22.0, 4.5], rotation=[8, sgn * -24, sgn * -6])
+        b.add_v_plane(f"w_{side_name}_b1", f"wing_{side_name}_base", sgn * 8.5, 22.5, 5.2, 14.0, 18.0, u_r,
+                      origin=[sgn * 2.0, 22.0, 4.5], rotation=[0, sgn * -14, sgn * 10])
 
-        b.add_bone(f"wing_{side_name}_mid", [sgn * 13.0, 24.0, 7.2], parent=f"wing_{side_name}_base")
-        b.add_v_plane(f"w_{side_name}_m1", f"wing_{side_name}_mid", sgn * 21.0, 25.5, 9.0, 18.0, 15.0, u_m,
-                      origin=[sgn * 13.0, 24.0, 7.2], rotation=[0, sgn * -18, sgn * 12])
-        b.add_v_plane(f"w_{side_name}_m2", f"wing_{side_name}_mid", sgn * 19.5, 20.5, 9.4, 15.0, 11.0, u_m,
-                      origin=[sgn * 13.0, 24.0, 7.2], rotation=[6, sgn * -26, sgn * -8])
+        b.add_bone(f"wing_{side_name}_mid", [sgn * 11.8, 24.5, 7.0], parent=f"wing_{side_name}_base")
+        b.add_v_plane(f"w_{side_name}_m1", f"wing_{side_name}_mid", sgn * 19.5, 26.0, 8.8, 18.5, 22.0, u_m,
+                      origin=[sgn * 11.8, 24.5, 7.0], rotation=[0, sgn * -18, sgn * 12])
 
-        b.add_bone(f"wing_{side_name}_tip", [sgn * 28.0, 27.0, 11.2], parent=f"wing_{side_name}_mid")
-        b.add_v_plane(f"w_{side_name}_t1", f"wing_{side_name}_tip", sgn * 38.0, 30.0, 14.0, 24.0, 16.0, u_t,
-                      origin=[sgn * 28.0, 27.0, 11.2], rotation=[0, sgn * -22, sgn * 18])
+        b.add_bone(f"wing_{side_name}_tip", [sgn * 25.8, 27.5, 11.0], parent=f"wing_{side_name}_mid")
+        b.add_v_plane(f"w_{side_name}_t1", f"wing_{side_name}_tip", sgn * 36.8, 29.5, 14.0, 25.0, 24.0, u_t,
+                      origin=[sgn * 25.8, 27.5, 11.0], rotation=[0, sgn * -22, sgn * 14])
 
-    # Seamless 1.00s glide flap loop using periodic cosine wave sampled on 20 TPS grid (0.10s steps)
-    # Follow-through phase delay: base=0.00s, mid=0.15s, tip=0.25s; t=1.00 matches t=0.00 exactly
-    sample_times = [round(i * 0.10, 2) for i in range(11)]  # 0.00 .. 1.00
+    # Seamless 1.00s periodic cosine glide flap loop (tk 20 == tk 00 exact!)
+    sample_times = [round(i * 0.10, 2) for i in range(11)]
     tracks: dict[str, Any] = {}
     for side_name, sgn in (("left", -1), ("right", 1)):
-        for seg, phase, yaw_amp, roll_amp in (
-            ("base", 0.00, 12.0, 6.0),
-            ("mid",  0.15, 16.0, 8.0),
-            ("tip",  0.25, 20.0, 10.0),
-        ):
+        for seg, phase, yaw_amp, roll_amp in (("base", 0.00, 12.0, 6.0), ("mid", 0.15, 16.0, 8.0), ("tip", 0.25, 20.0, 10.0)):
             frames = []
             for t in sample_times:
                 w = math.cos(2.0 * math.pi * (t - phase))
                 frames.append((t, (0, round(sgn * yaw_amp * w, 2), round(sgn * roll_amp * w, 2)), "catmullrom"))
-            # Enforce exact bitwise equality at loop seam t=1.00 == t=0.00
             frames[-1] = (1.00, frames[0][1], "catmullrom")
             tracks[f"wing_{side_name}_{seg}"] = {"rotation": frames}
     b.add_anim("wings_glide", 1.00, "loop", tracks)
@@ -1232,51 +1297,55 @@ def build_plasma_wings() -> Path:
 
 
 # ---------------------------------------------------------------------------
-# 9. nps_vfx_orbiter (Skill 6 Glitch Counter idle orbiting sentinel)
+# 9. nps_vfx_orbiter (f_053, f_056, f_057)
+#    Glowing magenta-violet faceted orb + razor-curved hot-pink crescent comet tail!
 # ---------------------------------------------------------------------------
 def build_orbiter() -> Path:
-    b = BbModelBuilder("nps_vfx_orbiter", 64, 64)
+    b = BbModelBuilder("nps_vfx_orbiter", 128, 64)
     d = ImageDraw.Draw(b.albedo)
-    # Sleek diamond-prism drone face (4..28, 4..28) — NOT concentric circles
-    d.polygon([(16, 4), (28, 16), (16, 28), (4, 16)], fill=(*VIO_DEEP, 245), outline=(*CYAN_HI, 255))
-    d.line([(16, 4), (28, 16), (16, 28), (4, 16), (16, 4)], fill=(*CYAN_HI, 255), width=2)
-    d.polygon([(16, 9), (23, 16), (16, 23), (9, 16)], fill=(*MAG_HI, 245))
-    d.rectangle([15, 15, 17, 17], fill=(*ICE_WHITE, 255))
-    # Corner micro-bevel cyan ticks
-    for px, py in ((6, 6), (26, 6), (6, 26), (26, 26)):
-        d.rectangle([px - 1, py - 1, px + 1, py + 1], fill=(*CYAN_DEEP, 210))
+    # 1. Glowing magenta-violet crystal orb (4..36, 4..36)
+    d.ellipse([6, 6, 34, 34], fill=(*VIO_HI, 225), outline=(*PINK_HI, 255), width=3)
+    d.ellipse([11, 11, 29, 29], fill=(*MAG_HI, 245))
+    d.polygon([(20, 12), (28, 20), (20, 28), (12, 20)], fill=(*PINK_SOFT, 255))
+    d.rectangle([18, 18, 22, 22], fill=(*ICE_WHITE, 255))
 
-    # Crisp cyan orbital halo ring (32..60, 4..32)
-    d.ellipse([34, 6, 58, 30], outline=(*CYAN_HI, 235), width=3)
-    d.arc([37, 9, 55, 27], start=20, end=155, fill=(*MAG_HI, 230), width=2)
-    d.arc([37, 9, 55, 27], start=200, end=335, fill=(*ICE_WHITE, 220), width=2)
+    # 2. Razor-curved hot-pink/white crescent comet tail arc (42..124, 6..58) — matching f_053 / f_057!
+    px = b.albedo.load()
+    for x in range(42, 124):
+        t = (x - 42) / 81.0  # 0 head attached to orb .. 1 razor needle tip
+        cy = 32.0 - math.sin(t * math.pi) * 10.5
+        hw = max(0.0, (1.0 - t ** 0.92) * 14.0)
+        for y in range(6, 58):
+            dy = abs(y - cy)
+            if dy > hw:
+                continue
+            r = dy / max(0.01, hw)
+            if r < 0.28:
+                col, al = ICE_WHITE, 250
+            elif r < 0.58:
+                col, al = PINK_SOFT, 235
+            elif r < 0.84:
+                col, al = MAG_HI, 215
+            else:
+                col, al = VIO_HI, 175
+            px[x, y] = (*col, al)
 
-    # Swept cyan -> violet -> magenta comet wake (4..60, 34..58)
-    d.polygon([(58, 46), (24, 36), (6, 46), (24, 56)], fill=(*VIO_HI, 155))
-    d.polygon([(56, 46), (36, 40), (14, 46), (36, 52)], fill=(*MAG_HI, 225))
-    d.polygon([(58, 46), (42, 41), (32, 46), (42, 51)], fill=(*CYAN_HI, 235))
-    d.line([(16, 46), (54, 46)], fill=(*ICE_WHITE, 240), width=2)
-
-    uv_orb = [4, 4, 28, 28]
-    uv_halo = [32, 4, 60, 32]
-    uv_tail = [4, 34, 60, 58]
-
+    uv_orb = [4, 4, 36, 36]
+    uv_tail = [42, 6, 124, 58]
     b.add_bone("root", [0, 8, 0])
-    # Rotated diamond crystal-prism core
-    b.add_all_faces_cube("orb_core", "root", [-2.0, 6.0, -2.0], [2.0, 10.0, 2.0], uv_orb,
-                         origin=[0, 8, 0], rotation=[0, 45, 45])
-    # Thin cyan orbital halo plane encircling prism core
-    b.add_cube("orb_halo", "root", [-3.4, 7.95, -3.4], [3.4, 8.05, 3.4],
-               {"up": uv_halo, "down": uv_halo}, origin=[0, 8, 0], rotation=[18, 0, 0])
-    # Clean axis-aligned crossed comet tail attached directly behind prism (+Z from 2.0 to 15.0)
-    b.add_cube("tail_h", "root", [-2.1, 7.92, 2.0], [2.1, 8.08, 15.0],
-               {"up": uv_tail, "down": uv_tail}, origin=[0, 8, 0])
-    b.add_cube("tail_v", "root", [-0.08, 5.9, 2.0], [0.08, 10.1, 15.0],
+    # 3 orthogonal crossed disc planes (zero detached floating top-face halo!)
+    b.add_v_plane("orb_xy", "root", 0, 8.0, 0, 5.2, 5.2, uv_orb, origin=[0, 8, 0])
+    b.add_h_plane("orb_xz", "root", 0, 8.0, 0, 5.2, 5.2, uv_orb, origin=[0, 8, 0])
+    b.add_cube("orb_yz", "root", [-0.04, 5.4, -2.6], [0.04, 10.6, 2.6],
+               {"east": uv_orb, "west": uv_orb}, origin=[0, 8, 0])
+    # Comet tail fused cleanly straight into orb center (z = 0.0..17.6)
+    b.add_h_plane("tail_h", "root", 0, 8.0, 8.8, 5.8, 17.6, uv_tail, origin=[0, 8, 0], uv_rot=90)
+    b.add_cube("tail_v", "root", [-0.08, 5.2, 0.0], [0.08, 10.8, 17.6],
                {"east": uv_tail, "west": uv_tail}, origin=[0, 8, 0])
 
     b.add_anim("orbiter_spin", 1.00, "loop", {
         "root": {
-            "position": [(0.0, (0, 0, 0), "catmullrom"), (0.50, (0, 2.5, 0), "catmullrom"), (1.00, (0, 0, 0), "catmullrom")],
+            "position": [(0.0, (0, 0, 0), "catmullrom"), (0.50, (0, 2.0, 0), "catmullrom"), (1.00, (0, 0, 0), "catmullrom")],
             "rotation": [(0.0, (0, 0, 0), "linear"), (1.00, (0, 360, 0), "linear")],
         },
     })
@@ -1284,90 +1353,70 @@ def build_orbiter() -> Path:
 
 
 # ---------------------------------------------------------------------------
-# 10. nps_vfx_glitch_spikes (Skill 6 Glitch Counter burst)
+# 10. nps_vfx_glitch_spikes (f_056, f_057)
+#     Airborne 3D shattering violet-magenta polyhedral crystal-glitch cluster
+#     + floating pixel fragments (NO floor ring!)
 # ---------------------------------------------------------------------------
 def build_glitch_spikes() -> Path:
-    b = BbModelBuilder("nps_vfx_glitch_spikes", 256, 128)
+    b = BbModelBuilder("nps_vfx_glitch_spikes", 128, 128)
     d = ImageDraw.Draw(b.albedo)
-    # Brighter translucent cyber-violet polygonal spike with razor-bright neon magenta/cyan/white edges
-    d.polygon([(64, 4), (96, 118), (32, 118)], fill=(*VIO_MID, 205))
-    d.polygon([(64, 14), (88, 114), (40, 114)], fill=(*VIO_HI, 215))
-    d.polygon([(64, 28), (76, 112), (52, 112)], fill=(*CYAN_DEEP, 180))
-    d.line([(64, 4), (96, 118)], fill=(*MAG_HI, 255), width=4)
-    d.line([(64, 4), (32, 118)], fill=(*PINK_HI, 255), width=4)
-    d.line([(64, 6), (64, 114)], fill=(*CYAN_HI, 255), width=3)
-    d.line([(64, 8), (64, 102)], fill=(*ICE_WHITE, 240), width=1)
-    d.line([(32, 118), (96, 118)], fill=(*CYAN_HI, 235), width=4)
+    # Wide dramatic faceted translucent violet-magenta crystal shard (8..88, 6..120)
+    d.polygon([(48, 6), (86, 94), (62, 120), (14, 108), (10, 68)], fill=(*VIO_MID, 195))
+    d.polygon([(48, 14), (76, 88), (58, 114), (24, 98), (22, 68)], fill=(*VIO_HI, 205))
+    d.line([(48, 6), (86, 94), (62, 120), (14, 108), (10, 68), (48, 6)], fill=(*MAG_HI, 255), width=4)
+    d.line([(48, 6), (58, 114)], fill=(*PINK_SOFT, 255), width=2)
+    d.line([(48, 6), (24, 98)], fill=(*PINK_HI, 240), width=2)
+    d.line([(10, 68), (86, 94)], fill=(*ICE_WHITE, 215), width=2)
+    # Floating pixel shard fragment (96..122, 14..42)
+    d.polygon([(108, 16), (120, 28), (112, 40), (98, 30)], fill=(*MAG_HI, 235), outline=(*PINK_SOFT, 255))
 
-    # Fractured cyan-magenta ground glitch anchor ring (132..252, 4..124)
-    for i in range(6):
-        a0 = i * 60 + 8
-        a1 = i * 60 + 50
-        d.arc([136, 8, 248, 120], start=a0, end=a1, fill=(*CYAN_HI, 235), width=6)
-        d.arc([144, 16, 240, 112], start=a0 + 4, end=a1 - 4, fill=(*MAG_HI, 230), width=4)
-    d.ellipse([162, 34, 222, 94], outline=(*PINK_HI, 220), width=3)
-
-    uv_spike = [28, 2, 100, 120]
-    uv_ring = [132, 4, 252, 124]
-    b.add_bone("root", [0, 0, 0])
-    # Ground anchor ring visible from tk 01..tk 10 so true growth & collapse read unmistakably
-    b.add_bone("base_ring", [0, 0.6, 0], parent="root")
-    b.add_h_plane("base_ring_p", "base_ring", 0, 0.6, 0, 38.0, 38.0, uv_ring, origin=[0, 0.6, 0])
-
-    # 7 asymmetric sharp polygonal spikes bursting outward at crisp angles (9 bones total <= 20)
+    uv_shard = [8, 6, 88, 120]
+    uv_frag = [96, 14, 122, 42]
+    b.add_bone("root", [0, 16, 0])
+    # 7 shattering airborne 3D crystal shards bursting outward in ALL directions around y=16u!
     specs = [
-        ("s0", (18, 0, -24),  (5.5, 34.0),  [0, 10, 0]),
-        ("s1", (-16, 0, 22),  (6.0, 38.0),  [0, 140, 0]),
-        ("s2", (28, 0, 18),   (4.8, 30.0),  [0, 75, 0]),
-        ("s3", (-24, 0, -16), (5.2, 32.0),  [0, -55, 0]),
-        ("s4", (8, 0, 30),    (4.6, 26.0),  [0, 195, 0]),
-        ("s5", (-8, 0, -28),  (4.4, 24.0),  [0, -15, 0]),
-        ("s6", (0, 0, 0),     (6.5, 42.0),  [0, 45, 0]),
+        ("s0", (12, 0, -28),   (11.0, 26.0), [0, 15, 0]),
+        ("s1", (-18, 0, 32),   (12.0, 28.0), [0, 130, 0]),
+        ("s2", (36, 0, 22),    (10.0, 22.0), [0, 70, 0]),
+        ("s3", (-32, 0, -24),  (10.5, 24.0), [0, -50, 0]),
+        ("s4", (22, 0, 48),    (9.5, 20.0),  [0, 190, 0]),
+        ("s5", (-24, 0, -44),  (9.0, 19.0),  [0, -20, 0]),
+        ("s6", (0, 0, 0),      (13.0, 32.0), [0, 45, 0]),
     ]
-    tracks: dict[str, Any] = {
-        "base_ring": {
-            "scale": [
-                (0.0, (0.35, 1.0, 0.35), "linear"),
-                (0.05, (0.95, 1.0, 0.95), "catmullrom"),
-                (0.20, (1.15, 1.0, 1.15), "catmullrom"),
-                (0.50, (0.78, 1.0, 0.78), "linear"),
-                (0.60, (0.0, 1.0, 0.0), "linear"),
-            ],
-            "rotation": [(0.0, (0, 0, 0), "linear"), (0.60, (0, 240, 0), "linear")],
-        },
-    }
+    tracks: dict[str, Any] = {}
     for i, (sn, rot, (sw, sh), yaw) in enumerate(specs):
-        b.add_bone(sn, [0, 2.0, 0], parent="root", rotation=list(rot))
-        b.add_v_plane(f"{sn}_a", sn, 0, sh * 0.5, 0, sw, sh, uv_spike, origin=[0, 2.0, 0], rotation=[0, yaw[1], 0])
-        b.add_v_plane(f"{sn}_b", sn, 0, sh * 0.5, 0, sw, sh, uv_spike, origin=[0, 2.0, 0], rotation=[0, yaw[1] + 90, 0])
+        b.add_bone(sn, [0, 16.0, 0], parent="root", rotation=list(rot))
+        b.add_v_plane(f"{sn}_a", sn, 0, 16.0 + sh * 0.25, 0, sw, sh, uv_shard, origin=[0, 16.0, 0], rotation=[0, yaw[1], 0])
+        b.add_v_plane(f"{sn}_b", sn, 0, 16.0 + sh * 0.25, 0, sw * 0.85, sh * 0.92, uv_shard, origin=[0, 16.0, 0], rotation=[0, yaw[1] + 90, 0])
         is_center = (sn == "s6")
-        # 3-phase timing: tk 01 anticipation (low emergence), tk 04 staggered impact peak, tk 10 crumbling collapse!
-        tk1_sc = (0.70, 0.35, 0.70) if is_center else (0.50, 0.15, 0.50)
+        tk1_sc = (0.55, 0.45, 0.55) if is_center else (0.35, 0.25, 0.35)
         pk_t = 0.15 if is_center else snap20(0.15 + (i % 2) * 0.05)
-        pk_sc = (1.28, 1.38, 1.28) if is_center else (1.18, 1.25 + (i % 3) * 0.06, 1.18)
-        tk10_sc = (0.35, 0.18, 0.35) if is_center else (0.45, 0.32, 0.45)
+        pk_sc = (1.28, 1.32, 1.28) if is_center else (1.18, 1.22, 1.18)
+        ang_out = math.radians(i * 51)
+        out_p = (math.cos(ang_out) * 9.0, 4.0 if i % 2 == 0 else -3.0, math.sin(ang_out) * 9.0)
         tracks[sn] = {
-            "scale": [
-                (0.0, (0.0, 0.0, 0.0), "linear"),
-                (0.05, tk1_sc, "catmullrom"),
-                (pk_t, pk_sc, "catmullrom"),
-                (0.35, (0.92, 0.80, 0.92) if is_center else (1.05, 0.95, 1.05), "catmullrom"),
-                (0.50, tk10_sc, "linear"),
-                (0.60, (0.0, 0.0, 0.0), "linear"),
-            ],
-            "rotation": [
-                (0.0, (0, 0, 0), "linear"),
-                (0.20, (0, 0, 0), "catmullrom"),
-                (0.50, (0, 0, 0) if is_center else (12 if i % 2 == 0 else -12, 0, -10 if i % 2 == 0 else 10), "linear"),
-            ],
+            "scale": [(0.0, (0, 0, 0), "linear"), (0.05, tk1_sc, "catmullrom"), (pk_t, pk_sc, "catmullrom"), (0.35, (0.95, 0.90, 0.95), "catmullrom"), (0.50, (0.42, 0.36, 0.42), "linear"), (0.60, (0, 0, 0), "linear")],
+            "position": [(0.0, (0, 0, 0), "linear"), (0.20, (out_p[0] * 0.35, out_p[1] * 0.35, out_p[2] * 0.35), "catmullrom"), (0.50, out_p, "linear")],
+            "rotation": [(0.0, (0, 0, 0), "linear"), (0.50, (18 if i % 2 == 0 else -18, 45, -16 if i % 2 == 0 else 16), "linear")],
         }
+    # Tiny floating outer pixel shard ring (9 bones total <= 20!)
+    b.add_bone("frags", [0, 16, 0], parent="root")
+    for i in range(4):
+        ang = math.radians(i * 90 + 25)
+        fx, fy, fz = math.cos(ang) * 16.0, 16.0 + (i % 2) * 8.0, math.sin(ang) * 16.0
+        b.add_bone(f"fb_{i}", [fx, fy, fz], parent="frags")
+        b.add_v_plane(f"fp_{i}", f"fb_{i}", fx, fy, fz, 3.8, 3.8, uv_frag, origin=[fx, fy, fz], rotation=[0, i * 90, 0])
+    tracks["frags"] = {
+        "scale": [(0.0, (0.2, 0.2, 0.2), "linear"), (0.15, (1.15, 1.15, 1.15), "catmullrom"), (0.50, (1.45, 1.45, 1.45), "linear"), (0.60, (0, 0, 0), "linear")],
+        "rotation": [(0.0, (0, 0, 0), "linear"), (0.60, (0, 180, 0), "linear")],
+    }
     b.add_anim("counter_burst", 0.60, "once", tracks)
     return b.save()
 
 
 def main() -> None:
-    print("=== Building 10 Neo Prism Shuriken BetterModel VFX ===")
-    builders = [
+    print("=== Building 10 V2 Reference-Matched Neo Prism Shuriken BetterModel VFX ===")
+    for fn in (
         build_shuriken_proj,
         build_x_slash,
         build_lotus_tether,
@@ -1378,8 +1427,7 @@ def main() -> None:
         build_plasma_wings,
         build_orbiter,
         build_glitch_spikes,
-    ]
-    for fn in builders:
+    ):
         fn()
     print("=== Done ===")
 

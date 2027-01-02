@@ -52,7 +52,9 @@ def build_item_model_json() -> dict:
     for el in native.get("elements", []):
         name = str(el.get("name", ""))
         is_unlit = (
-            name.startswith("hub_diamond")
+            name.startswith("hub_plate")
+            or name.startswith("hub_rim")
+            or name.startswith("hub_diamond")
             or name.startswith("hub_inner")
             or name.endswith("_collar")
         )

@@ -105,19 +105,10 @@ def render_weapon_bundle(mcp: BbModelMcpClient) -> None:
         cd.text((col * sz + 12, 30 + sz + 6), "SILHOUETTE (NO COLOUR)", fill=(25, 28, 36, 255), font=font)
     clay_sheet.convert("RGB").save(RENDERS / "weapon_clay_silhouette_360.png")
 
-    # 2. GUI Icons 16px & 32px readability sheet (rotated 45° matching display.gui!)
+    # 2. GUI Icons 16px & 32px readability sheet (upright 0° matching V2 display.gui!)
     src_front = Image.open(RENDERS / "weapon_front_t.png").convert("RGBA")
     bbox = src_front.getbbox()
-    cropped = src_front.crop(bbox) if bbox else src_front
-    pad = int(max(cropped.size) * 1.12)
-    sq = Image.new("RGBA", (pad, pad), (0, 0, 0, 0))
-    sq.paste(cropped, ((pad - cropped.width) // 2, (pad - cropped.height) // 2))
-    rot45 = sq.rotate(45, resample=Image.Resampling.BICUBIC, expand=True)
-    rot_arr = np.array(rot45)
-    rot_arr[rot_arr[:, :, 3] < 96] = 0
-    rot45 = Image.fromarray(rot_arr, mode="RGBA")
-    bbox2 = rot45.getbbox()
-    icon_src = rot45.crop(bbox2) if bbox2 else rot45
+    icon_src = src_front.crop(bbox) if bbox else src_front
     pad2 = int(max(icon_src.size) * 1.08)
     icon_sq = Image.new("RGBA", (pad2, pad2), (0, 0, 0, 0))
     icon_sq.paste(icon_src, ((pad2 - icon_src.width) // 2, (pad2 - icon_src.height) // 2))
@@ -133,7 +124,7 @@ def render_weapon_bundle(mcp: BbModelMcpClient) -> None:
     i32 = crisp_icon(32)
     sheet_i = Image.new("RGBA", (780, 260), (24, 26, 34, 255))
     idraw = ImageDraw.Draw(sheet_i)
-    idraw.text((16, 10), "GUI ICON READABILITY — 16px / 32px (rotated 45 deg, nearest-neighbor)", fill=(235, 240, 255, 255), font=font)
+    idraw.text((16, 10), "GUI ICON READABILITY — 16px / 32px (upright 0 deg, nearest-neighbor)", fill=(235, 240, 255, 255), font=font)
     # Dark slot panels + Day slot panels with generous spacing so labels never clip
     panels = [
         ("16px Dark",   i16, (44, 46, 56, 255), 24,  54, 16),
@@ -179,8 +170,8 @@ def render_weapon_bundle(mcp: BbModelMcpClient) -> None:
     dd.text((374, 8), "DAY / SNOW (#DCE8F5)", fill=(230, 236, 255, 255), font=font)
     dn.convert("RGB").save(RENDERS / "weapon_day_night_contrast.png")
 
-    # Remove intermediate transparent scratch PNGs to keep renders/ tidy
-    for tmp in ("weapon_front_t.png", "weapon_side_t.png", "weapon_34_t.png"):
+    # Remove intermediate transparent scratch PNGs (keep weapon_front_t.png until comparison sheet finishes)
+    for tmp in ("weapon_side_t.png", "weapon_34_t.png"):
         (RENDERS / tmp).unlink(missing_ok=True)
 
 
@@ -249,15 +240,15 @@ def render_vfx_bundle(mcp: BbModelMcpClient) -> None:
     )
     render_clip_strip(
         mcp, "nps_vfx_vortex_cross", "cross_expand",
-        [0.05, 0.25, 0.60, 0.95, 1.25, 1.45],
+        [0.05, 0.25, 0.60, 0.95, 1.15, 1.40],
         "vfx_sheet_vortex_cross.png",
-        title="SKILL 3: CYBER VORTEX CROSS — cross_expand (peel -> converge -> burst)",
+        title="SKILL 3: CYBER VORTEX CROSS — cross_expand (pad -> beams -> horizontal X crash -> fade)",
     )
     render_clip_strip(
         mcp, "nps_vfx_collapse_domain", "collapse_full",
         [0.20, 1.00, 1.80, 2.35, 2.65, 3.60],
         "vfx_sheet_collapse.png",
-        title="SKILL 4: SYSTEM COLLAPSE (ULT) — collapse_full (3-ring -> overload -> shockwave -> fade)",
+        title="SKILL 4: SYSTEM COLLAPSE (ULT) — collapse_full (octagon -> lightning -> helix+spikes -> fade)",
     )
     render_clip_strip(
         mcp, "nps_vfx_plasma_wings", "wings_glide",
@@ -271,7 +262,7 @@ def render_vfx_bundle(mcp: BbModelMcpClient) -> None:
     misc_specs = [
         ("nps_vfx_x_slash",       "x_slash_pop",   0.10, "front",         "X-Slash (tk 2)"),
         ("nps_vfx_shuriken_proj", "giant_hover",   0.35, "three-quarter", "Giant Shuriken (tk 7)"),
-        ("nps_vfx_shuriken_proj", "orbit_laser",   0.75, "three-quarter", "Orbit Laser (tk 15)"),
+        ("nps_vfx_shuriken_proj", "orbit_laser",   0.80, "three-quarter", "Orbit Laser (tk 16)"),
         ("nps_vfx_updraft_vortex","updraft_rise",  0.55, "three-quarter", "Updraft Vortex (tk 11)"),
         ("nps_vfx_glitch_spikes", "counter_burst", 0.15, "three-quarter", "Glitch Spikes (tk 3)"),
         ("nps_vfx_ground_crack",  "crack_fade",    0.30, "top",           "Ground Crack (tk 6)"),
@@ -409,10 +400,116 @@ def render_vfx_bundle(mcp: BbModelMcpClient) -> None:
     print("  saved vfx_day_night_contrast.png")
 
 
+def _fit_panel(im: Image.Image, w: int, h: int, bg: tuple[int, int, int, int]) -> Image.Image:
+    im = im.convert("RGBA")
+    scale = min(w / im.width, h / im.height)
+    nw, nh = max(1, int(round(im.width * scale))), max(1, int(round(im.height * scale)))
+    resized = im.resize((nw, nh), Image.Resampling.LANCZOS)
+    canvas = Image.new("RGBA", (w, h), bg)
+    canvas.paste(resized, ((w - nw) // 2, (h - nh) // 2), resized)
+    return canvas
+
+
+def render_reference_comparison(mcp: BbModelMcpClient) -> None:
+    ref_dir = Path(
+        "/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/"
+        "5ed13456-16d4-4969-8cd0-a5b55f622449/scratch/neo-prism-shuriken-ref/frames"
+    )
+    if not ref_dir.is_dir():
+        print(f"  skipping reference_vs_recreation.png (missing {ref_dir})")
+        return
+
+    print("=== Rendering Reference vs V2 Recreation Comparison ===")
+    # (label, ref_frame, kind, model/file, clip, time, view)
+    pairs = [
+        ("Weapon (Hub + Visor + X-Blades)", "f_037.png", "weapon", "weapon_front_t.png", None, 0.0, "front"),
+        ("Orbiter (Crescent Comet)",        "f_053.png", "vfx", "nps_vfx_orbiter",         "orbiter_spin",  0.50, "three-quarter"),
+        ("X-Slash (4 Hollow Lances)",       "f_014.png", "vfx", "nps_vfx_x_slash",         "x_slash_pop",   0.10, "front"),
+        ("Lotus Tether (4-Petal + Darts)",  "f_019.png", "vfx", "nps_vfx_lotus_tether",    "tether_loop",   0.35, "three-quarter"),
+        ("Vortex Cross (Pad + Beams)",      "f_024.png", "vfx", "nps_vfx_vortex_cross",    "cross_expand",  0.60, "three-quarter"),
+        ("Vortex Cross (Horizontal X)",     "f_025.png", "vfx", "nps_vfx_vortex_cross",    "cross_expand",  1.15, "three-quarter"),
+        ("System Collapse (Ult Domain)",    "f_036.png", "vfx", "nps_vfx_collapse_domain", "collapse_full", 2.35, "three-quarter"),
+        ("Plasma Updraft (Helix Tower)",    "f_041.png", "vfx", "nps_vfx_updraft_vortex",  "updraft_rise",  0.55, "three-quarter"),
+        ("Plasma Wings (Angelic Plumes)",   "f_046.png", "vfx", "nps_vfx_plasma_wings",    "wings_glide",   0.25, "back"),
+        ("Glitch Counter (3D Shatter)",     "f_057.png", "vfx", "nps_vfx_glitch_spikes",   "counter_burst", 0.15, "three-quarter"),
+    ]
+    pw, ph = 280, 190
+    pair_gap = 6
+    col_gap = 16
+    row_hdr = 24
+    margin = 12
+    cols = 2
+    rows = (len(pairs) + cols - 1) // cols
+    pair_w = pw * 2 + pair_gap
+    pair_h = ph + row_hdr
+    W = margin * 2 + cols * pair_w + (cols - 1) * col_gap
+    H = 44 + margin + rows * pair_h + (rows - 1) * 10
+    sheet = Image.new("RGBA", (W, H), (14, 16, 24, 255))
+    draw = ImageDraw.Draw(sheet)
+    draw.text(
+        (margin, 12),
+        "REFERENCE FRAME (LEFT) vs V2 WEBGPU RECREATION (RIGHT) — NEO PRISM SHURIKEN",
+        fill=(0, 240, 255, 255),
+        font=load_font(15),
+    )
+    lfont = load_font(12)
+    bfont = load_font(11)
+    tmp_dir = RENDERS / "_tmp_cmp"
+    tmp_dir.mkdir(exist_ok=True)
+    for idx, (label, ref_name, kind, target, clip, tm, view) in enumerate(pairs):
+        r, c = divmod(idx, cols)
+        x0 = margin + c * (pair_w + col_gap)
+        y0 = 44 + r * (pair_h + 10)
+        draw.rectangle([x0, y0, x0 + pair_w, y0 + row_hdr], fill=(28, 32, 46, 255))
+        draw.text((x0 + 8, y0 + 5), f"{label}  [{ref_name[:-4]}]", fill=(255, 232, 110, 255), font=lfont)
+
+        ref_path = ref_dir / ref_name
+        ref_im = _fit_panel(Image.open(ref_path), pw, ph, (0, 0, 0, 255))
+        sheet.paste(ref_im, (x0, y0 + row_hdr))
+
+        if kind == "weapon":
+            rec_raw = Image.open(RENDERS / target).convert("RGBA")
+        else:
+            tp = tmp_dir / f"cmp_{idx}.png"
+            mcp.call_tool("bbmodel_render", {
+                "file": rel(BM / f"{target}.bbmodel"),
+                "output": rel(tp),
+                "view": view,
+                "clip": clip,
+                "time": float(tm),
+                "width": pw,
+                "height": ph,
+                "lighting": "flat",
+                "transparent": True,
+                "overwrite": True,
+            })
+            rec_raw = Image.open(tp).convert("RGBA")
+            tp.unlink(missing_ok=True)
+
+        rec_im = _fit_panel(rec_raw, pw, ph, NIGHT_BG)
+        sheet.paste(rec_im, (x0 + pw + pair_gap, y0 + row_hdr))
+
+        draw.rectangle([x0 + 4, y0 + row_hdr + 4, x0 + 42, y0 + row_hdr + 20], fill=(0, 0, 0, 190))
+        draw.text((x0 + 8, y0 + row_hdr + 6), "REF", fill=(255, 255, 255, 255), font=bfont)
+        rx = x0 + pw + pair_gap
+        draw.rectangle([rx + 4, y0 + row_hdr + 4, rx + 62, y0 + row_hdr + 20], fill=(0, 0, 0, 190))
+        draw.text((rx + 8, y0 + row_hdr + 6), "V2 REC", fill=(0, 240, 255, 255), font=bfont)
+        draw.rectangle([x0, y0, x0 + pair_w, y0 + pair_h], outline=(64, 72, 96, 255))
+    try:
+        tmp_dir.rmdir()
+    except OSError:
+        pass
+    out = RENDERS / "reference_vs_recreation.png"
+    sheet.convert("RGB").save(out)
+    print(f"  saved {out.name}")
+
+
 def main() -> None:
     with BbModelMcpClient(REPO) as mcp:
         render_weapon_bundle(mcp)
         render_vfx_bundle(mcp)
+        render_reference_comparison(mcp)
+    (RENDERS / "weapon_front_t.png").unlink(missing_ok=True)
     print("=== QA Render Bundle Complete ===")
 
 

@@ -1,22 +1,23 @@
-# Neo Prism Shuriken — QA Report (V2.3 · V1 Sculpted Weapon + Feathery 512×256 Wings)
+# Neo Prism Shuriken — QA Report (V2.4 · World-Space Scale, Ground Clearance & Video-Fidelity Polish)
 
 ## 1. Tổng quan kỹ thuật (Static, Headless WebGPU & Audio)
 
 | Hạng mục | Kết quả | Chi tiết |
 | --- | --- | --- |
-| **Main Weapon** ([neo_prism_shuriken.bbmodel](file:///home/antigravity/Locgg1712/MythicExpansion/packs/neo-prism-shuriken/models/neo_prism_shuriken.bbmodel)) | **0 errors / 1 WARN** | Khôi phục bản khối 3D V1 (`da0fb67`): 33 cubes, 6 bones, `display.gui: [0,0,45]`, 15 màu duy nhất (≤ 28), white-core `3.0%` (≤ 20%). `bbmodel-mcp validate`: `errors=0, passed=True`. WARN dự kiến: lệch mật độ texel (`100/198` faces > 25% so với median `4.95 px/u`). |
-| **10 BetterModel VFX** (`BetterModel/models/*.bbmodel`) | **10/10 CLEAN** | Tất cả `0 errors, 0 warnings` với `--tier vfx --target bettermodel --vfx --strict-rig`. `nps_vfx_plasma_wings` nâng cấp lên atlas **`512×256`** vẽ lông vũ cong Bezier mượt nhiều lớp; `nps_vfx_shuriken_proj` có animation **`idle`** spin. 100% keyframe đúng lưới **20 TPS (`0.05s`)**, tối đa `20` bones. |
+| **Main Weapon** ([neo_prism_shuriken.bbmodel](file:///home/antigravity/Locgg1712/MythicExpansion/packs/neo-prism-shuriken/models/neo_prism_shuriken.bbmodel)) | **0 errors / 1 WARN** | Giữ nguyên bản khối 3D V1 (`da0fb67`): 33 cubes, 6 bones, `display.gui: [0,0,45]`, 15 màu duy nhất (≤ 28), white-core `3.0%` (≤ 20%). `bbmodel-mcp validate`: `errors=0, passed=True`. WARN dự kiến: lệch mật độ texel (`100/198` faces > 25% so với median `4.95 px/u`). |
+| **10 BetterModel VFX** (`BetterModel/models/*.bbmodel`) | **10/10 CLEAN** | Tất cả `0 errors, 0 warnings` với `--tier vfx --target bettermodel --strict-rig`. Toàn bộ **10/10 VFX có mọi pixel đặc nằm trên mặt đất (`opaque_y > 0.0b`)**. `nps_vfx_plasma_wings` `512×256` lông vũ cong Bezier (bỏ hoàn toàn lông teal thừa ngoài chóp). `orbit_laser` nghiêng `58°–64°` hướng visor vào đấu trường. 100% keyframe đúng lưới **20 TPS (`0.05s`)**, tối đa `20` bones. |
 | **Pack Validators** | **CLEAN (0/0)** | Cả `tools/mc3d/bbmodel_studio.py validate-pack` và `.agents/skills/mc-classpack-recreation/scripts/bbmodel_studio.py validate-pack --profile class` đều báo `CLEAN (0 errors, 0 warnings)` (34 skills defined, 31 referenced). |
 | **Audio (4-Layer Cyber-Neon)** | **22/22 OggS hợp lệ** | `44100 Hz` mono, độ dài `0.22–0.95s`, peak `0.772–0.883`, `0` file clipping. Khớp 22/22 sound ID trong `NeoPrismShurikenSkills.yml` và `sounds.json`. |
 | **Packaging (Dual-Format)** | **PASS** | `resourcepack-final.zip` (27 files, `159,038` bytes, `pack_format: 46`, `min_format: 46`, `max_format: 98`), `ItemsAdder.zip` (28 files, `164,715` bytes, prefix `contents/` sạch), `handoff.json` schema 3 (`light_emission_elements: 26`, `vfx: 10`). |
 
-### SHA-256 Artifacts chính (V2.3)
-- `resourcepack-final.zip`: `2d68de15f26639ab238dc608bd6e76cd3f12c87d9851797665d0461974c42e66`
-- `ItemsAdder.zip`: `8a421c898935c9fed27a091a82b754c9b5ab7768e4ff95b3071effe7e05c390a`
-- `handoff.json`: `a180560bb0511a3897dc9757fc3d2735f3fe0dabd7f829f9f5ba21e6a7d591e7`
+### SHA-256 Artifacts chính (V2.4)
+- `resourcepack-final.zip`: `f0b8184dc754bf330f985c3bee1411adf2a71828d4a613b862c4575bbf3513d7`
+- `ItemsAdder.zip`: `630038c32f4428f14a989c8de5f06956778bd878c9b6f19431f746f12a338e32`
+- `handoff.json`: `e16d3937a6a16d4bd7e336c1cbc6b91488b564d49b0669e8868cdf44e955eb5c`
 - `models/neo_prism_shuriken.bbmodel`: `72f20d9525be2d1505516aed052ab1782912372dc2c52563c2857d1fba8462f8`
 - `models/neo_prism_shuriken_native.json`: `daa34efd4cf985acaa54d50551deaf15cd38f4f243179926dc031dd755c8d528`
-- `BetterModel/models/nps_vfx_plasma_wings.bbmodel`: `7ec7617929e7a9d3703578d66903979983a5cb5e682f204097096440eb6017b2` (`512×256`, Paper `26.3` `bm reload`: `10/10` models, `990.588 KB`, `105 ms`, `0` errors)
+- `BetterModel/models/nps_vfx_collapse_domain.bbmodel`: `da501a6711a01a0af9ca79b2841f45b69dacd2b48719ac3eb32c83341ca24a97`
+- `BetterModel/models/nps_vfx_plasma_wings.bbmodel`: `99d81a45095e1a46f1365c3ccc4799e6a4bd5d513f91352df68e788e31c54065` (`512×256`, Paper `26.3` `bm reload`: `10/10` models, `988.845 KB`, `128 ms`, `0` errors)
 
 ---
 
@@ -60,29 +61,36 @@ Dựa trên toàn bộ **66 ảnh gốc từng giây (`00s.png`–`66s.png`)** t
 
 ---
 
-## 5. Kiểm chứng thực tế trên Server Paper 26.3 (7/7 kỹ năng + vật lý thật)
+## 5. Kiểm chứng thực tế trên Server Paper 26.3 V2.4 (`7/7` kỹ năng + vật lý thật + World-Space Clearance)
 
 - **Stack chạy thật:** `Paper 26.3-280` (Java `25.0.5.1`) + `MythicMobs Free 5.14.0` + `BetterModel 3.10.0-SNAPSHOT-569` + `MythicExpansion 3.4.0-mc.26.x`.
-- **Khởi động & reload:** `0` lỗi / `0` warning từ cả 3 plugin (`mx validate`: `0/0`; `mm reload`: `37 skills, 19 mobs, 5 mythic items`; `bm reload`: **`10/10` model (`901.803 KB`) trong `113 ms`**).
-- **TPS runtime (`mx debug perf`):** **`19.78`** (`Throttle=1x`), `AuraEngine avg=250.7µs`, `BulletEngine avg=5297.0µs`, `OrbitalEngine avg=634.1µs`, `models=0 bullets=0 tasks=0` sau khi kết thúc.
+- **Khởi động & reload:** `0` lỗi / `0` warning từ `MythicExpansion`, `MythicMobs`, `BetterModel` (chỉ có dòng thông báo dev build `569` của BetterModel). `mx validate`: `Scanned 7 YAML file(s), 0 skill(s), 2 weapon(s): 0 error(s), 0 warning(s).`; `mm reload`: `37 skills, 19 mobs, 5 mythic items`; `bm reload`: **`10/10` model (`988.845 KB`) trong `128 ms`**, tạo pack `45 ms`.
+- **Kiểm toán `BetterModel/build.zip`:** `1,012,577` bytes, `3,054` entries, `197` PNG, `2,758` model JSON (`use-obfuscation: true`). JSON biên dịch của BetterModel **không** chèn `element.light_emission` (`0/50` file mẫu) — hiệu ứng phát sáng ban đêm do `mxVfx glow=true;glowColor=...` qua `BetterModelBridge` điều khiển ở runtime.
+- **TPS runtime (`mx debug perf`):** **`19.98`** (`Throttle=1x`), `AuraEngine avg=254.3µs`, `BulletEngine avg=5425.2µs`, `OrbitalEngine avg=745.9µs`, `Resources: projectiles=0 bullets=0 tasks=0 models=0 hitboxes=0` sau khi dọn.
 
-### 7 chỉnh sửa đối chiếu video ↔ runtime server trước lượt test cuối
-1. `nps_vfx_shuriken_proj.bbmodel`: thêm animation **`idle`** (`0.60s` loop) khớp `BulletEngine.java:226` để shuriken ném ra quay thật khi bay.
-2. `NPS_CyberRicochet`: đổi `mxBullet` sang `display=TEXT;text=§r` (ẩn kiếm vanilla lồng trong shuriken) + thêm `NPS_CyberRicochet_Trail` (`ELECTRIC_SPARK`/`WITCH`) + `glowColor=#FF1EE5`.
-3. `NPS_GlitchCounter_Passive`: khớp `mxOrbital duration=180` + thêm `mxAura{onDamagedSkill=NPS_GlitchCounter_Trigger}` bắt sát thương Bukkit thường song song `mxOnDamaged` (chung aura cooldown `nps_counter_cd` 80t).
-4. `NPS_CyberTether`: truyền `origin=pin:nps_tether`, đổi `mode=TOWARD` (không tồn tại) sang **`pull{velocity=4.5;toOrigin=true}`** kéo thẳng vào tâm hoa sen `1.15×`.
-5. `NPS_CyberVortexCross`: đổi `mode=TOWARD` sang **`mxVelocity{mode=AWAY;x=-0.72;y=0.14}`**, đồng bộ burst `delay=19` (đúng `tk 19`), scale `1.15×` + glow cyan `#00F0FF`.
-6. `NPS_SystemCollapse`: scale domain & nứt đất `1.45×`, tách 3 volley laser **`120°`** (`LaserVolley_A/B/C`) quanh đấu trường bát giác, đồng bộ overload `delay=47`.
-7. `NPS_PlasmaUpdraft` & `NPS_BinaryBarrage`: nới knockup lên `r=4.5`, thêm `SLOW_FALLING` đệm hạ cánh `t48–78`, kéo dài `mxOrbital` lên `18t`, thêm hạt nova + `glow=true` đồng bộ màu neon.
+### Bảng tỉ lệ không gian thực & độ hở mặt đất (`10/10` VFX `opaque_y > 0.0b`)
 
-### Bảng kết quả 7/7 kỹ năng (`NPS_LiveDummy` `500 HP`, `NoAI: false`, `MovementSpeed: 0.0`)
+| VFX Model | `scale` | `up` (blocks) | Dải `opaque_y` thực (blocks) | Đánh giá |
+| --- | :---: | :---: | :---: | :---: |
+| `nps_vfx_shuriken_proj` (`bullet`) | `0.65` | `0.00` | `[+0.248 .. 0.43]` | Khớp `f_008`/`f_014` |
+| `nps_vfx_x_slash` | `0.95` | `0.90` | `[+0.774 .. 2.45]` | Tâm X rỗng, trên đất |
+| `nps_vfx_lotus_tether` | `1.15` | `0.00` | `[+0.124 .. 1.05]` | Hoa sen hồng tươi `f_019` |
+| `nps_vfx_vortex_cross` | `1.15` | `0.00` | `[+0.086 .. 0.72]` | Không z-fighting |
+| `nps_vfx_collapse_domain` | `1.45` | `0.00` | `[+0.105 .. 10.33]` | Gai tinh thể vuốt gốc, 0 xuyên đất |
+| `nps_vfx_ground_crack` | `1.45` | `0.00` | `[+0.114 .. 0.93]` | Không z-fighting |
+| `nps_vfx_updraft_vortex` | `1.25` | `0.00` | `[+0.078 .. 4.84]` | Cao `~4.8b` khớp `f_041`/`f_048` |
+| `nps_vfx_plasma_wings` | `0.74` | `0.35` | `[+1.024 .. 2.26]` | Sải `~5.0b` ôm vai khớp `f_046` |
+| `nps_vfx_orbiter` | `0.85` | `1.00` | `[+1.276 .. 1.57]` | Quỹ đạo quanh eo |
+| `nps_vfx_glitch_spikes` | `1.15` | `0.00` | `[+0.575 .. 2.88]` | Cụm tinh thể lơ lửng |
+
+### Bảng kết quả `7/7` kỹ năng V2.4 (`NPS_LiveDummy` `500 HP`, `NoAI: false`, `MovementSpeed: 0.0`)
 
 | Kỹ năng | HP trước → sau | Vật lý đo được (`Pos`) | Kết quả |
 | --- | --- | --- | :---: |
 | **Passive — Glitch Counter** | `500 → 489.47 / 489.47` (`-10.53`) | Đẩy lùi `z: 3.0 → 6.24`, `(2,3) → (3.79, 5.69)` sau `/damage 2` thật | **PASS** |
-| **1. Cyber Ricochet** | `500 → 490.55 / 492.35 / 491.50` | Đẩy `z: 4.0 → 5.70–5.92` (`idle` spin + trail + 3 bounce) | **PASS** |
+| **1. Cyber Ricochet** (`scale=0.65`) | `500 → 490.55 / 492.35 / 491.50` | Đẩy `z: 4.0 → 5.75–5.97` (`idle` spin + `text=§r` + trail + 3 bounce) | **PASS** |
 | **2. Cyber Tether** | `500 → 478.60 / 478.60` (`-21.40`) | **Kéo đối xứng vào tâm `x: ±3.50 → ±0.75`** (`z=5.0` giữ nguyên) | **PASS** |
-| **3. Cyber Vortex Cross** | Mid `492.62` → Final `475.79` (`-24.21`) | **Mid-pull `x: ±4.00 → +2.51/-2.57`, `y: 65 → 67.03`**, burst đẩy ra `±3.90/3.96` | **PASS** |
-| **4. System Collapse (ULT)** | `500 → 418.94 / 435.32 / 435.32` | Đủ 3 laser `120°` + overload `t47` + crack `t68`, đẩy ra ngoài | **PASS** |
-| **5. Plasma Updraft** | `500 → 493.70 / 493.70` (`-6.30`) | Caster phóng lên **`y: 65.0 → 72.96`**; dummy bị đẩy `(0,3)→(0,5.64)`, `(2,2)→(3.87,3.87)` | **PASS** |
-| **6. Binary Barrage** | `500 → 468.51 / 468.51 / 459.07` | Nova đẩy văng `(0,4)→(0,11.19)`, `(±2,4)→(±4.78–4.95, 9.56–9.91)` | **PASS** |
+| **3. Cyber Vortex Cross** | Mid `492.62` → Final `475.79` (`-24.21`) | **Mid-pull `x: ±4.00 → +2.51/-2.57`, `y: 65 → 67.03`**, burst đẩy ra `+3.90/-3.96` | **PASS** |
+| **4. System Collapse (ULT)** | `500 → 435.32 / 435.32 / 435.32` (`-64.68`) | Đủ 3 laser `120°` (`orbit_laser` nghiêng `58°–64°`) + overload `t47` + crack `t68`, đẩy `(0,5.99), (±4.35,4.35)` | **PASS** |
+| **5. Plasma Updraft** | `500 → 493.70 / 493.70` (`-6.30`) | Caster phóng lên **`y: 65.0 → 72.96, z: 0 → 1.47`**; dummy `(0,3)→(0,5.64)`, `(2,2)→(3.87,3.87)` | **PASS** |
+| **6. Binary Barrage** (`giant=1.45`) | `500 → 468.51 / 468.51 / 459.07` | Nova đẩy văng `(0,4)→(0,11.19)`, `(±2,4)→(±4.78–4.95, 9.56–9.91)` | **PASS** |

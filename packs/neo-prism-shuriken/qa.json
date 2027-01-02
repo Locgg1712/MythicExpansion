@@ -2,7 +2,7 @@
   "pack_id": "neo-prism-shuriken",
   "display_name": "Neo Prism Shuriken",
   "schema_version": 1,
-  "revision": "2.3",
+  "revision": "2.4",
   "stack": "Paper/Folia 26.x (Java 25) + MythicMobs Free 5.14.0 + MythicExpansion 3.4.0-mc.26.x + BetterModel 3.10+ (MIT) + Vanilla item_model (light_emission: 15) + ItemsAdder 4.x",
   "validation": {
     "weapon": {
@@ -30,6 +30,7 @@
       "all_mcp_validate_animations_issues": 0,
       "max_bones": 20,
       "all_keyframes_20tps_aligned": true,
+      "all_opaque_pixels_above_ground": true,
       "models": {
         "nps_vfx_shuriken_proj": { "cubes": 18, "bones": 12, "anims": 4 },
         "nps_vfx_x_slash": { "cubes": 8, "bones": 5, "anims": 1 },
@@ -58,20 +59,34 @@
       "clipping_count": 0
     }
   },
+  "world_space_scale_and_clearance": {
+    "nps_vfx_shuriken_proj_bullet": { "scale": 0.65, "up_b": 0.0, "opaque_y_b": [0.248, 0.43] },
+    "nps_vfx_shuriken_proj_giant_hover": { "scale": 1.45, "anim_peak_scale": 1.28, "up_b": 1.5 },
+    "nps_vfx_shuriken_proj_orbit_laser": { "scale": 1.35, "up_b": 3.2, "root_pitch_deg": "58-64" },
+    "nps_vfx_x_slash": { "scale": 0.95, "up_b": 0.9, "opaque_y_b": [0.774, 2.45] },
+    "nps_vfx_lotus_tether": { "scale": 1.15, "up_b": 0.0, "opaque_y_b": [0.124, 1.05] },
+    "nps_vfx_vortex_cross": { "scale": 1.15, "up_b": 0.0, "opaque_y_b": [0.086, 0.72] },
+    "nps_vfx_collapse_domain": { "scale": 1.45, "up_b": 0.0, "opaque_y_b": [0.105, 10.33] },
+    "nps_vfx_ground_crack": { "scale": 1.45, "up_b": 0.0, "opaque_y_b": [0.114, 0.93] },
+    "nps_vfx_updraft_vortex": { "scale": 1.25, "up_b": 0.0, "opaque_y_b": [0.078, 4.84] },
+    "nps_vfx_plasma_wings": { "scale": 0.74, "up_b": 0.35, "opaque_y_b": [1.024, 2.26] },
+    "nps_vfx_orbiter": { "scale": 0.85, "up_b": 1.0, "opaque_y_b": [1.276, 1.57] },
+    "nps_vfx_glitch_spikes": { "scale": 1.15, "up_b": 0.0, "opaque_y_b": [0.575, 2.88] }
+  },
   "artifacts": {
     "resourcepack-final.zip": {
       "bytes": 159038,
       "files": 27,
-      "sha256": "2d68de15f26639ab238dc608bd6e76cd3f12c87d9851797665d0461974c42e66"
+      "sha256": "f0b8184dc754bf330f985c3bee1411adf2a71828d4a613b862c4575bbf3513d7"
     },
     "ItemsAdder.zip": {
       "bytes": 164715,
       "files": 28,
-      "sha256": "8a421c898935c9fed27a091a82b754c9b5ab7768e4ff95b3071effe7e05c390a"
+      "sha256": "630038c32f4428f14a989c8de5f06956778bd878c9b6f19431f746f12a338e32"
     },
     "handoff.json": {
       "bytes": 1643,
-      "sha256": "a180560bb0511a3897dc9757fc3d2735f3fe0dabd7f829f9f5ba21e6a7d591e7"
+      "sha256": "e16d3937a6a16d4bd7e336c1cbc6b91488b564d49b0669e8868cdf44e955eb5c"
     },
     "models/neo_prism_shuriken.bbmodel": {
       "bytes": 56682,
@@ -82,15 +97,15 @@
       "sha256": "daa34efd4cf985acaa54d50551deaf15cd38f4f243179926dc031dd755c8d528"
     },
     "vfx_bbmodels": {
-      "nps_vfx_collapse_domain.bbmodel": { "bytes": 97013, "sha256": "ce63e2a924d3b826246c3f0619ad8b9fa140c510c9f2acf07f25c84f811543db" },
+      "nps_vfx_collapse_domain.bbmodel": { "bytes": 97133, "sha256": "da501a6711a01a0af9ca79b2841f45b69dacd2b48719ac3eb32c83341ca24a97" },
       "nps_vfx_glitch_spikes.bbmodel": { "bytes": 70045, "sha256": "8bda7ffc30511b595346097adcd353725927cde72487c825a1b0e893c2d4710d" },
-      "nps_vfx_ground_crack.bbmodel": { "bytes": 20429, "sha256": "6dca6fd9a3450473f55f0d35bd817068e8c89793f758f03dbe719420b2e8a203" },
-      "nps_vfx_lotus_tether.bbmodel": { "bytes": 63303, "sha256": "aade1f11bbddd9e0af7502cf2621355960e0f660b6f2d96403df7b19ec1b29c4" },
+      "nps_vfx_ground_crack.bbmodel": { "bytes": 20429, "sha256": "a78b0ef146273989a53f8ebf40959b654e18138b1944a9896ca8586554b10627" },
+      "nps_vfx_lotus_tether.bbmodel": { "bytes": 63311, "sha256": "55295cb27446e1a9d9df59a83abf93f13682d315d803f747f06b709c31dad45c" },
       "nps_vfx_orbiter.bbmodel": { "bytes": 12588, "sha256": "698946fe503276f75b7638264fd4ca28b3b463873a287206a8968a6d5e50003e" },
-      "nps_vfx_plasma_wings.bbmodel": { "bytes": 165944, "sha256": "7ec7617929e7a9d3703578d66903979983a5cb5e682f204097096440eb6017b2" },
-      "nps_vfx_shuriken_proj.bbmodel": { "bytes": 61734, "sha256": "3bd71fa13b66861ef08fe02b218964d520a775ea12b4452dffe8ff887cf03cc6" },
-      "nps_vfx_updraft_vortex.bbmodel": { "bytes": 43939, "sha256": "4050b26a9bc2e126dd96407b5b6f38c5563b71688cc3c0ff88296766d168f4ce" },
-      "nps_vfx_vortex_cross.bbmodel": { "bytes": 76525, "sha256": "2030810e385ce87bcd384628b0beea9844b0122e7dd2c100749a9a4391153285" },
+      "nps_vfx_plasma_wings.bbmodel": { "bytes": 163284, "sha256": "99d81a45095e1a46f1365c3ccc4799e6a4bd5d513f91352df68e788e31c54065" },
+      "nps_vfx_shuriken_proj.bbmodel": { "bytes": 61736, "sha256": "57ba362fa196978a8f4ca3948dcbf2fc4b69106414c1ebb01d2b78d548bd148a" },
+      "nps_vfx_updraft_vortex.bbmodel": { "bytes": 44023, "sha256": "dbe474c4e739f0718fe3af9397e09165aa1ecc1105f51b84e9c38af6ac6c479c" },
+      "nps_vfx_vortex_cross.bbmodel": { "bytes": 76535, "sha256": "6215f1cbb9d12b1856c38c172fb1e36044673351c79df94a6a0ff0de93824797" },
       "nps_vfx_x_slash.bbmodel": { "bytes": 25478, "sha256": "f9a633e0b6c61f256b807cb3fa55b21d74e0c0d06270c2a888b423460cb6e726" }
     }
   },
@@ -99,30 +114,42 @@
     "stack": "Paper 26.3-280 (Java 25.0.5.1) + MythicMobs 5.14.0 + BetterModel 3.10.0-SNAPSHOT-569 + MythicExpansion 3.4.0-mc.26.x",
     "plugin_errors_or_warnings": 0,
     "bettermodel_models_loaded": 10,
-    "bettermodel_reload_ms": 105,
-    "bettermodel_total_kb": 990.588,
-    "wings_512x256_live_smoke": "PASSED (NPS_Cast_Updraft launched y 65 -> 70.46, z 0 -> 10.06, 0 errors)",
+    "bettermodel_reload_ms": 128,
+    "bettermodel_pack_creation_ms": 45,
+    "bettermodel_total_kb": 988.845,
+    "bettermodel_build_zip": {
+      "bytes": 1012577,
+      "entries": 3054,
+      "pngs": 197,
+      "model_jsons": 2758,
+      "use_obfuscation": true,
+      "element_light_emission_present": false,
+      "glow_mechanism": "Runtime mxVfx glow=true;glowColor=... via BetterModelBridge"
+    },
     "mx_validate": "Scanned 7 YAML file(s), 0 skill(s), 2 weapon(s): 0 error(s), 0 warning(s).",
-    "tps": 19.78,
+    "tps": 19.98,
+    "resources_after_cleanup": "projectiles=0 bullets=0 tasks=0 models=0 hitboxes=0",
     "skills": {
       "passive_glitch_counter": { "hp_delta": "-10.53 each (2 dummies)", "physics": "outward knockback z 3.0 -> 6.24 / (2,3) -> (3.79,5.69)" },
-      "skill1_cyber_ricochet": { "hp_delta": "-9.45 / -7.65 / -8.50 (3 dummies)", "physics": "idle spin anim + text=§r + trail + spread z 4.0 -> 5.70-5.92" },
+      "skill1_cyber_ricochet": { "hp_delta": "-9.45 / -7.65 / -8.50 (3 dummies)", "physics": "scale=0.65, idle spin + text=§r + trail + spread z 4.0 -> 5.75-5.97" },
       "skill2_cyber_tether": { "hp_delta": "-21.40 each (2 dummies)", "physics": "symmetric radial inward pull x ±3.50 -> ±0.75 at z=5.0" },
       "skill3_vortex_cross": { "hp_delta": "-7.38 mid-pull, -24.21 total (2 dummies)", "physics": "inward pull x ±4.00 -> +2.51/-2.57 (y 65 -> 67.03) then burst outward to +3.90/-3.96" },
-      "skill4_system_collapse": { "hp_delta": "-81.06 / -64.68 / -64.68 (3 dummies)", "physics": "3 radial 120-deg laser volleys + overload tk47 + crack tk68, pushed outward" },
-      "skill5_plasma_updraft": { "hp_delta": "-6.30 each (2 dummies)", "physics": "caster launched y 65.0 -> 72.96; dummies pushed (0,3)->(0,5.64), (2,2)->(3.87,3.87)" },
-      "skill6_binary_barrage": { "hp_delta": "-31.49 / -31.49 / -40.93 (3 dummies)", "physics": "outward nova blast (0,4)->(0,11.19), (±2,4)->(±4.78-4.95,9.56-9.91)" }
+      "skill4_system_collapse": { "hp_delta": "-64.68 each (3 dummies)", "physics": "3 radial 120-deg upright orbit_laser volleys + overload tk47 + crack tk68, pushed (0,5.99), (±4.35,4.35)" },
+      "skill5_plasma_updraft": { "hp_delta": "-6.30 each (2 dummies)", "physics": "caster launched y 65.0 -> 72.96, z 0 -> 1.47; dummies pushed (0,3)->(0,5.64), (2,2)->(3.87,3.87)" },
+      "skill6_binary_barrage": { "hp_delta": "-31.49 / -31.49 / -40.93 (3 dummies)", "physics": "giant_hover scale=1.45 + outward nova blast (0,4)->(0,11.19), (±2,4)->(±4.78-4.95,9.56-9.91)" }
     }
   },
   "v2_direct_visual_inspection": {
     "status": "passed",
     "comparison_sheet": "renders/reference_vs_recreation.png",
     "reference_frames_count": 66,
-    "polish_fixes_v2_1": [
-      "nps_vfx_x_slash: placed horizontal arms from tightened ±2.1u pivots before ±45° Z rotation so all 4 lances form a centered hollow X",
-      "nps_vfx_vortex_cross: replaced plaid cone texture with flowing longitudinal plasma ribbons, lowered cone height to 8.8u, fixed tip_{cname} origins to rail ends, and added symmetric double-pointed horizontal X-burst ribbons",
-      "nps_vfx_orbiter: replaced hollow cube orb_core (floating top-face halo) with 3 orthogonal crossed glow discs and fused comet tail inward to z=0.0",
-      "nps_vfx_plasma_wings: tucked mid/tip wing pivots inward (14.5->11.8, 30.5->25.8) so feather segments overlap seamlessly across the loop"
+    "polish_fixes_v2_4": [
+      "draw_lotus_petal: brightened lotus petals to vivid hot-pink (255,86,212) with ICE_WHITE/PINK_SOFT core vein and VIO_HI outer rim for Day/Snow readability matching f_019/f_041",
+      "nps_vfx_shuriken_proj: tilted orbit_laser root upright (58°-64° pitch) so visor hub faces arena while firing twin pink lasers matching f_030/f_039",
+      "nps_vfx_collapse_domain: brightened inner disc, widened and base-tapered 6 cyan-edged/hot-magenta crystal laser spikes, and raised ground clearance (ring_outer=1.2u, wave_b_si=11.5u, spire_i=3.6u) so opaque_y=[+0.105..10.33]b",
+      "nps_vfx_vortex_cross & nps_vfx_ground_crack: raised lowest floor planes to y>=1.3u (+0.086b/+0.114b) eliminating flat-ground z-fighting",
+      "nps_vfx_plasma_wings: boosted outer magenta vibrancy and switched 3 outer secondary plumes from cyan under_pal to hot-magenta outer_pal matching f_046 (zero stray teal feathers)",
+      "NeoPrismShurikenSkills.yml & NeoPrismShurikenVfxMobs.yml: aligned world-space scales (mxBullet=0.65, updraft_vortex=1.25, plasma_wings=0.74 up=0.35, giant_hover=1.45) and synced anchor mob glow/scale"
     ]
   },
   "v2_blind_visual_qa": {

@@ -9,7 +9,7 @@ NPS_VFX_Anchor_Tether:
     Silent: true
     Despawn: true
   Skills:
-    - mxVfx{model=nps_vfx_lotus_tether;anim=tether_loop;duration=55;scale=1.0;follow=false} @self ~onSpawn
+    - mxVfx{model=nps_vfx_lotus_tether;anim=tether_loop;duration=55;scale=1.15;glow=true;glowColor=#FF1EE5;follow=false} @self ~onSpawn
     - remove{delay=60} @self ~onSpawn
 
 NPS_VFX_Anchor_VortexCross:
@@ -23,7 +23,7 @@ NPS_VFX_Anchor_VortexCross:
     Silent: true
     Despawn: true
   Skills:
-    - mxVfx{model=nps_vfx_vortex_cross;anim=cross_expand;duration=30;scale=1.0;follow=false} @self ~onSpawn
+    - mxVfx{model=nps_vfx_vortex_cross;anim=cross_expand;duration=30;scale=1.15;glow=true;glowColor=#00F0FF;follow=false} @self ~onSpawn
     - remove{delay=35} @self ~onSpawn
 
 NPS_VFX_Anchor_Collapse:
@@ -37,5 +37,5 @@ NPS_VFX_Anchor_Collapse:
     Silent: true
     Despawn: true
   Skills:
-    - mxVfx{model=nps_vfx_collapse_domain;anim=collapse_full;duration=76;scale=1.0;follow=false} @self ~onSpawn
+    - mxVfx{model=nps_vfx_collapse_domain;anim=collapse_full;duration=76;scale=1.45;glow=true;glowColor=#00F0FF;follow=false} @self ~onSpawn
     - remove{delay=82} @self ~onSpawn

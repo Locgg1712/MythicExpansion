@@ -36,7 +36,7 @@ NPS_GlitchCounter_BurstHit:
 NPS_CyberRicochet:
   Skills:
     - sound{s=neo_prism_shuriken:skill.ricochet.throw;v=0.9;p=1.08} @self
-    - mxBullet{display=TEXT;text=§r;betterModel=nps_vfx_shuriken_proj;speed=1.9;gravity=0.0;maxDistance=30;maxTicks=40;hitRadius=0.75;scale=0.95;onTickSkill=NPS_CyberRicochet_Trail;onHitSkill=NPS_CyberRicochet_FirstHit;onHitBlockSkill=NPS_CyberRicochet_BlockHit} @self
+    - mxBullet{display=TEXT;text=§r;betterModel=nps_vfx_shuriken_proj;speed=1.9;gravity=0.0;maxDistance=30;maxTicks=40;hitRadius=0.75;scale=0.65;onTickSkill=NPS_CyberRicochet_Trail;onHitSkill=NPS_CyberRicochet_FirstHit;onHitBlockSkill=NPS_CyberRicochet_BlockHit} @self
 
 NPS_CyberRicochet_Trail:
   Skills:
@@ -190,7 +190,7 @@ NPS_SystemCollapse_AftermathHit:
 NPS_PlasmaUpdraft:
   Skills:
     - sound{s=neo_prism_shuriken:skill.updraft.launch;v=0.95;p=1.0} @self
-    - mxVfx{model=nps_vfx_updraft_vortex;anim=updraft_rise;duration=28;scale=1.0;glow=true;glowColor=#B86EFF;follow=false;fallbackParticle=PORTAL} @self
+    - mxVfx{model=nps_vfx_updraft_vortex;anim=updraft_rise;duration=28;scale=1.25;glow=true;glowColor=#B86EFF;follow=false;fallbackParticle=PORTAL} @self
     - mxDash{forward=0.25;up=1.35;resetFall=true;mode=SET;maxSpeed=2.2} @self
     - mxSkill{skill=NPS_PlasmaUpdraft_Knockup} @mxEntitiesInRadius{r=4.5;cond=isLiving}
     - mxOnDamaged{auraName=nps_updraft_nofall;immunities=FALL;duration=72} @self
@@ -205,7 +205,7 @@ NPS_PlasmaUpdraft_Knockup:
 NPS_PlasmaUpdraft_WingsOn:
   Skills:
     - sound{s=neo_prism_shuriken:skill.updraft.wings;v=0.9;p=1.08} @self
-    - mxVfx{slot=nps_wings;model=nps_vfx_plasma_wings;anim=wings_glide;duration=50;scale=1.0;glow=true;glowColor=#FF1EE5;follow=true;fallbackParticle=END_ROD} @self
+    - mxVfx{slot=nps_wings;model=nps_vfx_plasma_wings;anim=wings_glide;duration=50;scale=0.74;up=0.35;glow=true;glowColor=#FF1EE5;follow=true;fallbackParticle=END_ROD} @self
     - mxAura{auraName=nps_plasma_glide;duration=50;interval=4;onTickSkill=NPS_PlasmaUpdraft_GlideTick;onEndSkill=NPS_PlasmaUpdraft_GlideEnd} @self
 
 NPS_PlasmaUpdraft_GlideTick:
@@ -231,7 +231,7 @@ NPS_BinaryBarrage:
 NPS_BinaryBarrage_Giant:
   Skills:
     - sound{s=neo_prism_shuriken:skill.barrage.giant;v=0.95;p=0.95} @self
-    - mxVfx{model=nps_vfx_shuriken_proj;anim=giant_hover;duration=14;scale=2.4;up=1.5;glow=true;glowColor=#00F0FF;follow=true;fallbackParticle=ELECTRIC_SPARK} @self
+    - mxVfx{model=nps_vfx_shuriken_proj;anim=giant_hover;duration=14;scale=1.45;up=1.5;glow=true;glowColor=#00F0FF;follow=true;fallbackParticle=ELECTRIC_SPARK} @self
 
 NPS_BinaryBarrage_Release:
   Skills:

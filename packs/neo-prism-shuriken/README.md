@@ -39,8 +39,8 @@ Tái dựng độc lập class **Neo Prism Shuriken** (*Cyber-Corruption Assassi
 | 2 | **Cyber Tether** | `RIGHT_CLICK` | `6.0s` | `t0` mở hoa sen → nhịp `t0/10/20/30/40` → đóng `t50` | `mxPin` + `origin=pin:nps_tether` + `pull{velocity=4.5;toOrigin=true}` + `SLOWNESS` |
 | 3 | **Cyber Vortex Cross** | `SHIFT_RIGHT_CLICK` | `9.0s` | Bung ray `t0–t6` → kéo `t6, t12` → nổ tâm `t19` | `mxPin` + `mxVelocity{mode=AWAY;x=-0.72}` pull → `AWAY` blast |
 | 4 | **System Collapse** | `SHIFT_LEFT_CLICK` | `22.0s` | Domain `t0` (`1.45×`) → 3 laser `120°` (`t14/24/34`) → overload `t47` → nứt đất `t68` | `mxPin` + bát giác hologram + 3 góc laser + spikes + aftermath |
-| 5 | **Plasma Updraft** | `DOUBLE_SHIFT` | `8.0s` | Lốc `t0` (`r=4.5`) → bật cánh `t4` → lượn `t4–t54` → `SLOW_FALLING` `t48–78` | `mxDash` + `mxOnDamaged{immunities=FALL}` + `mxPotion{SLOW_FALLING}` + `slot=nps_wings` |
-| 6 | **Binary Barrage** | `HOLD_SHIFT` (`18t`) | `12.0s` | Hoa sen `t0` → Shuriken `2.4×` `t10` → 360° nova `t20/24` | `mxOrbital` (`18t`, 6 phi tiêu quay) + `X-Slash` diện rộng `r=7.5` |
+| 5 | **Plasma Updraft** | `DOUBLE_SHIFT` | `8.0s` | Lốc `t0` (`1.25×`, `r=4.5`) → bật cánh `t4` (`0.74×`, `up=0.35`) → lượn `t4–t54` → `SLOW_FALLING` `t48–78` | `mxDash` + `mxOnDamaged{immunities=FALL}` + `mxPotion{SLOW_FALLING}` + `slot=nps_wings` |
+| 6 | **Binary Barrage** | `HOLD_SHIFT` (`18t`) | `12.0s` | Hoa sen `t0` → Shuriken `1.45×` `t10` → 360° nova `t20/24` | `mxOrbital` (`18t`, 6 phi tiêu quay) + `X-Slash` diện rộng `r=7.5` |
 
 > **Lưu ý phím:** Video gốc ghi nhầm `"SENAK"` cho Plasma Updraft. Pack ánh xạ Plasma Updraft sang **`DOUBLE_SHIFT`** để không đụng `HOLD_SHIFT` (Binary Barrage), `SHIFT+LMB` (System Collapse) hay `SHIFT+RMB` (Cyber Vortex Cross).
 

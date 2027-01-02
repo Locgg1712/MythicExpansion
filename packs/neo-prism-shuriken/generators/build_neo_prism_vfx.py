@@ -162,17 +162,17 @@ def draw_lotus_petal(im: Image.Image, box: tuple[int, int, int, int]) -> None:
             if ax > half_w:
                 continue
             r_norm = ax / max(0.01, half_w)
-            # Soft glowing magenta edge -> luminous rose-pink body -> pale pink highlight core
-            if r_norm > 0.86 or t > 0.92:
-                col, al = PINK_SOFT, 245
-            elif r_norm > 0.66:
-                col, al = MAG_HI, 215
-            elif t < 0.26 and r_norm < 0.55:
-                col, al = VIO_HI, 200
-            elif r_norm < 0.30 and 0.28 < t < 0.82:
-                col, al = PINK_SOFT, 225
+            # Crisp glowing outer edge -> violet rim transition -> vivid hot-pink body -> white/pink core vein
+            if r_norm > 0.88 or t > 0.92:
+                col, al = (255, 198, 240), 250
+            elif r_norm > 0.72:
+                col, al = VIO_HI, 225
+            elif t < 0.22 and r_norm < 0.50:
+                col, al = MAG_HI, 230
+            elif r_norm < 0.24 and 0.18 < t < 0.88:
+                col, al = (ICE_WHITE if r_norm < 0.11 else PINK_SOFT), 245
             else:
-                col, al = ROSE_LOTUS, 195
+                col, al = (255, 86, 212), 232
             px[x, y] = (*col, al)
 
 
@@ -532,7 +532,7 @@ def build_shuriken_proj() -> Path:
     # 3) orbit_laser (1.60s once — f_030, f_035, f_037: twin opposing pink lasers!)
     b.add_anim("orbit_laser", 1.60, "once", {
         "root": {
-            "rotation": [(0.0, (0, 0, 0), "catmullrom"), (0.80, (12, 180, 0), "catmullrom"), (1.60, (0, 360, 0), "catmullrom")],
+            "rotation": [(0.0, (58, 0, 0), "catmullrom"), (0.80, (64, 180, 0), "catmullrom"), (1.60, (58, 360, 0), "catmullrom")],
             "position": [(0.0, (0, 0, 0), "catmullrom"), (0.40, (0, 4.0, 0), "catmullrom"), (1.20, (0, 3.0, 0), "catmullrom"), (1.60, (0, 0, 0), "linear")],
         },
         "spin_pivot": {"rotation": [(0.0, (0, 0, 0), "linear"), (1.60, (0, 1440, 0), "linear")]},
@@ -834,9 +834,9 @@ def build_vortex_cross() -> Path:
     uv_tip = [190, 86, 222, 118]
     uv_burst = [4, 76, 72, 122]
 
-    b.add_bone("root", [0, 1, 0])
-    b.add_bone("pad_bone", [0, 1.0, 0], parent="root")
-    b.add_h_plane("center_pad", "pad_bone", 0, 1.0, 0, 22.0, 22.0, uv_pad)
+    b.add_bone("root", [0, 1.4, 0])
+    b.add_bone("pad_bone", [0, 1.4, 0], parent="root")
+    b.add_h_plane("center_pad", "pad_bone", 0, 1.4, 0, 22.0, 22.0, uv_pad)
 
     dirs = [
         ("n",  0, -1, 0),
@@ -848,13 +848,13 @@ def build_vortex_cross() -> Path:
         rx0, rz0 = ux * 11.0, uz * 11.0
         rcx, rcz = ux * 38.0, uz * 38.0
         rsx, rsz = (12.0, 54.0) if ux == 0 else (54.0, 12.0)
-        b.add_bone(f"rail_{cname}", [rx0, 1.04, rz0], parent="root")
-        b.add_h_plane(f"rail_{cname}_p", f"rail_{cname}", rcx, 1.04, rcz, rsx, rsz, uv_rail,
-                      origin=[rx0, 1.04, rz0], uv_rot=(90 if ux != 0 else 0))
+        b.add_bone(f"rail_{cname}", [rx0, 1.48, rz0], parent="root")
+        b.add_h_plane(f"rail_{cname}_p", f"rail_{cname}", rcx, 1.48, rcz, rsx, rsz, uv_rail,
+                      origin=[rx0, 1.48, rz0], uv_rot=(90 if ux != 0 else 0))
 
         # Low, sleek horizontal spiraling vortex cone flying IN along axis (NO vertical paper hat!)
         cx, cz = ux * 54.0, uz * 54.0
-        b.add_bone(f"cone_{cname}", [cx, 4.8, cz], parent="root")
+        b.add_bone(f"cone_{cname}", [cx, 5.6, cz], parent="root")
         if cname == "w":
             uv_c, hr = uv_cone, 0
         elif cname == "e":
@@ -865,22 +865,22 @@ def build_vortex_cross() -> Path:
             uv_c, hr = [uv_cone[2], uv_cone[1], uv_cone[0], uv_cone[3]], 90
 
         if ux != 0:
-            b.add_h_plane(f"cone_{cname}_h", f"cone_{cname}", cx, 4.8, cz, 34.0, 16.0, uv_c, origin=[cx, 4.8, cz], uv_rot=hr)
-            b.add_v_plane(f"cone_{cname}_v", f"cone_{cname}", cx, 4.8, cz, 34.0, 8.8, uv_c, origin=[cx, 4.8, cz])
+            b.add_h_plane(f"cone_{cname}_h", f"cone_{cname}", cx, 5.6, cz, 34.0, 16.0, uv_c, origin=[cx, 5.6, cz], uv_rot=hr)
+            b.add_v_plane(f"cone_{cname}_v", f"cone_{cname}", cx, 5.6, cz, 34.0, 8.8, uv_c, origin=[cx, 5.6, cz])
         else:
-            b.add_h_plane(f"cone_{cname}_h", f"cone_{cname}", cx, 4.8, cz, 16.0, 34.0, uv_c, origin=[cx, 4.8, cz], uv_rot=hr)
+            b.add_h_plane(f"cone_{cname}_h", f"cone_{cname}", cx, 5.6, cz, 16.0, 34.0, uv_c, origin=[cx, 5.6, cz], uv_rot=hr)
             b.add_cube(f"cone_{cname}_v", f"cone_{cname}",
-                       [cx - 0.1, 0.4, cz - 17.0], [cx + 0.1, 9.2, cz + 17.0],
-                       {"east": uv_c, "west": uv_c}, origin=[cx, 4.8, cz])
+                       [cx - 0.1, 1.2, cz - 17.0], [cx + 0.1, 10.0, cz + 17.0],
+                       {"east": uv_c, "west": uv_c}, origin=[cx, 5.6, cz])
         # Small outer tip glitch spark pivoted at its own rail end (zero quadrant drift!)
-        b.add_v_plane(f"tip_{cname}", f"rail_{cname}", ux * 64.0, 3.6, uz * 64.0, 5.0, 5.0, uv_tip,
-                      origin=[ux * 64.0, 3.6, uz * 64.0], rotation=[0, ry, 0])
+        b.add_v_plane(f"tip_{cname}", f"rail_{cname}", ux * 64.0, 4.0, uz * 64.0, 5.0, 5.0, uv_tip,
+                      origin=[ux * 64.0, 4.0, uz * 64.0], rotation=[0, ry, 0])
 
     # Balanced horizontal X-vortex crash ring (symmetric double-pointed ribbons + disc)
-    b.add_bone("nexus_burst", [0, 2.5, 0], parent="root")
-    b.add_h_plane("crash_disc", "nexus_burst", 0, 2.0, 0, 42.0, 42.0, uv_crash, origin=[0, 2.5, 0])
-    b.add_h_plane("crash_x1", "nexus_burst", 0, 3.1, 0, 52.0, 15.0, uv_burst, origin=[0, 2.5, 0], rotation=[0, 45, 0])
-    b.add_h_plane("crash_x2", "nexus_burst", 0, 3.4, 0, 52.0, 15.0, uv_burst, origin=[0, 2.5, 0], rotation=[0, -45, 0])
+    b.add_bone("nexus_burst", [0, 2.8, 0], parent="root")
+    b.add_h_plane("crash_disc", "nexus_burst", 0, 2.3, 0, 42.0, 42.0, uv_crash, origin=[0, 2.8, 0])
+    b.add_h_plane("crash_x1", "nexus_burst", 0, 3.4, 0, 52.0, 15.0, uv_burst, origin=[0, 2.8, 0], rotation=[0, 45, 0])
+    b.add_h_plane("crash_x2", "nexus_burst", 0, 3.7, 0, 52.0, 15.0, uv_burst, origin=[0, 2.8, 0], rotation=[0, -45, 0])
 
     tracks: dict[str, Any] = {
         "pad_bone": {
@@ -935,9 +935,9 @@ def build_collapse_domain() -> Path:
         d.arc([17, 17, 111, 111], start=a0 + 3, end=a1 - 3, fill=(*AQUA_SOFT, 240), width=3)
 
     # 2. Inner translucent violet-magenta circular disc + solid notched hot-pink core ring (128..256, 0..128)
-    d.ellipse([134, 6, 250, 122], fill=(*MAG_DEEP, 130), outline=(*CYAN_HI, 210), width=3)
-    d.ellipse([152, 24, 232, 104], fill=(*VIO_DEEP, 165), outline=(*MAG_HI, 245), width=11)
-    d.ellipse([168, 40, 216, 88], fill=(12, 10, 22, 235), outline=(*PINK_HI, 255), width=5)
+    d.ellipse([134, 6, 250, 122], fill=(*MAG_HI, 175), outline=(*CYAN_HI, 235), width=4)
+    d.ellipse([152, 24, 232, 104], fill=(*VIO_DEEP, 185), outline=(*PINK_HI, 255), width=11)
+    d.ellipse([168, 40, 216, 88], fill=(12, 10, 22, 235), outline=(*ICE_WHITE, 255), width=4)
 
     # 3. Sweeping organic curved cyan-white plasma wave crest (4..122, 134..194) — NO rectangular HUD!
     px = b.albedo.load()
@@ -959,12 +959,13 @@ def build_collapse_domain() -> Path:
                 col, al = CYAN_HI, 175
             px[x, y] = (*col, al)
 
-    # 4. Razor-sharp diagonal laser spike (132..168, 134..246)
-    d.polygon([(150, 136), (164, 244), (136, 244)], fill=(*VIO_HI, 195))
-    d.polygon([(150, 140), (158, 242), (142, 242)], fill=(*MAG_HI, 245))
-    d.line([(150, 136), (164, 244)], fill=(*CYAN_HI, 255), width=2)
-    d.line([(150, 136), (136, 244)], fill=(*PINK_SOFT, 255), width=2)
-    d.line([(150, 138), (150, 242)], fill=(*ICE_WHITE, 255), width=2)
+    # 4. Bold cyan-edged + hot-magenta diagonal crystal laser spike (132..168, 134..246)
+    #    Slightly tapered crystal root so tilted bottom corners never clip underground!
+    d.polygon([(150, 134), (167, 224), (156, 245), (144, 245), (133, 224)], fill=(*VIO_HI, 215))
+    d.polygon([(150, 138), (161, 224), (153, 243), (147, 243), (139, 224)], fill=(*MAG_HI, 250))
+    d.line([(150, 134), (167, 224), (156, 245)], fill=(*CYAN_HI, 255), width=4)
+    d.line([(150, 134), (133, 224), (144, 245)], fill=(*PINK_SOFT, 255), width=3)
+    d.line([(150, 136), (150, 243)], fill=(*ICE_WHITE, 255), width=3)
 
     # 5. Crackling jagged vertical lightning pillar (174..216, 134..246) with deep violet rim for Day/Snow!
     pts_l = [(195, 136), (188, 158), (200, 176), (186, 196), (201, 218), (194, 244)]
@@ -997,41 +998,41 @@ def build_collapse_domain() -> Path:
     uv_shock = [4, 198, 54, 248]
     uv_glyph = [62, 204, 96, 238]
 
-    b.add_bone("root", [0, 0, 0])
+    b.add_bone("root", [0, 1.2, 0])
     # 1. Octagonal outer arena
-    b.add_bone("ring_outer", [0, 0.4, 0], parent="root")
-    b.add_h_plane("ring_outer_p", "ring_outer", 0, 0.4, 0, 128.0, 128.0, uv_outer)
+    b.add_bone("ring_outer", [0, 1.2, 0], parent="root")
+    b.add_h_plane("ring_outer_p", "ring_outer", 0, 1.2, 0, 128.0, 128.0, uv_outer)
     # 2. Inner violet-magenta disc
-    b.add_bone("ring_mid", [0, 0.9, 0], parent="root")
-    b.add_h_plane("ring_mid_p", "ring_mid", 0, 0.9, 0, 92.0, 92.0, uv_mid)
+    b.add_bone("ring_mid", [0, 1.7, 0], parent="root")
+    b.add_h_plane("ring_mid_p", "ring_mid", 0, 1.7, 0, 92.0, 92.0, uv_mid)
     # 3. Shockwave ring
-    b.add_bone("shockwave", [0, 1.4, 0], parent="root")
-    b.add_h_plane("shockwave_p", "shockwave", 0, 1.4, 0, 118.0, 118.0, uv_shock)
+    b.add_bone("shockwave", [0, 2.2, 0], parent="root")
+    b.add_h_plane("shockwave_p", "shockwave", 0, 2.2, 0, 118.0, 118.0, uv_shock)
     # 4. 2 Sweeping curved cyan-white plasma wave crests hugging the inner disc
     b.add_bone("wave_arcs", [0, 12, 0], parent="root")
     for si, ang in enumerate((0, 180)):
         wz = math.cos(math.radians(ang)) * -44.0
-        b.add_bone(f"wave_b_{si}", [0, 10.0, wz], parent="wave_arcs")
-        b.add_v_plane(f"wave_{si}_v", f"wave_b_{si}", 0, 10.0, wz, 58.0, 22.0, uv_wave,
-                      origin=[0, 10.0, wz], rotation=[18, ang, 0])
-        b.add_h_plane(f"wave_{si}_h", f"wave_b_{si}", 0, 6.0, wz, 54.0, 20.0, uv_wave,
-                      origin=[0, 10.0, wz], rotation=[0, ang, 0])
+        b.add_bone(f"wave_b_{si}", [0, 11.5, wz], parent="wave_arcs")
+        b.add_v_plane(f"wave_{si}_v", f"wave_b_{si}", 0, 11.5, wz, 58.0, 22.0, uv_wave,
+                      origin=[0, 11.5, wz], rotation=[18, ang, 0])
+        b.add_h_plane(f"wave_{si}_h", f"wave_b_{si}", 0, 7.5, wz, 54.0, 20.0, uv_wave,
+                      origin=[0, 11.5, wz], rotation=[0, ang, 0])
     # 5. Crackling vertical lightning pillar (NO dark clipping cube!)
-    b.add_bone("center_beam", [0, 1.0, 0], parent="root")
-    b.add_v_plane("beam_a", "center_beam", 0, 56.0, 0, 16.0, 112.0, uv_beam, origin=[0, 1.0, 0])
-    b.add_v_plane("beam_b", "center_beam", 0, 56.0, 0, 16.0, 112.0, uv_beam, origin=[0, 1.0, 0], rotation=[0, 90, 0])
+    b.add_bone("center_beam", [0, 2.0, 0], parent="root")
+    b.add_v_plane("beam_a", "center_beam", 0, 58.0, 0, 16.0, 112.0, uv_beam, origin=[0, 2.0, 0])
+    b.add_v_plane("beam_b", "center_beam", 0, 58.0, 0, 16.0, 112.0, uv_beam, origin=[0, 2.0, 0], rotation=[0, 90, 0])
     # 6. Coiling purple-magenta spiral ribbon helix (f_036!)
-    b.add_bone("helix", [0, 2.0, 0], parent="root")
-    b.add_v_plane("helix_a", "helix", 0, 46.0, 0, 22.0, 88.0, uv_helix, origin=[0, 2.0, 0])
-    b.add_v_plane("helix_b", "helix", 0, 46.0, 0, 22.0, 88.0, uv_helix, origin=[0, 2.0, 0], rotation=[0, 90, 0])
-    # 7. 6 Dramatic splayed diagonal razor-laser spikes (28°–55° outward diagonals! f_028, f_035, f_039)
+    b.add_bone("helix", [0, 2.6, 0], parent="root")
+    b.add_v_plane("helix_a", "helix", 0, 46.6, 0, 22.0, 88.0, uv_helix, origin=[0, 2.6, 0])
+    b.add_v_plane("helix_b", "helix", 0, 46.6, 0, 22.0, 88.0, uv_helix, origin=[0, 2.6, 0], rotation=[0, 90, 0])
+    # 7. 6 Dramatic splayed diagonal crystal laser spikes (widened, tapered root, zero below-ground opaque pixels!)
     spire_tilts = [(34, 0, -28), (-32, 60, 30), (42, 120, 26), (-38, 180, -36), (30, 240, 40), (-44, 300, -24)]
     for i, (rx, ry, rz) in enumerate(spire_tilts):
         rad = math.radians(i * 60)
         px, pz = math.cos(rad) * 14.0, math.sin(rad) * 14.0
-        b.add_bone(f"spire_{i}", [px, 1.2, pz], parent="root", rotation=[rx, ry, rz])
-        b.add_v_plane(f"spire_{i}_a", f"spire_{i}", px, 38.0, pz, 7.5, 74.0, uv_spire, origin=[px, 1.2, pz])
-        b.add_v_plane(f"spire_{i}_b", f"spire_{i}", px, 38.0, pz, 7.5, 74.0, uv_spire, origin=[px, 1.2, pz], rotation=[0, 90, 0])
+        b.add_bone(f"spire_{i}", [px, 3.6, pz], parent="root", rotation=[rx, ry, rz])
+        b.add_v_plane(f"spire_{i}_a", f"spire_{i}", px, 40.6, pz, 12.5, 74.0, uv_spire, origin=[px, 3.6, pz])
+        b.add_v_plane(f"spire_{i}_b", f"spire_{i}", px, 40.6, pz, 12.5, 74.0, uv_spire, origin=[px, 3.6, pz], rotation=[0, 90, 0])
     # 8. 4 floating glitch shards (EXACTLY 20 bones total <= 20!)
     b.add_bone("glyphs", [0, 24, 0], parent="root")
     for i in range(4):
@@ -1123,9 +1124,9 @@ def build_ground_crack() -> Path:
 
     uv_crack = [0, 0, 128, 128]
     uv_spark = [56, 56, 72, 72]
-    b.add_bone("root", [0, 0.5, 0])
-    b.add_bone("crack_plane", [0, 0.5, 0], parent="root")
-    b.add_h_plane("crack_mesh", "crack_plane", 0, 0.5, 0, 112.0, 112.0, uv_crack)
+    b.add_bone("root", [0, 1.3, 0])
+    b.add_bone("crack_plane", [0, 1.3, 0], parent="root")
+    b.add_h_plane("crack_mesh", "crack_plane", 0, 1.3, 0, 112.0, 112.0, uv_crack)
     b.add_bone("sparks", [0, 4, 0], parent="root")
     for i in range(4):
         ang = math.radians(i * 90 + 30)
@@ -1310,9 +1311,9 @@ def build_plasma_wings() -> Path:
     # Palette anchors matching f_046.png: pure ice-white/cyan inner feathers ->
     # electric blue-violet transition -> blazing hot neon magenta curved plumes!
     PINK_CORE = (255, 232, 255)
-    PINK_LUM = (255, 136, 255)
-    MAG_BLAZE = (255, 30, 229)
-    VIO_RIM = (140, 22, 200)
+    PINK_LUM = (255, 118, 245)
+    MAG_BLAZE = (255, 18, 224)
+    VIO_RIM = (152, 16, 206)
     VIO_DEEP = (92, 42, 215)
 
     def root_pal(t: float, r: float, _signed: float) -> tuple[tuple[int, int, int], int]:
@@ -1411,7 +1412,7 @@ def build_plasma_wings() -> Path:
         ((348, 128), (398, 158), (442, 184), 10.5),
         ((350, 114), (412, 136), (464, 158), 11.0),
     ]:
-        _paint_curved_feather(px, W, H, p0, p1, p2, hw, under_pal, asym=0.18, barb_freq=16.0)
+        _paint_curved_feather(px, W, H, p0, p1, p2, hw, outer_pal, asym=0.18, barb_freq=16.0)
     # 6 long, dramatically arched, sweeping hot-magenta primary plumes curving upward at tips!
     for p0, p1, p2, hw in [
         ((344, 126), (402, 118), (456, 132), 11.5),

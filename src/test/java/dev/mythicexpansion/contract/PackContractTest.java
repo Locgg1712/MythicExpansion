@@ -44,7 +44,8 @@ class PackContractTest {
     List<DynamicTest> shippedYamlIsParseable() throws IOException {
         var tests = new java.util.ArrayList<DynamicTest>();
         for (String dir : List.of("src/main/resources", "examples",
-                "packs/amethyst-spear/MythicExpansion", "packs/amethyst-spear/MythicMobs")) {
+                "packs/amethyst-spear/MythicExpansion", "packs/amethyst-spear/MythicMobs",
+                "packs/raikou/MythicExpansion", "packs/raikou/MythicMobs")) {
             try (Stream<Path> paths = Files.walk(Path.of(dir))) {
                 var yaml = paths.filter(Files::isRegularFile)
                         .filter(p -> p.toString().matches("(?i).*\\.ya?ml")).sorted().toList();

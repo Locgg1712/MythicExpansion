@@ -1,0 +1,72 @@
+# MythicMobs Free Items — RAIKOU Electro-Cosmic Odachi Class Pack
+# Copy into plugins/MythicMobs/Items/RaikouItems.yml
+
+RaikouOdachi:
+  Id: NETHERITE_SWORD
+  Display: '&5&lRAIKOU Odachi &7[&dDual Stance&7]'
+  Lore:
+    - '&7Electro-cosmic great-blade of the Thunder-Galaxy Sovereign.'
+    - '&8'
+    - '&d✦ Raikou Slash &8(LMB Base)&7: 3-hit crescent combo + wave'
+    - '&d✦ Galaxy Slash &8(LMB Galaxy)&7: 18-block dimensional rift beam'
+    - '&b✦ Galaxy Dash &8(RMB)&7: Piercing star dash & lightning chain'
+    - '&e✦ Voltaic Onslaught &8(Hold Shift 1s)&7: Orbital charge + armor-piercing cleave'
+    - '&5✦ Abyssal Spike Stab &8(2x Shift)&7: Cosmic pool pull + wave-cascade spikes'
+    - '&d✦ Celestial Stance &8(Shift+RMB)&7: Toggle Base ↔ Galaxy Stance'
+    - '&5✦ Tenkai Shinzen Raijin &8(Shift+LMB)&7: Ground fissure / Sky-Arm Ultimate'
+  Options:
+    ItemModel: raikou:raikou_odachi
+    Unbreakable: true
+    HideFlags: true
+  Attributes:
+    MainHand:
+      Damage: 11
+      AttackSpeed: -2.2
+  MythicExpansion:
+    Attributes:
+      MainHand:
+        MovementSpeed: "0.05 MULTIPLY"
+
+RaikouOdachi_Galaxy:
+  Id: NETHERITE_SWORD
+  Display: '&5&lRAIKOU Odachi &7[&6Galaxy Mode&7]'
+  Lore:
+    - '&dAwakened form infused with cosmic starfield & Mitsudomoe energy.'
+    - '&d✦ Shift+RMB&7: Return to Base Stance'
+  Options:
+    ItemModel: raikou:raikou_odachi_galaxy
+    Unbreakable: true
+    HideFlags: true
+  Attributes:
+    MainHand:
+      Damage: 12
+      AttackSpeed: -2.0
+
+RaikouOdachi_NoCool:
+  Id: NETHERITE_SWORD
+  Display: '&5&lRAIKOU Odachi &8(&eNo Cooldown Test&8)'
+  Lore:
+    - '&eZero-cooldown showcase blade for testing all 8 skills.'
+    - '&d✦ Shift+RMB&7: Toggle Base ↔ Galaxy Stance'
+  Options:
+    ItemModel: raikou:raikou_odachi
+    Unbreakable: true
+    HideFlags: true
+  Attributes:
+    MainHand:
+      Damage: 12
+      AttackSpeed: -2.0
+
+RaikouOdachi_ReducedVfx:
+  Id: NETHERITE_SWORD
+  Display: '&5&lRAIKOU Odachi &8(&bReduced Effects&8)'
+  Lore:
+    - '&bLightweight VFX profile with identical hitboxes & 20 TPS timing.'
+  Options:
+    ItemModel: raikou:raikou_odachi
+    Unbreakable: true
+    HideFlags: true
+  Attributes:
+    MainHand:
+      Damage: 11
+      AttackSpeed: -2.2

@@ -1,0 +1,25 @@
+# Bonus Boss Showcase — RAIKOU Shogun (MythicMobs Free + MythicExpansion + BetterModel)
+# Copy into plugins/MythicMobs/Mobs/RaikouBoss.yml
+
+RaikouShogun:
+  Type: WITHER_SKELETON
+  Display: '&5&lRAIKOU Shogun &8[&dElectro-Cosmic Boss&8]'
+  Health: 620
+  Damage: 16
+  Options:
+    MovementSpeed: 0.31
+    KnockbackResistance: 0.8
+    PreventOtherDrops: true
+    FollowRange: 36
+  Equipment:
+    - RaikouOdachi HAND
+  Skills:
+    - mxVfx{model=vfx_raikou_stance_emblem;anim=emblem_awaken;duration=24;scale=1.25;up=2.4;follow=true;glow=true;glowColor=#FF4DFF} @self ~onSpawn
+    - mxSkill{skill=Raikou_Slash_Hit1} @target ~onTimer:60
+    - mxSkill{skill=Raikou_GalaxyDash_Base} @target ~onTimer:120
+    - mxSkill{skill=Raikou_AbyssalSpikeStab} @self ~onTimer:180
+    - mxBossPhase{phase=GALAXY;threshold=0.5} @self ~onDamaged <50%
+    - mxSkill{skill=Raikou_CelestialStance} @self ~onDamaged =50%
+    - mxSkill{skill=Raikou_TenkaiRaijin_Galaxy} @self ~onDamaged =30%
+  Drops:
+    - mxDrop{item=RaikouOdachi;amount="1";chance=0.25}

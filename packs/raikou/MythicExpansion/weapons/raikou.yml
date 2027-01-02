@@ -1,0 +1,212 @@
+# MythicExpansion RPG Class Weapon Definitions — RAIKOU (Electro-Cosmic Odachi)
+# Copy into plugins/MythicExpansion/weapons/raikou.yml
+
+weapons:
+  RaikouOdachi:
+    displayName: "&5&lRAIKOU Odachi &7[&dDual Stance&7]"
+    fallbackMaterial: NETHERITE_SWORD
+    mythicItems:
+      - RaikouOdachi
+      - RaikouOdachi_Galaxy
+    itemsAdderItems:
+      - raikou:raikou_odachi
+      - raikou:raikou_odachi_galaxy
+    forms:
+      - BASE
+      - GALAXY
+    defaultForm: BASE
+    formVariable: raikou_stance
+    formItemModels:
+      BASE: raikou:raikou_odachi
+      GALAXY: raikou:raikou_odachi_galaxy
+    formItemsAdderIds:
+      BASE: raikou:raikou_odachi
+      GALAXY: raikou:raikou_odachi_galaxy
+    doubleShiftWindowMillis: 350
+    holdShiftTicks: 20
+    noCooldown: false
+    actionBar: true
+    triggers:
+      LEFT_CLICK:
+        displayName: "Raikou Slash / Galaxy Slash"
+        cancelInteract: true
+        forms:
+          BASE:
+            skill: Raikou_Slash_Base
+            cooldown: 0.40
+          GALAXY:
+            skill: Raikou_GalaxySlash
+            cooldown: 0.75
+      RIGHT_CLICK:
+        displayName: "Galaxy Dash"
+        cancelInteract: true
+        forms:
+          BASE:
+            skill: Raikou_GalaxyDash_Base
+            cooldown: 4.0
+          GALAXY:
+            skill: Raikou_GalaxyDash_Galaxy
+            cooldown: 3.5
+      HOLD_SHIFT:
+        skill: Raikou_VoltaicOnslaught
+        cooldown: 7.0
+        displayName: "Voltaic Onslaught"
+        cancelInteract: false
+      DOUBLE_SHIFT:
+        skill: Raikou_AbyssalSpikeStab
+        cooldown: 8.5
+        displayName: "Abyssal Spike Stab"
+        cancelInteract: false
+      SHIFT_RIGHT_CLICK:
+        skill: Raikou_CelestialStance
+        cooldown: 1.5
+        displayName: "Celestial Stance Alteration"
+        cancelInteract: true
+      SHIFT_LEFT_CLICK:
+        displayName: "Tenkai Shinzen Raijin"
+        cancelInteract: true
+        forms:
+          BASE:
+            skill: Raikou_TenkaiRaijinDown
+            cooldown: 14.0
+          GALAXY:
+            skill: Raikou_TenkaiRaijin_Galaxy
+            cooldown: 22.0
+
+  RaikouOdachi_NoCool:
+    displayName: "&5&lRAIKOU Odachi &8(&eNo Cooldown Test&8)"
+    fallbackMaterial: NETHERITE_SWORD
+    mythicItems:
+      - RaikouOdachi_NoCool
+    itemsAdderItems:
+      - raikou:raikou_odachi_nocool
+    forms:
+      - BASE
+      - GALAXY
+    defaultForm: BASE
+    formVariable: raikou_stance
+    formItemModels:
+      BASE: raikou:raikou_odachi
+      GALAXY: raikou:raikou_odachi_galaxy
+    formItemsAdderIds:
+      BASE: raikou:raikou_odachi
+      GALAXY: raikou:raikou_odachi_galaxy
+    doubleShiftWindowMillis: 350
+    holdShiftTicks: 20
+    noCooldown: true
+    actionBar: true
+    triggers:
+      LEFT_CLICK:
+        displayName: "Raikou Slash / Galaxy Slash"
+        cancelInteract: true
+        forms:
+          BASE:
+            skill: Raikou_Slash_Base
+            cooldown: 0.0
+          GALAXY:
+            skill: Raikou_GalaxySlash
+            cooldown: 0.0
+      RIGHT_CLICK:
+        displayName: "Galaxy Dash"
+        cancelInteract: true
+        forms:
+          BASE:
+            skill: Raikou_GalaxyDash_Base
+            cooldown: 0.0
+          GALAXY:
+            skill: Raikou_GalaxyDash_Galaxy
+            cooldown: 0.0
+      HOLD_SHIFT:
+        skill: Raikou_VoltaicOnslaught
+        cooldown: 0.0
+        displayName: "Voltaic Onslaught"
+        cancelInteract: false
+      DOUBLE_SHIFT:
+        skill: Raikou_AbyssalSpikeStab
+        cooldown: 0.0
+        displayName: "Abyssal Spike Stab"
+        cancelInteract: false
+      SHIFT_RIGHT_CLICK:
+        skill: Raikou_CelestialStance
+        cooldown: 0.0
+        displayName: "Celestial Stance Alteration"
+        cancelInteract: true
+      SHIFT_LEFT_CLICK:
+        displayName: "Tenkai Shinzen Raijin"
+        cancelInteract: true
+        forms:
+          BASE:
+            skill: Raikou_TenkaiRaijinDown
+            cooldown: 0.0
+          GALAXY:
+            skill: Raikou_TenkaiRaijin_Galaxy
+            cooldown: 0.0
+
+  RaikouOdachi_ReducedVfx:
+    displayName: "&5&lRAIKOU Odachi &8(&bReduced Effects&8)"
+    fallbackMaterial: NETHERITE_SWORD
+    mythicItems:
+      - RaikouOdachi_ReducedVfx
+    itemsAdderItems:
+      - raikou:raikou_odachi_reduced
+    forms:
+      - BASE
+      - GALAXY
+    defaultForm: BASE
+    formVariable: raikou_stance
+    formItemModels:
+      BASE: raikou:raikou_odachi
+      GALAXY: raikou:raikou_odachi_galaxy
+    formItemsAdderIds:
+      BASE: raikou:raikou_odachi
+      GALAXY: raikou:raikou_odachi_galaxy
+    doubleShiftWindowMillis: 350
+    holdShiftTicks: 20
+    noCooldown: false
+    actionBar: true
+    triggers:
+      LEFT_CLICK:
+        displayName: "Raikou Slash / Galaxy Slash"
+        cancelInteract: true
+        forms:
+          BASE:
+            skill: Raikou_Slash_Base_Reduced
+            cooldown: 0.40
+          GALAXY:
+            skill: Raikou_GalaxySlash_Reduced
+            cooldown: 0.75
+      RIGHT_CLICK:
+        displayName: "Galaxy Dash"
+        cancelInteract: true
+        forms:
+          BASE:
+            skill: Raikou_GalaxyDash_Base
+            cooldown: 4.0
+          GALAXY:
+            skill: Raikou_GalaxyDash_Galaxy
+            cooldown: 3.5
+      HOLD_SHIFT:
+        skill: Raikou_VoltaicOnslaught_Reduced
+        cooldown: 7.0
+        displayName: "Voltaic Onslaught"
+        cancelInteract: false
+      DOUBLE_SHIFT:
+        skill: Raikou_AbyssalSpikeStab_Reduced
+        cooldown: 8.5
+        displayName: "Abyssal Spike Stab"
+        cancelInteract: false
+      SHIFT_RIGHT_CLICK:
+        skill: Raikou_CelestialStance
+        cooldown: 1.5
+        displayName: "Celestial Stance Alteration"
+        cancelInteract: true
+      SHIFT_LEFT_CLICK:
+        displayName: "Tenkai Shinzen Raijin"
+        cancelInteract: true
+        forms:
+          BASE:
+            skill: Raikou_TenkaiRaijinDown_Reduced
+            cooldown: 14.0
+          GALAXY:
+            skill: Raikou_TenkaiRaijin_Galaxy_Reduced
+            cooldown: 22.0

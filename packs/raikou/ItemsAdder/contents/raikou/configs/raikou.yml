@@ -1,0 +1,72 @@
+info:
+  namespace: raikou
+items:
+  raikou_odachi:
+    display_name: "&5&lRAIKOU Odachi &7[&dBase Stance&7]"
+    permission: raikou.use
+    lore:
+      - "&7Electro-cosmic great-blade of the Thunder-Galaxy Sovereign."
+      - "&dShift+RMB: &fCelestial Stance &7(Base ↔ Galaxy)"
+      - "&bLMB: &fRaikou Slash &8| &bRMB: &fGalaxy Dash"
+      - "&eHold Shift (1s): &fVoltaic Onslaught"
+      - "&52x Shift: &fAbyssal Spike Stab &8| &5Shift+LMB: &fTenkai Raijin"
+    resource:
+      material: NETHERITE_SWORD
+      generate: false
+      model_path: item/raikou_odachi
+    durability:
+      unbreakable: true
+    attribute_modifiers:
+      mainhand:
+        attackDamage: 11.0
+        attackSpeed: 1.8
+
+  raikou_odachi_galaxy:
+    display_name: "&5&lRAIKOU Odachi &7[&6Galaxy Mode&7]"
+    permission: raikou.use
+    lore:
+      - "&dAwakened starry cosmic form with golden Mitsudomoe crest."
+      - "&dLMB: &fGalaxy Slash (18-block Rift Beam)"
+      - "&5Shift+LMB: &fTenkai Shinzen Raijin (Ultimate)"
+    resource:
+      material: NETHERITE_SWORD
+      generate: false
+      model_path: item/raikou_odachi_galaxy
+    durability:
+      unbreakable: true
+    attribute_modifiers:
+      mainhand:
+        attackDamage: 12.0
+        attackSpeed: 2.0
+
+  raikou_odachi_nocool:
+    display_name: "&5&lRAIKOU Odachi &8(&eNo Cooldown Test&8)"
+    permission: raikou.admin
+    lore:
+      - "&eZero-cooldown showcase version for testing all 8 skills."
+    resource:
+      material: NETHERITE_SWORD
+      generate: false
+      model_path: item/raikou_odachi
+    durability:
+      unbreakable: true
+    attribute_modifiers:
+      mainhand:
+        attackDamage: 12.0
+        attackSpeed: 2.0
+
+  raikou_odachi_reduced:
+    display_name: "&5&lRAIKOU Odachi &8(&bReduced Effects&8)"
+    permission: raikou.use
+    lore:
+      - "&bLightweight VFX variant with identical hitboxes & 20 TPS timing."
+    resource:
+      material: NETHERITE_SWORD
+      generate: false
+      model_path: item/raikou_odachi
+    durability:
+      unbreakable: true
+    attribute_modifiers:
+      mainhand:
+        attackDamage: 11.0
+        attackSpeed: 1.8

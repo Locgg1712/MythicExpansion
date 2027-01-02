@@ -25,6 +25,8 @@ APT_PKGS=(
   xdotool
   scrot
   ffmpeg
+  vorbis-tools
+  vulkan-tools
   zip
   unzip
   jq
@@ -48,13 +50,28 @@ fi
 if ! command -v blockbench >/dev/null 2>&1; then
   echo "[Blockbench] Attempting best-effort desktop .deb install..."
   (
+    ARCH="$(uname -m)"
     DEB_URL="$(curl -fsSL https://api.github.com/repos/JannisX11/blockbench/releases/latest \
-      | jq -r '.assets[] | select(.name | test("amd64\\.deb$|x86_64\\.deb$")) | .browser_download_url' \
+      | jq -r --arg arch "$ARCH" '
+          .assets[]
+          | select(.name | endswith(".deb"))
+          | select(
+              if ($arch == "aarch64" or $arch == "arm64") then
+                (.name | test("arm64|aarch64"))
+              else
+                (.name | test("arm64|aarch64") | not)
+              end
+            )
+          | .browser_download_url
+        ' \
       | head -n 1)"
     if [ -n "$DEB_URL" ] && [ "$DEB_URL" != "null" ]; then
+      echo "[Blockbench] Downloading $DEB_URL"
       curl -fsSL "$DEB_URL" -o /tmp/blockbench.deb
       sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq /tmp/blockbench.deb
       rm -f /tmp/blockbench.deb
+    else
+      echo "[WARN] No matching Blockbench .deb asset found for architecture: $ARCH"
     fi
   ) || echo "[WARN] Blockbench desktop install skipped (headless bbmodel-mcp still ready)"
 else
@@ -107,20 +124,28 @@ else
   echo "[Gradle] Maven Central mirror init script already present."
 fi
 
-# 6. Python 3D, graphics, deploy & graph packages
+# 6. Python 3D, graphics, audio, MCP, deploy & graph packages
 if ! python3 - <<'PY' >/dev/null 2>&1
+import importlib.metadata
 import importlib.util
+import re
 import sys
 
-mods = ("PIL", "numpy", "scipy", "matplotlib", "cv2", "yaml", "paramiko", "requests", "graphify", "pyautogui", "mss")
+mods = ("PIL", "numpy", "scipy", "matplotlib", "cv2", "yaml", "paramiko", "requests", "graphify", "pyautogui", "mss", "soundfile", "mcp")
 missing = [m for m in mods if importlib.util.find_spec(m) is None]
+if "mcp" not in missing:
+    ver = importlib.metadata.version("mcp")
+    m = re.match(r"^(\d+)\.(\d+)", ver)
+    if not m or not (int(m.group(1)) == 1 and int(m.group(2)) >= 29):
+        missing.append("mcp")
 sys.exit(1 if missing else 0)
 PY
 then
   echo "[Python] Installing missing Python packages..."
   python3 -m pip install --quiet --upgrade \
     pillow numpy scipy matplotlib opencv-python-headless \
-    PyYAML paramiko requests graphifyy PyAutoGUI mss
+    PyYAML paramiko requests graphifyy PyAutoGUI mss \
+    soundfile "mcp>=1.29,<2"
 else
   echo "[Python] All required Python packages already importable."
 fi

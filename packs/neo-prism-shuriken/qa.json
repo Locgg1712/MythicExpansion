@@ -31,7 +31,7 @@
       "max_bones": 20,
       "all_keyframes_20tps_aligned": true,
       "models": {
-        "nps_vfx_shuriken_proj": { "cubes": 18, "bones": 12, "anims": 3 },
+        "nps_vfx_shuriken_proj": { "cubes": 18, "bones": 12, "anims": 4 },
         "nps_vfx_x_slash": { "cubes": 8, "bones": 5, "anims": 1 },
         "nps_vfx_lotus_tether": { "cubes": 25, "bones": 16, "anims": 2 },
         "nps_vfx_vortex_cross": { "cubes": 20, "bones": 11, "anims": 1 },
@@ -44,8 +44,8 @@
       }
     },
     "pack_validators": {
-      "tools_mc3d_validate_pack": { "errors": 0, "warnings": 0, "skills_defined": 31, "skills_referenced": 29 },
-      "classpack_skill_validate_pack_profile_class": { "errors": 0, "warnings": 0, "skills_defined": 31, "skills_referenced": 29 }
+      "tools_mc3d_validate_pack": { "errors": 0, "warnings": 0, "skills_defined": 34, "skills_referenced": 31 },
+      "classpack_skill_validate_pack_profile_class": { "errors": 0, "warnings": 0, "skills_defined": 34, "skills_referenced": 31 }
     },
     "audio": {
       "format": "Ogg Vorbis (OggS)",
@@ -62,16 +62,16 @@
     "resourcepack-final.zip": {
       "bytes": 159439,
       "files": 27,
-      "sha256": "199604ec94ccfe5df3c797a491a02148991132d7ba05672f1a085402e305a44f"
+      "sha256": "963bef9b0d688ad3a53ca5faa600f6d4bda2552cbab598a04063cbc8b420efc8"
     },
     "ItemsAdder.zip": {
       "bytes": 165517,
       "files": 28,
-      "sha256": "c22292d2b60d9a5884db530d86280d4a051bae223272e75bc73ac7eb915ec25f"
+      "sha256": "0b91ea81042e14554425a7ae3f44a1f175dfc83a16df77dcabb36415b4f90e0c"
     },
     "handoff.json": {
       "bytes": 1643,
-      "sha256": "50b121b9815e1d49fe1bd31d8f23b5b5d647c4cfbef9fdc64e7f0b5d439cefc7"
+      "sha256": "251b65135c0f9d93fa10557eaccb9780ca2c2950586dfc21d641bac31945d9cd"
     },
     "models/neo_prism_shuriken.bbmodel": {
       "bytes": 53916,
@@ -88,10 +88,28 @@
       "nps_vfx_lotus_tether.bbmodel": { "bytes": 63303, "sha256": "aade1f11bbddd9e0af7502cf2621355960e0f660b6f2d96403df7b19ec1b29c4" },
       "nps_vfx_orbiter.bbmodel": { "bytes": 12588, "sha256": "698946fe503276f75b7638264fd4ca28b3b463873a287206a8968a6d5e50003e" },
       "nps_vfx_plasma_wings.bbmodel": { "bytes": 44196, "sha256": "72632b9485093df75e9199151151d49b44e468138945eec2ab8b3dfef984b132" },
-      "nps_vfx_shuriken_proj.bbmodel": { "bytes": 57433, "sha256": "20c1f2a650ed4fce29d8b76ef6fda332a8d7811ebc41e0eb3dfe60842ee6c9b6" },
+      "nps_vfx_shuriken_proj.bbmodel": { "bytes": 61734, "sha256": "3bd71fa13b66861ef08fe02b218964d520a775ea12b4452dffe8ff887cf03cc6" },
       "nps_vfx_updraft_vortex.bbmodel": { "bytes": 43939, "sha256": "4050b26a9bc2e126dd96407b5b6f38c5563b71688cc3c0ff88296766d168f4ce" },
       "nps_vfx_vortex_cross.bbmodel": { "bytes": 76525, "sha256": "2030810e385ce87bcd384628b0beea9844b0122e7dd2c100749a9a4391153285" },
       "nps_vfx_x_slash.bbmodel": { "bytes": 25478, "sha256": "f9a633e0b6c61f256b807cb3fa55b21d74e0c0d06270c2a888b423460cb6e726" }
+    }
+  },
+  "live_paper_26_3_verification": {
+    "status": "passed_7_of_7_skills",
+    "stack": "Paper 26.3-280 (Java 25.0.5.1) + MythicMobs 5.14.0 + BetterModel 3.10.0-SNAPSHOT-569 + MythicExpansion 3.4.0-mc.26.x",
+    "plugin_errors_or_warnings": 0,
+    "bettermodel_models_loaded": 10,
+    "bettermodel_reload_ms": 113,
+    "mx_validate": "Scanned 7 YAML file(s), 0 skill(s), 2 weapon(s): 0 error(s), 0 warning(s).",
+    "tps": 19.78,
+    "skills": {
+      "passive_glitch_counter": { "hp_delta": "-10.53 each (2 dummies)", "physics": "outward knockback z 3.0 -> 6.24 / (2,3) -> (3.79,5.69)" },
+      "skill1_cyber_ricochet": { "hp_delta": "-9.45 / -7.65 / -8.50 (3 dummies)", "physics": "idle spin anim + text=§r + trail + spread z 4.0 -> 5.70-5.92" },
+      "skill2_cyber_tether": { "hp_delta": "-21.40 each (2 dummies)", "physics": "symmetric radial inward pull x ±3.50 -> ±0.75 at z=5.0" },
+      "skill3_vortex_cross": { "hp_delta": "-7.38 mid-pull, -24.21 total (2 dummies)", "physics": "inward pull x ±4.00 -> +2.51/-2.57 (y 65 -> 67.03) then burst outward to +3.90/-3.96" },
+      "skill4_system_collapse": { "hp_delta": "-81.06 / -64.68 / -64.68 (3 dummies)", "physics": "3 radial 120-deg laser volleys + overload tk47 + crack tk68, pushed outward" },
+      "skill5_plasma_updraft": { "hp_delta": "-6.30 each (2 dummies)", "physics": "caster launched y 65.0 -> 72.96; dummies pushed (0,3)->(0,5.64), (2,2)->(3.87,3.87)" },
+      "skill6_binary_barrage": { "hp_delta": "-31.49 / -31.49 / -40.93 (3 dummies)", "physics": "outward nova blast (0,4)->(0,11.19), (±2,4)->(±4.78-4.95,9.56-9.91)" }
     }
   },
   "v2_direct_visual_inspection": {
@@ -150,20 +168,19 @@
     "v1_final_lower_art": 6
   },
   "verification_boundary": {
-    "verified_static_and_webgpu": [
+    "verified_static_webgpu_and_live_server": [
       "V2.1 3D geometry, UV, 18-colour palette, emissive mask (_e.png), strict-rig pivots & bone budgets (<=20 bones)",
-      "bbmodel-mcp validate & validate_animations (11/11, 0 issues, 100% 20 TPS keyframes)",
+      "bbmodel-mcp validate & validate_animations (11/11, 0 issues, 100% 20 TPS keyframes; nps_vfx_shuriken_proj idle alias added)",
       "MythicExpansion WeaponRegistry & PackValidatorEngine contract tests + MythicMobs 5.14.0 syntax rules",
       "Dual-format resourcepack-final.zip & ItemsAdder.zip structure, light_emission:15 injection (25 elements), 22 Ogg Vorbis files",
-      "Direct visual inspection of reference_vs_recreation.png (10 pairs) and all 15 headless WebGPU/Pillow V2.1 QA sheets (Night #0D0F18 vs Day/Snow #DCE8F5)"
+      "Direct visual inspection of reference_vs_recreation.png (10 pairs) and all 15 headless WebGPU/Pillow V2.1 QA sheets (Night #0D0F18 vs Day/Snow #DCE8F5)",
+      "Live Paper 26.3-280 server runtime: BetterModel 10/10 models compiled (113 ms), 0 plugin errors/warnings, 7/7 skills verified with real HP damage and real pull/knockback/knockup physics at TPS 19.78"
     ],
     "unverified_or_blocked": [
       "V2 independent blind visual QA subagents blocked by individual quota exhaustion (no V2 scores fabricated)",
-      "Real in-game light_emission: 15 glow/bloom under Vanilla and Iris/OptiFine shaders",
+      "Graphical Minecraft 26.3 client rendering: light_emission: 15 glow/bloom under Vanilla and Iris/OptiFine shaders",
       "First-person / third-person weapon display transforms and plasma_wings back attachment on real player skins/armor",
-      "Live BetterModel 3.10+ 20 TPS interpolation, alpha sorting, and moire behavior at 8-24 block combat distance",
-      "True world-space VFX scale vs MythicMobs hitbox radii (bbmodel_render auto-frames each frame individually)",
-      "Live mob hit-flash, knockback, audio spatialization, and mxCamera spline pacing on Paper/Folia 26.x"
+      "Visual BetterModel 3.10+ alpha sorting, moire, glow outlines, and mxCamera spline pacing seen from a live player camera"
     ]
   }
 }

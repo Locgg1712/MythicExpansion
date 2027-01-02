@@ -505,15 +505,17 @@ def build_shuriken_proj() -> Path:
     b.add_h_plane("beam_r_h", "laser_beam", 33.5, 8.0, 0, 67.0, 3.8, uv_beam, origin=[0, 8, 0])
     b.add_v_plane("beam_r_v", "laser_beam", 33.5, 8.0, 0, 67.0, 3.8, uv_beam, origin=[0, 8, 0])
 
-    # 1) spin_throw (0.60s loop)
-    b.add_anim("spin_throw", 0.60, "loop", {
+    # 1) spin_throw (0.60s loop) & idle alias (BulletEngine.java:226 hardcodes "idle"!)
+    _spin_tracks = {
         "spin_pivot": {
             "rotation": [(0.0, (0, 0, 0), "linear"), (0.60, (0, 720, 0), "linear")],
             "scale": [(0.0, (1.0, 1.0, 1.0), "catmullrom"), (0.30, (1.06, 1.0, 1.06), "catmullrom"), (0.60, (1.0, 1.0, 1.0), "catmullrom")],
         },
         "hud_frame": {"scale": [(0.0, (0, 0, 0), "linear"), (0.60, (0, 0, 0), "linear")]},
         "laser_beam": {"scale": [(0.0, (0, 0, 0), "linear"), (0.60, (0, 0, 0), "linear")]},
-    })
+    }
+    b.add_anim("spin_throw", 0.60, "loop", _spin_tracks)
+    b.add_anim("idle", 0.60, "loop", _spin_tracks)
     # 2) giant_hover (0.70s once — f_064)
     b.add_anim("giant_hover", 0.70, "once", {
         "root": {

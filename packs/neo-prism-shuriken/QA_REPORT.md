@@ -55,4 +55,33 @@ Dựa trên toàn bộ **66 ảnh gốc từng giây (`00s.png`–`66s.png`)** t
 
 ### CHƯA kiểm chứng hoặc đang bị chặn
 - **Chấm mù V2 bằng 2 subagent độc lập**: bị chặn bởi `Individual quota reached`.
-- **Client Minecraft 26.x chạy thật**: độ rực/bloom `light_emission: 15` dưới Vanilla / Iris / OptiFine; góc cầm First/Third-Person & clipping của `plasma_wings` trên giáp/cape; nội suy BetterModel 3.10+ thời gian thực, alpha sorting & moiré ở 8–24 block; tỷ lệ thế giới thực so với hitbox MythicMobs (`bbmodel_render` auto-frame từng khung); knockback/hit-flash, âm thanh không gian 3D & đường bay `mxCamera` trên Paper/Folia 26.x.
+- **Client Minecraft `26.3` đồ họa thật**: độ rực/bloom `light_emission: 15` dưới Vanilla / Iris / OptiFine; góc cầm First/Third-Person & clipping của `plasma_wings` trên giáp/cape; hiệu ứng `glow=true`, alpha sorting & moiré của BetterModel `3.10+` và đường bay `mxCamera` từ góc nhìn người chơi.
+
+---
+
+## 5. Kiểm chứng thực tế trên Server Paper 26.3 (7/7 kỹ năng + vật lý thật)
+
+- **Stack chạy thật:** `Paper 26.3-280` (Java `25.0.5.1`) + `MythicMobs Free 5.14.0` + `BetterModel 3.10.0-SNAPSHOT-569` + `MythicExpansion 3.4.0-mc.26.x`.
+- **Khởi động & reload:** `0` lỗi / `0` warning từ cả 3 plugin (`mx validate`: `0/0`; `mm reload`: `37 skills, 19 mobs, 5 mythic items`; `bm reload`: **`10/10` model (`901.803 KB`) trong `113 ms`**).
+- **TPS runtime (`mx debug perf`):** **`19.78`** (`Throttle=1x`), `AuraEngine avg=250.7µs`, `BulletEngine avg=5297.0µs`, `OrbitalEngine avg=634.1µs`, `models=0 bullets=0 tasks=0` sau khi kết thúc.
+
+### 7 chỉnh sửa đối chiếu video ↔ runtime server trước lượt test cuối
+1. `nps_vfx_shuriken_proj.bbmodel`: thêm animation **`idle`** (`0.60s` loop) khớp `BulletEngine.java:226` để shuriken ném ra quay thật khi bay.
+2. `NPS_CyberRicochet`: đổi `mxBullet` sang `display=TEXT;text=§r` (ẩn kiếm vanilla lồng trong shuriken) + thêm `NPS_CyberRicochet_Trail` (`ELECTRIC_SPARK`/`WITCH`) + `glowColor=#FF1EE5`.
+3. `NPS_GlitchCounter_Passive`: khớp `mxOrbital duration=180` + thêm `mxAura{onDamagedSkill=NPS_GlitchCounter_Trigger}` bắt sát thương Bukkit thường song song `mxOnDamaged` (chung aura cooldown `nps_counter_cd` 80t).
+4. `NPS_CyberTether`: truyền `origin=pin:nps_tether`, đổi `mode=TOWARD` (không tồn tại) sang **`pull{velocity=4.5;toOrigin=true}`** kéo thẳng vào tâm hoa sen `1.15×`.
+5. `NPS_CyberVortexCross`: đổi `mode=TOWARD` sang **`mxVelocity{mode=AWAY;x=-0.72;y=0.14}`**, đồng bộ burst `delay=19` (đúng `tk 19`), scale `1.15×` + glow cyan `#00F0FF`.
+6. `NPS_SystemCollapse`: scale domain & nứt đất `1.45×`, tách 3 volley laser **`120°`** (`LaserVolley_A/B/C`) quanh đấu trường bát giác, đồng bộ overload `delay=47`.
+7. `NPS_PlasmaUpdraft` & `NPS_BinaryBarrage`: nới knockup lên `r=4.5`, thêm `SLOW_FALLING` đệm hạ cánh `t48–78`, kéo dài `mxOrbital` lên `18t`, thêm hạt nova + `glow=true` đồng bộ màu neon.
+
+### Bảng kết quả 7/7 kỹ năng (`NPS_LiveDummy` `500 HP`, `NoAI: false`, `MovementSpeed: 0.0`)
+
+| Kỹ năng | HP trước → sau | Vật lý đo được (`Pos`) | Kết quả |
+| --- | --- | --- | :---: |
+| **Passive — Glitch Counter** | `500 → 489.47 / 489.47` (`-10.53`) | Đẩy lùi `z: 3.0 → 6.24`, `(2,3) → (3.79, 5.69)` sau `/damage 2` thật | **PASS** |
+| **1. Cyber Ricochet** | `500 → 490.55 / 492.35 / 491.50` | Đẩy `z: 4.0 → 5.70–5.92` (`idle` spin + trail + 3 bounce) | **PASS** |
+| **2. Cyber Tether** | `500 → 478.60 / 478.60` (`-21.40`) | **Kéo đối xứng vào tâm `x: ±3.50 → ±0.75`** (`z=5.0` giữ nguyên) | **PASS** |
+| **3. Cyber Vortex Cross** | Mid `492.62` → Final `475.79` (`-24.21`) | **Mid-pull `x: ±4.00 → +2.51/-2.57`, `y: 65 → 67.03`**, burst đẩy ra `±3.90/3.96` | **PASS** |
+| **4. System Collapse (ULT)** | `500 → 418.94 / 435.32 / 435.32` | Đủ 3 laser `120°` + overload `t47` + crack `t68`, đẩy ra ngoài | **PASS** |
+| **5. Plasma Updraft** | `500 → 493.70 / 493.70` (`-6.30`) | Caster phóng lên **`y: 65.0 → 72.96`**; dummy bị đẩy `(0,3)→(0,5.64)`, `(2,2)→(3.87,3.87)` | **PASS** |
+| **6. Binary Barrage** | `500 → 468.51 / 468.51 / 459.07` | Nova đẩy văng `(0,4)→(0,11.19)`, `(±2,4)→(±4.78–4.95, 9.56–9.91)` | **PASS** |

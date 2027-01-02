@@ -10,9 +10,9 @@ Tái dựng độc lập class **Neo Prism Shuriken** (*Cyber-Corruption Assassi
 ---
 
 ## Thành phần gói
-- **Vũ khí 3D (`java_block`, `128×128`, 16 màu pixel-art chuẩn):** [`models/neo_prism_shuriken.bbmodel`](models/neo_prism_shuriken.bbmodel), native JSON export (`light_emission: 15` trên 26 element neon, `0` trên khung gunmetal), kèm albedo `.png` và emissive mask `_e.png`.
-- **10 BetterModel VFX (`free`, lưới chuẩn 20 TPS, `catmullrom`/`bezier`, `<= 19` bone):**
-  - `nps_vfx_shuriken_proj` (`spin_throw`, `giant_hover`, `orbit_laser`)
+- **Vũ khí 3D (`java_block`, `128×128`, 18 màu pixel-art chuẩn):** [`models/neo_prism_shuriken.bbmodel`](models/neo_prism_shuriken.bbmodel) (31 cubes, 6 bones, `display.gui: [0,0,0]`), native JSON export (`light_emission: 15` trên 25 element neon, `0` trên khung gunmetal/collar), kèm albedo `.png` và emissive mask `_e.png`.
+- **10 BetterModel VFX (`free`, lưới chuẩn 20 TPS, `catmullrom`/`bezier`, `<= 20` bone):**
+  - `nps_vfx_shuriken_proj` (`spin_throw`, `idle`, `giant_hover`, `orbit_laser`)
   - `nps_vfx_x_slash` (`x_slash_pop`)
   - `nps_vfx_lotus_tether` (`tether_loop`, `barrage_charge`)
   - `nps_vfx_vortex_cross` (`cross_expand`)
@@ -34,13 +34,13 @@ Tái dựng độc lập class **Neo Prism Shuriken** (*Cyber-Corruption Assassi
 
 | # | Kỹ năng | Phím kích hoạt | Cooldown | Nhịp chính (ticks @ 20 TPS) | Cơ chế MythicExpansion 3.4.0 |
 |---:|---|---|---:|---|---|
-| 0 | **Glitch Counter** | `Passive` (`nps_glitch_counter`) | `4.0s` *(aura)* | Liên tục → phản đòn tức thì | `mxOrbital` (2 vệ tinh `180°`) + `mxOnDamaged` → gai glitch đẩy lùi |
-| 1 | **Cyber Ricochet** | `LEFT_CLICK` | `0.55s` | Phóng `t0` → 3 lần nảy (`+4t/hop`) | `mxBullet` (`betterModel`) + `mxChainMissile{mode=PROJECTILE}` + X-Slash |
-| 2 | **Cyber Tether** | `RIGHT_CLICK` | `6.0s` | `t0` mở hoa sen → nhịp `t0/10/20/30/40` → đóng `t50` | `mxPin` + `@mxEntitiesNearPin` + `TOWARD` pull + `SLOWNESS` |
-| 3 | **Cyber Vortex Cross** | `SHIFT_RIGHT_CLICK` | `9.0s` | Bung ray `t0–t6` → kéo `t6, t12` → nổ tâm `t18` | `mxPin` + 4 luồng xoáy hội tụ + `AWAY` blast |
-| 4 | **System Collapse** | `SHIFT_LEFT_CLICK` | `22.0s` | Domain `t0` → 3 laser `t14/24/34` → overload `t46` → nứt đất `t68` | `mxPin` + 3-ring hologram + orbit laser + spires + aftermath |
-| 5 | **Plasma Updraft** | `DOUBLE_SHIFT` | `8.0s` | Lốc `t0` → bật cánh `t4` → lượn `t4–t54` → miễn rơi `t72` | `mxDash` + `mxOnDamaged{immunities=FALL}` + `mxAura` + `slot=nps_wings` |
-| 6 | **Binary Barrage** | `HOLD_SHIFT` (`18t`) | `12.0s` | Hoa sen `t0` → Shuriken `2.4×` `t10` → 360° nova `t20/24` | `mxOrbital` (6 phi tiêu quay) + `X-Slash` diện rộng `r=7.5` |
+| 0 | **Glitch Counter** | `Passive` (`nps_glitch_counter`) | `4.0s` *(aura)* | Liên tục (`180t`) → phản đòn tức thì | `mxOrbital` (2 vệ tinh `180°`) + `mxAura{onDamagedSkill}` + `mxOnDamaged` → gai glitch đẩy lùi |
+| 1 | **Cyber Ricochet** | `LEFT_CLICK` | `0.55s` | Phóng `t0` → 3 lần nảy (`+4t/hop`) | `mxBullet` (`text=§r` + `betterModel` `idle` spin + trail) + `mxChainMissile{mode=PROJECTILE}` + X-Slash |
+| 2 | **Cyber Tether** | `RIGHT_CLICK` | `6.0s` | `t0` mở hoa sen → nhịp `t0/10/20/30/40` → đóng `t50` | `mxPin` + `origin=pin:nps_tether` + `pull{velocity=4.5;toOrigin=true}` + `SLOWNESS` |
+| 3 | **Cyber Vortex Cross** | `SHIFT_RIGHT_CLICK` | `9.0s` | Bung ray `t0–t6` → kéo `t6, t12` → nổ tâm `t19` | `mxPin` + `mxVelocity{mode=AWAY;x=-0.72}` pull → `AWAY` blast |
+| 4 | **System Collapse** | `SHIFT_LEFT_CLICK` | `22.0s` | Domain `t0` (`1.45×`) → 3 laser `120°` (`t14/24/34`) → overload `t47` → nứt đất `t68` | `mxPin` + bát giác hologram + 3 góc laser + spikes + aftermath |
+| 5 | **Plasma Updraft** | `DOUBLE_SHIFT` | `8.0s` | Lốc `t0` (`r=4.5`) → bật cánh `t4` → lượn `t4–t54` → `SLOW_FALLING` `t48–78` | `mxDash` + `mxOnDamaged{immunities=FALL}` + `mxPotion{SLOW_FALLING}` + `slot=nps_wings` |
+| 6 | **Binary Barrage** | `HOLD_SHIFT` (`18t`) | `12.0s` | Hoa sen `t0` → Shuriken `2.4×` `t10` → 360° nova `t20/24` | `mxOrbital` (`18t`, 6 phi tiêu quay) + `X-Slash` diện rộng `r=7.5` |
 
 > **Lưu ý phím:** Video gốc ghi nhầm `"SENAK"` cho Plasma Updraft. Pack ánh xạ Plasma Updraft sang **`DOUBLE_SHIFT`** để không đụng `HOLD_SHIFT` (Binary Barrage), `SHIFT+LMB` (System Collapse) hay `SHIFT+RMB` (Cyber Vortex Cross).
 

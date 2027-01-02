@@ -3,6 +3,7 @@ package dev.mythicexpansion.v32;
 import dev.mythicexpansion.core.compat.SafeParticleSpawner;
 import dev.mythicexpansion.core.scheduler.SchedulerAdapter;
 import dev.mythicexpansion.modules.math.ExpressionEngine;
+import dev.mythicexpansion.modules.projectile.ChainMissileEngine;
 import dev.mythicexpansion.modules.skill.MetaSkillParameterService;
 import dev.mythicexpansion.modules.skill.MxSkillMechanic;
 import dev.mythicexpansion.modules.variable.VariableResolver;
@@ -115,6 +116,22 @@ class RuntimeHotfixTest {
         when(cfg.getBoolean(any(String[].class), eq(true))).thenReturn(true);
 
         MxSkillMechanic mech = new MxSkillMechanic(svc, resolver, cfg);
+        assertEquals(ThreadSafetyLevel.SYNC_ONLY, mech.getThreadSafetyLevel());
+    }
+
+    @Test
+    void mxChainMissileMechanicDeclaresSyncOnlyThreadSafety() {
+        ExpressionEngine expr = new ExpressionEngine(128, 256, 32, 0.0);
+        VariableResolver resolver = new VariableResolver(expr, new VariableStore(), null);
+        MythicLineConfig cfg = mock(MythicLineConfig.class);
+        when(cfg.getString(any(String[].class), any())).thenReturn("");
+        when(cfg.getInteger(any(String[].class), anyInt())).thenReturn(0);
+        when(cfg.getDouble(any(String[].class), anyDouble())).thenReturn(0.0);
+        when(cfg.getBoolean(any(String[].class), eq(false))).thenReturn(false);
+        when(cfg.getBoolean(any(String[].class), eq(true))).thenReturn(true);
+
+        ChainMissileEngine.MxChainMissileMechanic mech =
+                new ChainMissileEngine.MxChainMissileMechanic(null, resolver, cfg);
         assertEquals(ThreadSafetyLevel.SYNC_ONLY, mech.getThreadSafetyLevel());
     }
 

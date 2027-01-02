@@ -2,6 +2,7 @@ package dev.mythicexpansion.modules.projectile;
 
 import dev.mythicexpansion.core.config.PluginConfig;
 import dev.mythicexpansion.core.integration.MythicMobsContextBuilder;
+import dev.mythicexpansion.core.integration.SyncMechanic;
 import dev.mythicexpansion.modules.damage.DamageCalculationRequest;
 import dev.mythicexpansion.modules.damage.DamageElement;
 import dev.mythicexpansion.modules.damage.DamageEngine;
@@ -556,7 +557,7 @@ public final class ChainMissileEngine {
     /**
      * MythicMobs mechanic wrapper ({@code mxChainMissile} / {@code mxChain}).
      */
-    public static final class MxChainMissileMechanic implements ITargetedEntitySkill {
+    public static final class MxChainMissileMechanic implements SyncMechanic, ITargetedEntitySkill {
 
         private final ChainMissileEngine engine;
         private final VariableResolver variableResolver;

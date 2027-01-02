@@ -2,6 +2,22 @@
 # RAIKOU — Electro-Cosmic Odachi RPG Class Pack (V2 Modular Layered VFX)
 # MythicMobs Free + MythicExpansion + BetterModel (Zero Premium dependencies!)
 # Composes 10 focused BetterModel VFX layers on a single 20 TPS combat clock.
+#
+# COMPATIBILITY NOTE (Live Paper 26.3 + MythicMobs 5.14.0):
+#   - Uses cond="isLiving&&!isCaster" (no spaces) because MythicMobs 5.14.0
+#     encodes spaces inside quoted targeter strings as <&sp>.
+#   - Uses explicit mxOrigin{type=CASTER;forward=...} before forward AoE hitboxes
+#     so hitboxes align with BetterModel VFX anchors.
+#   - Uses preventImmunity=true on rapid multi-hit mxDamage lines so vanilla 10t
+#     i-frames never drop combo or wave hits.
+#   - Uses Conditions: blocks + 3-tick raikou_combo_lock aura so Hit 3 never
+#     double-fires Hit 1 on the same tick.
+#   - Child hit skills omit @target so mechanics inherit
+#     SkillMetadata.getEntityTargets() from mxSkill / mxProjectile /
+#     mxRaytrace / mxChainMissile (MythicMobs 5.14 @target overrides with
+#     crosshair/aggro target).
+#   - Raikou_Slash_Hit3 uses mxProjectile{gravity=0;useEyeDirection=true} @self
+#     instead of @targetLocation to avoid TargetLocationTargeter NPEs.
 # ==============================================================================
 
 # ------------------------------------------------------------------------------
@@ -9,57 +25,69 @@
 # ------------------------------------------------------------------------------
 Raikou_Slash_Base:
   Skills:
-    - mxSkill{skill=Raikou_Slash_Hit3} @self ?mxHasAura{auraName=raikou_combo_2}
-    - mxSkill{skill=Raikou_Slash_Hit2} @self ?mxHasAura{auraName=raikou_combo_1} ?!mxHasAura{auraName=raikou_combo_2}
-    - mxSkill{skill=Raikou_Slash_Hit1} @self ?!mxHasAura{auraName=raikou_combo_1} ?!mxHasAura{auraName=raikou_combo_2}
+    - mxSkill{skill=Raikou_Slash_Hit3} @self
+    - mxSkill{skill=Raikou_Slash_Hit2} @self
+    - mxSkill{skill=Raikou_Slash_Hit1} @self
 
 Raikou_Slash_Hit1:
+  Conditions:
+    - mxHasAura{auraName=raikou_combo;minStacks=1} false
+    - mxHasAura{auraName=raikou_combo_lock;minStacks=1} false
   Skills:
-    - mxAura{auraName=raikou_combo_1;duration=50;maxStacks=1} @self
+    - mxAura{auraName=raikou_combo;duration=50;interval=10;maxStacks=3} @self
     - mxVfx{model=vfx_raikou_crescent_slash;anim=slash_right;duration=11;scale=1.15;forward=1.2;up=0.3;glow=true;glowColor=#D946EF;fallbackParticle=ELECTRIC_SPARK} @self
     - sound{s=raikou:skill.slash.whoosh;v=0.95;p=1.0} @self
     - delay 2
     - mxVfx{model=vfx_raikou_lightning_burst;anim=spark_cross_x;duration=10;scale=1.05;forward=2.2;up=0.4;glow=true;glowColor=#FCE7FF;fallbackParticle=END_ROD} @self
     - delay 1
-    - mxSkill{skill=Raikou_Slash_Confirm;params="dmg=10,element=LIGHTNING"} @mxEntitiesInRadius{r=4.4;cond="isLiving AND !isCaster"}
+    - mxOrigin{type=CASTER;forward=2.2} @self
+    - mxSkill{skill=Raikou_Slash_Confirm;params="dmg=10,element=LIGHTNING"} @mxEntitiesInRadius{r=3.6;cond="isLiving&&!isCaster"}
 
 Raikou_Slash_Hit2:
+  Conditions:
+    - mxHasAura{auraName=raikou_combo;minStacks=1} true
+    - mxHasAura{auraName=raikou_combo;minStacks=2} false
+    - mxHasAura{auraName=raikou_combo_lock;minStacks=1} false
   Skills:
-    - mxRemoveAura{auraName=raikou_combo_1} @self
-    - mxAura{auraName=raikou_combo_2;duration=50;maxStacks=1} @self
+    - mxAura{auraName=raikou_combo;duration=50;interval=10;maxStacks=3} @self
     - mxVfx{model=vfx_raikou_crescent_slash;anim=slash_left;duration=11;scale=1.20;forward=1.3;up=0.3;glow=true;glowColor=#FF4DFF;fallbackParticle=ELECTRIC_SPARK} @self
     - sound{s=raikou:skill.slash.whoosh;v=1.0;p=1.08} @self
     - delay 2
     - mxVfx{model=vfx_raikou_lightning_burst;anim=spark_cross_x;duration=10;scale=1.15;forward=2.2;up=0.4;glow=true;glowColor=#FCE7FF;fallbackParticle=END_ROD} @self
     - delay 1
-    - mxSkill{skill=Raikou_Slash_Confirm;params="dmg=13,element=LIGHTNING"} @mxEntitiesInRadius{r=4.6;cond="isLiving AND !isCaster"}
+    - mxOrigin{type=CASTER;forward=2.4} @self
+    - mxSkill{skill=Raikou_Slash_Confirm;params="dmg=13,element=LIGHTNING"} @mxEntitiesInRadius{r=3.8;cond="isLiving&&!isCaster"}
 
 Raikou_Slash_Hit3:
+  Conditions:
+    - mxHasAura{auraName=raikou_combo;minStacks=2} true
   Skills:
-    - mxRemoveAura{auraName=raikou_combo_2} @self
+    - mxAura{auraName=raikou_combo_lock;duration=3;interval=2;maxStacks=1} @self
+    - mxRemoveAura{auraName=raikou_combo} @self
     - mxVfx{model=vfx_raikou_crescent_slash;anim=slash_right;duration=11;scale=1.05;forward=1.0;up=0.3;glow=true;glowColor=#FF4DFF} @self
     - mxVfx{model=vfx_raikou_lightning_burst;anim=wave_projectile;duration=15;scale=1.25;forward=1.4;up=0.8;usePitch=true;glow=true;glowColor=#D946EF;fallbackParticle=DRAGON_BREATH} @self
     - sound{s=raikou:skill.slash.whoosh;v=1.0;p=0.92} @self
-    - mxProjectile{speed=2.5;range=20;radius=1.15;pierce=3;bounces=0;hitConditions="isLiving AND !isCaster";onHitSkill=Raikou_Slash_WaveHit;particle=witch} @targetLocation
+    - mxProjectile{speed=2.5;gravity=0;range=20;radius=1.15;pierce=3;bounces=0;useEyeDirection=true;hitConditions="isLiving&&!isCaster";onHitSkill=Raikou_Slash_WaveHit;particle=witch} @self
 
 Raikou_Slash_Confirm:
   Skills:
-    - mxDamage{amount="<mx.param.dmg> + <caster.level|1> * 0.6";element="<mx.param.element>";critChance=0.22;critMultiplier=1.7} @target
-    - sound{s=raikou:skill.slash.hit;v=1.0;p=1.0} @target
-    - particles{p=electric_spark;a=8;hS=0.35;vS=0.35;speed=0.12} @target
+    - mxDamage{amount="<mx.param.dmg>+<caster.level|1>*0.6";element="<mx.param.element>";preventImmunity=true;critChance=0.22;critMultiplier=1.7}
+    - sound{s=raikou:skill.slash.hit;v=1.0;p=1.0}
+    - particles{p=electric_spark;a=8;hS=0.35;vS=0.35;speed=0.12}
 
 Raikou_Slash_WaveHit:
   Skills:
-    - mxDamage{amount="16 + <caster.level|1> * 0.9";element=LIGHTNING;critChance=0.25;critMultiplier=1.75} @target
-    - sound{s=raikou:skill.slash.hit;v=1.05;p=0.95} @target
-    - particles{p=end_rod;a=10;hS=0.4;vS=0.4;speed=0.1} @target
+    - mxDamage{amount="16+<caster.level|1>*0.9";element=LIGHTNING;preventImmunity=true;critChance=0.25;critMultiplier=1.75}
+    - sound{s=raikou:skill.slash.hit;v=1.05;p=0.95}
+    - particles{p=end_rod;a=10;hS=0.4;vS=0.4;speed=0.1}
 
 Raikou_Slash_Base_Reduced:
   Skills:
     - sound{s=raikou:skill.slash.whoosh;v=0.85;p=1.0} @self
     - particles{p=electric_spark;a=6;hS=1.4;vS=0.3;speed=0.06} @forward{f=2.4}
     - delay 3
-    - mxSkill{skill=Raikou_Slash_Confirm;params="dmg=10,element=LIGHTNING"} @mxEntitiesInRadius{r=4.4;cond="isLiving AND !isCaster"}
+    - mxOrigin{type=CASTER;forward=2.2} @self
+    - mxSkill{skill=Raikou_Slash_Confirm;params="dmg=10,element=LIGHTNING"} @mxEntitiesInRadius{r=3.6;cond="isLiving&&!isCaster"}
 
 # ------------------------------------------------------------------------------
 # 2. RMB — Galaxy Dash (Base: piercing dash | Galaxy: dash + chain lightning)
@@ -70,7 +98,7 @@ Raikou_GalaxyDash_Base:
     - mxVfx{model=vfx_raikou_galaxy_dash;anim=dash_pierce;duration=13;scale=1.2;forward=0.6;up=0.3;usePitch=true;glow=true;glowColor=#D946EF;fallbackParticle=PORTAL} @self
     - sound{s=raikou:skill.galaxy_dash.launch;v=1.0;p=1.0} @self
     - delay 3
-    - mxSkill{skill=Raikou_DashHit;params="dmg=16"} @mxEntitiesInRadius{r=4.2;cond="isLiving AND !isCaster"}
+    - mxSkill{skill=Raikou_DashHit;params="dmg=16"} @mxEntitiesInRadius{r=4.2;cond="isLiving&&!isCaster"}
 
 Raikou_GalaxyDash_Galaxy:
   Skills:
@@ -78,14 +106,14 @@ Raikou_GalaxyDash_Galaxy:
     - mxVfx{model=vfx_raikou_galaxy_dash;anim=dash_galaxy_burst;duration=16;scale=1.35;forward=0.6;up=0.3;usePitch=true;glow=true;glowColor=#FF4DFF;fallbackParticle=END_ROD} @self
     - sound{s=raikou:skill.galaxy_dash.launch;v=1.05;p=1.08} @self
     - delay 3
-    - mxSkill{skill=Raikou_DashHit;params="dmg=20"} @mxEntitiesInRadius{r=4.8;cond="isLiving AND !isCaster"}
-    - mxChainMissile{maxChains=3;chainRadius=6;chainDelay=3;damage="10 + <caster.level|1> * 0.5";damageFalloff=0.15;element=LIGHTNING;particle=electric_spark;onHitSkill=Raikou_DashHit} @mxEntitiesInRadius{r=6;cond="isLiving AND !isCaster"}
+    - mxSkill{skill=Raikou_DashHit;params="dmg=20"} @mxEntitiesInRadius{r=4.8;cond="isLiving&&!isCaster"}
+    - mxChainMissile{maxChains=3;chainRadius=6;chainDelay=3;damage="10+<caster.level|1>*0.5";damageFalloff=0.15;element=LIGHTNING;particle=electric_spark;onHitSkill=Raikou_DashHit} @mxEntitiesInRadius{r=6;cond="isLiving&&!isCaster"}
 
 Raikou_DashHit:
   Skills:
-    - mxDamage{amount="<mx.param.dmg|14> + <caster.level|1> * 0.8";element=VOID;critChance=0.25;critMultiplier=1.75} @target
-    - sound{s=raikou:skill.galaxy_dash.hit;v=1.0;p=1.0} @target
-    - particles{p=end_rod;a=10;hS=0.4;vS=0.4;speed=0.12} @target
+    - mxDamage{amount="<mx.param.dmg|14>+<caster.level|1>*0.8";element=VOID;preventImmunity=true;critChance=0.25;critMultiplier=1.75}
+    - sound{s=raikou:skill.galaxy_dash.hit;v=1.0;p=1.0}
+    - particles{p=end_rod;a=10;hS=0.4;vS=0.4;speed=0.12}
 
 # ------------------------------------------------------------------------------
 # 3. HOLD SHIFT (1s) — Raikou Voltaic Onslaught
@@ -102,10 +130,10 @@ Raikou_VoltaicOnslaught:
     - mxVfx{model=vfx_raikou_crescent_slash;anim=slash_vert;duration=14;scale=1.55;forward=1.6;up=0.5;glow=true;glowColor=#FF4DFF;fallbackParticle=END_ROD} @self
     - mxVfx{model=vfx_raikou_lightning_burst;anim=spark_cross_x;duration=10;scale=1.35;forward=2.2;up=0.5;glow=true;glowColor=#FCE7FF} @self
     - sound{s=raikou:skill.voltaic.cleave;v=1.1;p=1.0} @self
-    - mxDamage{amount="26 + <caster.level|1> * 1.5";element=LIGHTNING;ignoreArmor=true;critChance=0.30;critMultiplier=1.85} @mxEntitiesInRadius{r=6.0;cond="isLiving AND !isCaster"}
+    - mxDamage{amount="26+<caster.level|1>*1.5";element=LIGHTNING;ignoreArmor=true;preventImmunity=true;critChance=0.30;critMultiplier=1.85} @mxEntitiesInRadius{r=6.0;cond="isLiving&&!isCaster"}
     - delay 6
     - mxVfx{model=vfx_raikou_crescent_slash;anim=slash_horiz_wide;duration=15;scale=1.70;forward=1.6;up=0.4;glow=true;glowColor=#D946EF;fallbackParticle=ELECTRIC_SPARK} @self
-    - mxDamage{amount="18 + <caster.level|1> * 1.0";element=LIGHTNING;ignoreArmor=true} @mxEntitiesInRadius{r=6.2;cond="isLiving AND !isCaster"}
+    - mxDamage{amount="18+<caster.level|1>*1.0";element=LIGHTNING;ignoreArmor=true;preventImmunity=true} @mxEntitiesInRadius{r=6.2;cond="isLiving&&!isCaster"}
 
 Raikou_VoltaicOnslaught_Reduced:
   Skills:
@@ -113,9 +141,9 @@ Raikou_VoltaicOnslaught_Reduced:
     - delay 24
     - sound{s=raikou:skill.voltaic.cleave;v=1.0;p=1.0} @self
     - particles{p=electric_spark;a=14;hS=2.8;vS=0.8;speed=0.14} @self
-    - mxDamage{amount="26 + <caster.level|1> * 1.5";element=LIGHTNING;ignoreArmor=true;critChance=0.30;critMultiplier=1.85} @mxEntitiesInRadius{r=6.0;cond="isLiving AND !isCaster"}
+    - mxDamage{amount="26+<caster.level|1>*1.5";element=LIGHTNING;ignoreArmor=true;preventImmunity=true;critChance=0.30;critMultiplier=1.85} @mxEntitiesInRadius{r=6.0;cond="isLiving&&!isCaster"}
     - delay 6
-    - mxDamage{amount="18 + <caster.level|1> * 1.0";element=LIGHTNING;ignoreArmor=true} @mxEntitiesInRadius{r=6.2;cond="isLiving AND !isCaster"}
+    - mxDamage{amount="18+<caster.level|1>*1.0";element=LIGHTNING;ignoreArmor=true;preventImmunity=true} @mxEntitiesInRadius{r=6.2;cond="isLiving&&!isCaster"}
 
 # ------------------------------------------------------------------------------
 # 4. DOUBLE SHIFT — Abyssal Spike Stab
@@ -125,27 +153,27 @@ Raikou_AbyssalSpikeStab:
   Skills:
     - mxVfx{model=vfx_raikou_void_rift_ground;anim=void_rift_open;duration=60;scale=1.35;glow=true;glowColor=#8B2FC9;fallbackParticle=PORTAL} @self
     - sound{s=raikou:skill.abyssal.open;v=1.05;p=1.0} @self
-    - pull{velocity=1.4} @mxEntitiesInRadius{r=6.5;cond="isLiving AND !isCaster"}
+    - pull{velocity=1.4} @mxEntitiesInRadius{r=6.5;cond="isLiving&&!isCaster"}
     - delay 16
-    - mxVfx{model=vfx_raikou_abyssal_impale;anim=impale_stab;duration=24;scale=1.15;glow=true;glowColor=#D946EF;fallbackParticle=PORTAL} @mxEntitiesInRadius{r=6.5;cond="isLiving AND !isCaster"}
+    - mxVfx{model=vfx_raikou_abyssal_impale;anim=impale_stab;duration=24;scale=1.15;glow=true;glowColor=#D946EF;fallbackParticle=PORTAL} @mxEntitiesInRadius{r=6.5;cond="isLiving&&!isCaster"}
     - mxVfx{model=vfx_raikou_abyssal_impale;anim=impale_stab;duration=24;scale=1.20;glow=true;glowColor=#8B2FC9} @self
     - sound{s=raikou:skill.abyssal.erupt;v=1.1;p=1.0} @self
-    - mxDamage{amount="24 + <caster.level|1> * 1.4";element=VOID;critChance=0.28;critMultiplier=1.8} @mxEntitiesInRadius{r=6.0;cond="isLiving AND !isCaster"}
-    - velocity{m=ADD;x=0;y=0.72;z=0} @mxEntitiesInRadius{r=6.0;cond="isLiving AND !isCaster"}
+    - mxDamage{amount="24+<caster.level|1>*1.4";element=VOID;preventImmunity=true;critChance=0.28;critMultiplier=1.8} @mxEntitiesInRadius{r=6.0;cond="isLiving&&!isCaster"}
+    - velocity{m=ADD;x=0;y=0.72;z=0} @mxEntitiesInRadius{r=6.0;cond="isLiving&&!isCaster"}
     - delay 4
-    - mxDamage{amount="10 + <caster.level|1> * 0.6";element=VOID} @mxEntitiesInRadius{r=5.2;cond="isLiving AND !isCaster"}
+    - mxDamage{amount="10+<caster.level|1>*0.6";element=VOID;preventImmunity=true} @mxEntitiesInRadius{r=5.2;cond="isLiving&&!isCaster"}
 
 Raikou_AbyssalSpikeStab_Reduced:
   Skills:
     - sound{s=raikou:skill.abyssal.open;v=0.9;p=1.0} @self
-    - pull{velocity=1.4} @mxEntitiesInRadius{r=6.5;cond="isLiving AND !isCaster"}
+    - pull{velocity=1.4} @mxEntitiesInRadius{r=6.5;cond="isLiving&&!isCaster"}
     - delay 16
     - sound{s=raikou:skill.abyssal.erupt;v=1.0;p=1.0} @self
     - particles{p=portal;a=20;hS=3.0;vS=1.5;speed=0.18} @self
-    - mxDamage{amount="24 + <caster.level|1> * 1.4";element=VOID;critChance=0.28;critMultiplier=1.8} @mxEntitiesInRadius{r=6.0;cond="isLiving AND !isCaster"}
-    - velocity{m=ADD;x=0;y=0.72;z=0} @mxEntitiesInRadius{r=6.0;cond="isLiving AND !isCaster"}
+    - mxDamage{amount="24+<caster.level|1>*1.4";element=VOID;preventImmunity=true;critChance=0.28;critMultiplier=1.8} @mxEntitiesInRadius{r=6.0;cond="isLiving&&!isCaster"}
+    - velocity{m=ADD;x=0;y=0.72;z=0} @mxEntitiesInRadius{r=6.0;cond="isLiving&&!isCaster"}
     - delay 4
-    - mxDamage{amount="10 + <caster.level|1> * 0.6";element=VOID} @mxEntitiesInRadius{r=5.2;cond="isLiving AND !isCaster"}
+    - mxDamage{amount="10+<caster.level|1>*0.6";element=VOID;preventImmunity=true} @mxEntitiesInRadius{r=5.2;cond="isLiving&&!isCaster"}
 
 # ------------------------------------------------------------------------------
 # 5. SHIFT + RMB — Celestial Stance Alteration (Toggle BASE <-> GALAXY + Hollow Mitsudomoe)
@@ -181,19 +209,19 @@ Raikou_GalaxySlash:
     - mxVfx{model=vfx_raikou_galaxy_beam;anim=beam_cut;duration=24;scale=1.55;forward=1.2;up=1.1;usePitch=true;glow=true;glowColor=#FF4DFF;fallbackParticle=END_ROD} @self
     - sound{s=raikou:skill.galaxy_slash.fire;v=1.05;p=1.0} @self
     - delay 3
-    - mxRaytrace{maxDistance=18;rayWidth=1.15;penetrate=true;maxTargets=12;stopOnBlock=false;useEyeDirection=true;element=VOID;conditions="isLiving AND !isCaster";onHitSkill=Raikou_GalaxySlashHit;particle=dragon_breath} @self
+    - mxRaytrace{maxDistance=18;rayWidth=1.15;penetrate=true;maxTargets=12;stopOnBlock=false;useEyeDirection=true;element=VOID;conditions="isLiving&&!isCaster";onHitSkill=Raikou_GalaxySlashHit;particle=dragon_breath} @self
 
 Raikou_GalaxySlashHit:
   Skills:
-    - mxDamage{amount="19 + <caster.level|1> * 1.1";element=VOID;ignoreArmor=true;critChance=0.30;critMultiplier=1.8} @target
-    - sound{s=raikou:skill.slash.hit;v=1.0;p=1.15} @target
-    - particles{p=end_rod;a=8;hS=0.35;vS=0.35;speed=0.1} @target
+    - mxDamage{amount="19+<caster.level|1>*1.1";element=VOID;ignoreArmor=true;preventImmunity=true;critChance=0.30;critMultiplier=1.8}
+    - sound{s=raikou:skill.slash.hit;v=1.0;p=1.15}
+    - particles{p=end_rod;a=8;hS=0.35;vS=0.35;speed=0.1}
 
 Raikou_GalaxySlash_Reduced:
   Skills:
     - sound{s=raikou:skill.galaxy_slash.fire;v=0.95;p=1.0} @self
     - delay 3
-    - mxRaytrace{maxDistance=18;rayWidth=1.15;penetrate=true;maxTargets=12;stopOnBlock=false;useEyeDirection=true;element=VOID;conditions="isLiving AND !isCaster";onHitSkill=Raikou_GalaxySlashHit;particle=end_rod} @self
+    - mxRaytrace{maxDistance=18;rayWidth=1.15;penetrate=true;maxTargets=12;stopOnBlock=false;useEyeDirection=true;element=VOID;conditions="isLiving&&!isCaster";onHitSkill=Raikou_GalaxySlashHit;particle=end_rod} @self
 
 # ------------------------------------------------------------------------------
 # 7. SHIFT + LMB (BASE) — Tenkai Shinzen Raijin Down
@@ -207,20 +235,22 @@ Raikou_TenkaiRaijinDown:
     - delay 30
     - mxVfx{model=vfx_raikou_lightning_burst;anim=ground_cracks_burst;duration=32;scale=1.45;forward=3.5;glow=true;glowColor=#FF4DFF;fallbackParticle=ELECTRIC_SPARK} @self
     - sound{s=raikou:skill.raijin_down.impact;v=1.2;p=1.0} @self
-    - mxRaytrace{maxDistance=16;rayWidth=1.6;penetrate=true;maxTargets=14;stopOnBlock=false;element=LIGHTNING;conditions="isLiving AND !isCaster";onHitSkill=Raikou_RaijinDownHit;particle=electric_spark} @self
-    - mxDamage{amount="34 + <caster.level|1> * 2.0";element=LIGHTNING;ignoreArmor=true;critChance=0.35;critMultiplier=1.9} @mxEntitiesInRadius{r=7.0;cond="isLiving AND !isCaster"}
+    - mxRaytrace{maxDistance=16;rayWidth=1.6;penetrate=true;maxTargets=14;stopOnBlock=false;element=LIGHTNING;conditions="isLiving&&!isCaster";onHitSkill=Raikou_RaijinDownHit;particle=electric_spark} @self
+    - mxOrigin{type=CASTER;forward=3.5} @self
+    - mxDamage{amount="34+<caster.level|1>*2.0";element=LIGHTNING;ignoreArmor=true;preventImmunity=true;critChance=0.35;critMultiplier=1.9} @mxEntitiesInRadius{r=7.0;cond="isLiving&&!isCaster"}
 
 Raikou_RaijinDownHit:
   Skills:
-    - mxDamage{amount="22 + <caster.level|1> * 1.2";element=VOID;ignoreArmor=true} @target
-    - velocity{m=ADD;x=0;y=0.55;z=0} @target
+    - mxDamage{amount="22+<caster.level|1>*1.2";element=VOID;ignoreArmor=true;preventImmunity=true}
+    - velocity{m=ADD;x=0;y=0.55;z=0}
 
 Raikou_TenkaiRaijinDown_Reduced:
   Skills:
     - sound{s=raikou:skill.raijin_down.rift;v=0.95;p=1.0} @self
     - delay 30
     - sound{s=raikou:skill.raijin_down.impact;v=1.1;p=1.0} @self
-    - mxDamage{amount="34 + <caster.level|1> * 2.0";element=LIGHTNING;ignoreArmor=true;critChance=0.35;critMultiplier=1.9} @mxEntitiesInRadius{r=7.0;cond="isLiving AND !isCaster"}
+    - mxOrigin{type=CASTER;forward=3.5} @self
+    - mxDamage{amount="34+<caster.level|1>*2.0";element=LIGHTNING;ignoreArmor=true;preventImmunity=true;critChance=0.35;critMultiplier=1.9} @mxEntitiesInRadius{r=7.0;cond="isLiving&&!isCaster"}
 
 # ------------------------------------------------------------------------------
 # 8. SHIFT + LMB (GALAXY ULTIMATE) — Tenkai Shinzen Raijin
@@ -232,14 +262,15 @@ Raikou_TenkaiRaijin_Galaxy:
     - mxVfx{model=vfx_raikou_sky_rift;anim=rift_sky_giant;duration=90;scale=1.75;forward=4.5;glow=true;glowColor=#FCE7FF;fallbackParticle=END_ROD} @self
     - mxVfx{model=vfx_raikou_divine_arm;anim=arm_ult_galaxy_cleave;duration=90;scale=1.75;forward=4.5;glow=true;glowColor=#FDE68A} @self
     - sound{s=raikou:skill.raijin_ult.open;v=1.15;p=1.0} @self
-    - potion{type=SLOWNESS;duration=56;level=2} @mxEntitiesInRadius{r=12;cond="isLiving AND !isCaster"}
+    - potion{type=SLOWNESS;duration=56;level=2} @mxEntitiesInRadius{r=12;cond="isLiving&&!isCaster"}
     - delay 48
     - mxVfx{model=vfx_raikou_crescent_slash;anim=ult_sweep_giant;duration=19;scale=2.20;forward=4.5;up=0.8;glow=true;glowColor=#FF4DFF;fallbackParticle=END_ROD} @self
     - mxVfx{model=vfx_raikou_lightning_burst;anim=ground_cracks_burst;duration=32;scale=1.75;forward=4.5;glow=true;glowColor=#D946EF} @self
     - sound{s=raikou:skill.raijin_ult.cleave;v=1.25;p=1.0} @self
-    - mxDamage{amount="62 + <caster.level|1> * 3.5";element=VOID;ignoreArmor=true;critChance=0.50;critMultiplier=2.1} @mxEntitiesInRadius{r=12;cond="isLiving AND !isCaster"}
-    - velocity{m=ADD;x=0;y=0.88;z=0} @mxEntitiesInRadius{r=12;cond="isLiving AND !isCaster"}
-    - mxChainMissile{maxChains=5;chainRadius=9;chainDelay=2;damage="16 + <caster.level|1> * 1.0";damageFalloff=0.10;element=LIGHTNING;particle=end_rod} @mxEntitiesInRadius{r=12;cond="isLiving AND !isCaster"}
+    - mxOrigin{type=CASTER;forward=4.5} @self
+    - mxDamage{amount="62+<caster.level|1>*3.5";element=VOID;ignoreArmor=true;preventImmunity=true;critChance=0.50;critMultiplier=2.1} @mxEntitiesInRadius{r=12;cond="isLiving&&!isCaster"}
+    - velocity{m=ADD;x=0;y=0.88;z=0} @mxEntitiesInRadius{r=12;cond="isLiving&&!isCaster"}
+    - mxChainMissile{maxChains=5;chainRadius=9;chainDelay=2;damage="16+<caster.level|1>*1.0";damageFalloff=0.10;element=LIGHTNING;particle=end_rod} @mxEntitiesInRadius{r=12;cond="isLiving&&!isCaster"}
 
 Raikou_TenkaiRaijin_Cinematic:
   Skills:
@@ -249,9 +280,10 @@ Raikou_TenkaiRaijin_Cinematic:
 Raikou_TenkaiRaijin_Galaxy_Reduced:
   Skills:
     - sound{s=raikou:skill.raijin_ult.open;v=1.0;p=1.0} @self
-    - potion{type=SLOWNESS;duration=56;level=2} @mxEntitiesInRadius{r=12;cond="isLiving AND !isCaster"}
+    - potion{type=SLOWNESS;duration=56;level=2} @mxEntitiesInRadius{r=12;cond="isLiving&&!isCaster"}
     - delay 48
     - sound{s=raikou:skill.raijin_ult.cleave;v=1.1;p=1.0} @self
     - particles{p=end_rod;a=32;hS=5.0;vS=2.0;speed=0.25} @self
-    - mxDamage{amount="62 + <caster.level|1> * 3.5";element=VOID;ignoreArmor=true;critChance=0.50;critMultiplier=2.1} @mxEntitiesInRadius{r=12;cond="isLiving AND !isCaster"}
-    - velocity{m=ADD;x=0;y=0.88;z=0} @mxEntitiesInRadius{r=12;cond="isLiving AND !isCaster"}
+    - mxOrigin{type=CASTER;forward=4.5} @self
+    - mxDamage{amount="62+<caster.level|1>*3.5";element=VOID;ignoreArmor=true;preventImmunity=true;critChance=0.50;critMultiplier=2.1} @mxEntitiesInRadius{r=12;cond="isLiving&&!isCaster"}
+    - velocity{m=ADD;x=0;y=0.88;z=0} @mxEntitiesInRadius{r=12;cond="isLiving&&!isCaster"}

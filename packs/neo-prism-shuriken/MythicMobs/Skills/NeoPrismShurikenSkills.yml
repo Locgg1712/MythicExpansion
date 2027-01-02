@@ -1,0 +1,229 @@
+# Neo Prism Shuriken — Zero-Premium MythicMobs 5.14.0 + MythicExpansion 3.4.0 Skills
+# STRICT CONTRACT RULES:
+#   1. ZERO whitespace inside {...} on any skill line.
+#   2. ZERO @target inside AoE / projectile hit-callback sub-skills (inherit passed target entities).
+#   3. preventImmunity=true on multi-hit mxDamage; excludeCaster=true on AoE mxVelocity/mxPotion.
+#   4. 20 TPS Single Combat Clock synced with BetterModel keyframes in BetterModel/models/*.bbmodel.
+
+# ---------------------------------------------------------------------------
+# PASSIVE — Glitch Counter (2 orbiting sentinels + reactive crystal burst)
+# ---------------------------------------------------------------------------
+NPS_GlitchCounter_Passive:
+  Skills:
+    - mxOrbital{slot=nps_glitch_counter;points=2;radius=1.2;yOffset=1.0;angularVelocity=220;duration=200;interval=2;model=nps_vfx_orbiter;anim=orbiter_spin;scale=0.85;particle=WITCH;hitRadius=0.55;hitInterval=40} @self
+    - mxOnDamaged{auraName=nps_glitch_counter;duration=200;cancelDamage=false;onHitSkill=NPS_GlitchCounter_Trigger} @self
+    - sound{s=neo_prism_shuriken:skill.counter.hum;v=0.35;p=1.15} @self
+
+NPS_GlitchCounter_Trigger:
+  Conditions:
+    - mxHasAura{auraName=nps_counter_cd;minStacks=1} false
+  Skills:
+    - mxAura{auraName=nps_counter_cd;duration=80;maxStacks=1} @self
+    - sound{s=neo_prism_shuriken:skill.counter.shatter;v=0.95;p=1.05} @self
+    - mxSkill{skill=NPS_GlitchCounter_BurstHit} @mxEntitiesInRadius{r=5.5;limit=4;cond=isLiving}
+
+NPS_GlitchCounter_BurstHit:
+  Skills:
+    - mxVfx{model=nps_vfx_glitch_spikes;anim=counter_burst;duration=12;scale=1.0;follow=true;fallbackParticle=PORTAL}
+    - mxDamage{amount=10+<caster.level|1>*0.7;element=VOID;preventImmunity=true;ignoreArmor=false}
+    - mxVelocity{excludeCaster=true;mode=AWAY;x=0.65;y=0.35;maxSpeed=1.4}
+    - mxParticle{p=ELECTRIC_SPARK;a=10;hs=0.5;vs=0.8;s=0.08}
+
+# ---------------------------------------------------------------------------
+# 1. CYBER RICOCHET [LMB] — Spinning 3D shuriken + 3-bounce chain + X-Slash
+# ---------------------------------------------------------------------------
+NPS_CyberRicochet:
+  Skills:
+    - sound{s=neo_prism_shuriken:skill.ricochet.throw;v=0.9;p=1.08} @self
+    - mxBullet{display=ITEM;material=NETHERITE_SWORD;betterModel=nps_vfx_shuriken_proj;speed=1.9;gravity=0.0;maxDistance=30;maxTicks=40;hitRadius=0.75;scale=0.9;onHitSkill=NPS_CyberRicochet_FirstHit;onHitBlockSkill=NPS_CyberRicochet_BlockHit} @self
+
+NPS_CyberRicochet_FirstHit:
+  Skills:
+    - sound{s=neo_prism_shuriken:skill.ricochet.impact;v=0.9;p=1.05}
+    - mxVfx{model=nps_vfx_x_slash;anim=x_slash_pop;duration=7;scale=0.95;up=0.9;faceCaster=true;fallbackParticle=PORTAL}
+    - mxDamage{amount=9+<caster.level|1>*0.6;element=VOID;preventImmunity=true;critChance=0.18;critMultiplier=1.5}
+    - mxParticle{p=END_ROD;a=8;hs=0.45;vs=0.45;s=0.06}
+    - mxChainMissile{mode=PROJECTILE;bounces=3;bounceradius=8.5;delay=4;speed=1.8;damage=9+<caster.level|1>*0.6;falloff=0.9;element=VOID;particle=ELECTRIC_SPARK;onHitSkill=NPS_CyberRicochet_BounceHit}
+
+NPS_CyberRicochet_BounceHit:
+  Skills:
+    - sound{s=neo_prism_shuriken:skill.ricochet.bounce;v=0.75;p=1.18}
+    - mxVfx{model=nps_vfx_x_slash;anim=x_slash_pop;duration=7;scale=0.85;up=0.9;faceCaster=true;fallbackParticle=ELECTRIC_SPARK}
+    - mxParticle{p=END_ROD;a=6;hs=0.35;vs=0.35;s=0.05}
+
+NPS_CyberRicochet_BlockHit:
+  Skills:
+    - mxVfx{model=nps_vfx_x_slash;anim=x_slash_pop;duration=7;scale=0.65;fallbackParticle=PORTAL} @targetLocation
+    - mxParticle{p=ELECTRIC_SPARK;a=8;hs=0.3;vs=0.3;s=0.06} @targetLocation
+
+# ---------------------------------------------------------------------------
+# 2. CYBER TETHER [RMB] — Lotus field pulling & slashing 5 rhythmic pulses
+# ---------------------------------------------------------------------------
+NPS_CyberTether:
+  Skills:
+    - mxPin{id=nps_tether;duration=65} @forward{f=5}
+    - sound{s=neo_prism_shuriken:skill.tether.cast;v=0.95;p=1.0} @self
+    - mxVfx{model=nps_vfx_lotus_tether;anim=tether_loop;duration=55;scale=1.0;follow=false;fallbackParticle=PORTAL} @forward{f=5}
+    - mxSkill{skill=NPS_CyberTether_Pulse} @mxEntitiesNearPin{id=nps_tether;r=6.0;cond=isLiving}
+    - mxSkill{skill=NPS_CyberTether_Pulse;delay=10} @mxEntitiesNearPin{id=nps_tether;r=6.0;cond=isLiving}
+    - mxSkill{skill=NPS_CyberTether_Pulse;delay=20} @mxEntitiesNearPin{id=nps_tether;r=6.0;cond=isLiving}
+    - mxSkill{skill=NPS_CyberTether_Pulse;delay=30} @mxEntitiesNearPin{id=nps_tether;r=6.0;cond=isLiving}
+    - mxSkill{skill=NPS_CyberTether_Pulse;delay=40} @mxEntitiesNearPin{id=nps_tether;r=6.0;cond=isLiving}
+    - mxSkill{skill=NPS_CyberTether_End;delay=50} @self
+
+NPS_CyberTether_Pulse:
+  Skills:
+    - sound{s=neo_prism_shuriken:skill.tether.pulse;v=0.7;p=1.05}
+    - mxDamage{amount=4+<caster.level|1>*0.35;element=VOID;preventImmunity=true;preventKnockback=true}
+    - mxPotion{excludeCaster=true;type=SLOWNESS;duration=18;level=2}
+    - mxVelocity{excludeCaster=true;mode=TOWARD;x=0.38;y=0.08;maxSpeed=0.9}
+    - mxParticle{p=ELECTRIC_SPARK;a=5;hs=0.4;vs=0.4;s=0.04}
+
+NPS_CyberTether_End:
+  Skills:
+    - sound{s=neo_prism_shuriken:skill.tether.end;v=0.8;p=0.95} @self
+
+# ---------------------------------------------------------------------------
+# 3. CYBER VORTEX CROSS [SHIFT+RMB] — 4-axis neon rail pull -> central blast
+# ---------------------------------------------------------------------------
+NPS_CyberVortexCross:
+  Skills:
+    - mxPin{id=nps_vortex;duration=42} @self
+    - sound{s=neo_prism_shuriken:skill.vortex.telegraph;v=0.95;p=1.0} @self
+    - mxVfx{model=nps_vfx_vortex_cross;anim=cross_expand;duration=30;scale=1.0;follow=false;fallbackParticle=ELECTRIC_SPARK} @self
+    - mxSkill{skill=NPS_CyberVortexCross_Pull;delay=6} @mxEntitiesNearPin{id=nps_vortex;r=7.5;cond=isLiving}
+    - mxSkill{skill=NPS_CyberVortexCross_Pull;delay=12} @mxEntitiesNearPin{id=nps_vortex;r=7.5;cond=isLiving}
+    - mxSkill{skill=NPS_CyberVortexCross_ConvergeSfx;delay=10} @self
+    - mxSkill{skill=NPS_CyberVortexCross_Burst;delay=18} @mxEntitiesNearPin{id=nps_vortex;r=4.8;cond=isLiving}
+
+NPS_CyberVortexCross_Pull:
+  Skills:
+    - mxVelocity{excludeCaster=true;mode=TOWARD;x=0.72;y=0.14;maxSpeed=1.35}
+    - mxPotion{excludeCaster=true;type=SLOWNESS;duration=16;level=3}
+    - mxDamage{amount=3.5+<caster.level|1>*0.25;element=VOID;preventImmunity=true;preventKnockback=true}
+
+NPS_CyberVortexCross_ConvergeSfx:
+  Skills:
+    - sound{s=neo_prism_shuriken:skill.vortex.converge;v=0.9;p=1.05} @self
+
+NPS_CyberVortexCross_Burst:
+  Skills:
+    - sound{s=neo_prism_shuriken:skill.vortex.impact;v=1.0;p=0.98}
+    - mxDamage{amount=16+<caster.level|1>*1.1;element=VOID;preventImmunity=true;critChance=0.25;critMultiplier=1.6}
+    - mxVelocity{excludeCaster=true;mode=AWAY;x=0.55;y=0.58;maxSpeed=1.6}
+    - mxParticle{p=END_ROD;a=14;hs=0.7;vs=0.9;s=0.09}
+
+# ---------------------------------------------------------------------------
+# 4. SYSTEM COLLAPSE [SHIFT+LMB] — 4-phase Ultimate Domain
+# ---------------------------------------------------------------------------
+NPS_SystemCollapse:
+  Skills:
+    - mxPin{id=nps_collapse;duration=96} @self
+    - sound{s=neo_prism_shuriken:skill.collapse.open;v=1.0;p=0.95} @self
+    - mxVfx{model=nps_vfx_collapse_domain;anim=collapse_full;duration=76;scale=1.0;follow=false;fallbackParticle=PORTAL} @self
+    - mxSkill{skill=NPS_SystemCollapse_Lock} @mxEntitiesNearPin{id=nps_collapse;r=8.0;cond=isLiving}
+    - mxSkill{skill=NPS_SystemCollapse_LaserVolley;delay=14} @self
+    - mxSkill{skill=NPS_SystemCollapse_LaserVolley;delay=24} @self
+    - mxSkill{skill=NPS_SystemCollapse_LaserVolley;delay=34} @self
+    - mxSkill{skill=NPS_SystemCollapse_Overload;delay=46} @self
+    - mxSkill{skill=NPS_SystemCollapse_Aftermath;delay=68} @self
+
+NPS_SystemCollapse_Lock:
+  Skills:
+    - mxPotion{excludeCaster=true;type=SLOWNESS;duration=65;level=3}
+    - mxDamage{amount=5+<caster.level|1>*0.4;element=VOID;preventImmunity=true;preventKnockback=true}
+
+NPS_SystemCollapse_LaserVolley:
+  Skills:
+    - sound{s=neo_prism_shuriken:skill.collapse.laser;v=0.85;p=1.1} @self
+    - mxVfx{model=nps_vfx_shuriken_proj;anim=orbit_laser;duration=32;scale=1.35;up=2.8;side=3.2;follow=false;fallbackParticle=ELECTRIC_SPARK} @self
+    - mxSkill{skill=NPS_SystemCollapse_LaserHit} @mxEntitiesNearPin{id=nps_collapse;r=7.8;cond=isLiving}
+
+NPS_SystemCollapse_LaserHit:
+  Skills:
+    - mxDamage{amount=8+<caster.level|1>*0.65;element=LIGHTNING;preventImmunity=true;preventKnockback=true}
+    - mxParticle{p=ELECTRIC_SPARK;a=8;hs=0.5;vs=0.8;s=0.07}
+
+NPS_SystemCollapse_Overload:
+  Skills:
+    - sound{s=neo_prism_shuriken:skill.collapse.overload;v=1.0;p=0.95} @self
+    - mxSkill{skill=NPS_SystemCollapse_OverloadHit} @mxEntitiesNearPin{id=nps_collapse;r=8.2;cond=isLiving}
+
+NPS_SystemCollapse_OverloadHit:
+  Skills:
+    - mxDamage{amount=22+<caster.level|1>*1.4;element=VOID;preventImmunity=true;ignoreArmor=true;critChance=0.3;critMultiplier=1.7}
+    - mxVelocity{excludeCaster=true;x=0;y=0.78;z=0;mode=SET;maxSpeed=1.6}
+    - mxParticle{p=END_ROD;a=16;hs=0.9;vs=1.4;s=0.1}
+
+NPS_SystemCollapse_Aftermath:
+  Skills:
+    - sound{s=neo_prism_shuriken:skill.collapse.shatter;v=0.95;p=1.0} @self
+    - mxVfx{model=nps_vfx_ground_crack;anim=crack_fade;duration=24;scale=1.0;follow=false;fallbackParticle=PORTAL} @self
+    - mxSkill{skill=NPS_SystemCollapse_AftermathHit} @mxEntitiesNearPin{id=nps_collapse;r=8.5;cond=isLiving}
+
+NPS_SystemCollapse_AftermathHit:
+  Skills:
+    - mxDamage{amount=10+<caster.level|1>*0.6;element=VOID;preventImmunity=true}
+    - mxParticle{p=PORTAL;a=14;hs=0.8;vs=0.4;s=0.15}
+
+# ---------------------------------------------------------------------------
+# 5. PLASMA UPDRAFT [DOUBLE SHIFT] — Violet vortex launch + Plasma Wings glide
+# ---------------------------------------------------------------------------
+NPS_PlasmaUpdraft:
+  Skills:
+    - sound{s=neo_prism_shuriken:skill.updraft.launch;v=0.95;p=1.0} @self
+    - mxVfx{model=nps_vfx_updraft_vortex;anim=updraft_rise;duration=28;scale=1.0;follow=false;fallbackParticle=PORTAL} @self
+    - mxDash{forward=0.25;up=1.35;resetFall=true;mode=SET;maxSpeed=2.2} @self
+    - mxSkill{skill=NPS_PlasmaUpdraft_Knockup} @mxEntitiesInRadius{r=3.8;cond=isLiving}
+    - mxOnDamaged{auraName=nps_updraft_nofall;immunities=FALL;duration=72} @self
+    - mxSkill{skill=NPS_PlasmaUpdraft_WingsOn;delay=4} @self
+
+NPS_PlasmaUpdraft_Knockup:
+  Skills:
+    - mxDamage{amount=6+<caster.level|1>*0.4;element=WIND;preventImmunity=true}
+    - mxVelocity{excludeCaster=true;mode=AWAY;x=0.45;y=0.62;maxSpeed=1.4}
+
+NPS_PlasmaUpdraft_WingsOn:
+  Skills:
+    - sound{s=neo_prism_shuriken:skill.updraft.wings;v=0.9;p=1.08} @self
+    - mxVfx{slot=nps_wings;model=nps_vfx_plasma_wings;anim=wings_glide;duration=50;scale=1.0;follow=true;fallbackParticle=END_ROD} @self
+    - mxAura{auraName=nps_plasma_glide;duration=50;interval=4;onTickSkill=NPS_PlasmaUpdraft_GlideTick;onEndSkill=NPS_PlasmaUpdraft_GlideEnd} @self
+
+NPS_PlasmaUpdraft_GlideTick:
+  Skills:
+    - mxDash{forward=0.65;up=-0.06;resetFall=true;mode=SET;maxSpeed=1.4} @self
+    - sound{s=neo_prism_shuriken:skill.updraft.glide;v=0.45;p=1.15} @self
+    - mxParticle{p=END_ROD;a=4;hs=0.6;vs=0.2;s=0.03} @self
+
+NPS_PlasmaUpdraft_GlideEnd:
+  Skills:
+    - mxVfx{slot=nps_wings;action=close;model=nps_vfx_plasma_wings} @self
+
+# ---------------------------------------------------------------------------
+# 6. BINARY BARRAGE [HOLD SHIFT] — Lotus charge -> Giant shuriken -> 360° Nova
+# ---------------------------------------------------------------------------
+NPS_BinaryBarrage:
+  Skills:
+    - sound{s=neo_prism_shuriken:skill.barrage.charge;v=0.95;p=1.0} @self
+    - mxVfx{model=nps_vfx_lotus_tether;anim=barrage_charge;duration=12;scale=1.0;follow=false;fallbackParticle=PORTAL} @self
+    - mxSkill{skill=NPS_BinaryBarrage_Giant;delay=10} @self
+    - mxSkill{skill=NPS_BinaryBarrage_Release;delay=20} @self
+
+NPS_BinaryBarrage_Giant:
+  Skills:
+    - sound{s=neo_prism_shuriken:skill.barrage.giant;v=0.95;p=0.95} @self
+    - mxVfx{model=nps_vfx_shuriken_proj;anim=giant_hover;duration=14;scale=2.4;up=1.5;follow=true;fallbackParticle=ELECTRIC_SPARK} @self
+
+NPS_BinaryBarrage_Release:
+  Skills:
+    - sound{s=neo_prism_shuriken:skill.barrage.release;v=1.0;p=1.05} @self
+    - mxOrbital{slot=nps_barrage_ring;points=6;radius=3.8;yOffset=1.2;angularVelocity=420;duration=14;interval=2;model=nps_vfx_shuriken_proj;anim=spin_throw;scale=0.85;particle=ELECTRIC_SPARK;hitRadius=1.1;hitInterval=10;onHitSkill=NPS_BinaryBarrage_SlashHit} @self
+    - mxSkill{skill=NPS_BinaryBarrage_SlashHit;delay=4} @mxEntitiesInRadius{r=7.5;cond=isLiving}
+
+NPS_BinaryBarrage_SlashHit:
+  Skills:
+    - sound{s=neo_prism_shuriken:skill.barrage.impact;v=0.85;p=1.12}
+    - mxVfx{model=nps_vfx_x_slash;anim=x_slash_pop;duration=7;scale=1.05;up=0.9;faceCaster=true;fallbackParticle=END_ROD}
+    - mxDamage{amount=15+<caster.level|1>*1.0;element=VOID;preventImmunity=true;critChance=0.22;critMultiplier=1.6}
+    - mxVelocity{excludeCaster=true;mode=AWAY;x=0.72;y=0.3;maxSpeed=1.5}
+    - mxParticle{p=END_ROD;a=10;hs=0.5;vs=0.5;s=0.06}

@@ -1,0 +1,38 @@
+NeoPrismShuriken:
+  Id: NETHERITE_SWORD
+  Display: "&b&lNeo Prism Shuriken &8[&d&lCyber&8]"
+  Model: 14510
+  ItemModel: "neo_prism_shuriken:neo_prism_shuriken"
+  Lore:
+    - "&8Cyber-Corruption Assassin Class"
+    - ""
+    - "&d&lPASSIVE &7— &fGlitch Counter"
+    - "&72 orbiting sentinels shatter attackers on hit."
+    - "&b&lLMB &7— &fCyber Ricochet &8(3-Bounce Shuriken)"
+    - "&d&lRMB &7— &fCyber Tether &8(Lotus Pull & Slash)"
+    - "&3&lSHIFT+RMB &7— &fCyber Vortex Cross &8(4-Rail Pull)"
+    - "&5&lSHIFT+LMB &7— &fSystem Collapse &8(4-Phase Ultimate)"
+    - "&b&lDOUBLE SHIFT &7— &fPlasma Updraft &8(Launch & Wings)"
+    - "&d&lHOLD SHIFT &7— &fBinary Barrage &8(360° Shuriken Nova)"
+  Options:
+    Unbreakable: true
+    HideFlags: true
+  Attributes:
+    MainHand:
+      AttackDamage: 8
+      AttackSpeed: 1.8
+
+NeoPrismShuriken_NoCool:
+  Id: NETHERITE_SWORD
+  Display: "&b&lNeo Prism Shuriken &8(&eNo Cooldown&8)"
+  Model: 14511
+  ItemModel: "neo_prism_shuriken:neo_prism_shuriken"
+  Lore:
+    - "&eShowcase / QA variant without cooldowns."
+  Options:
+    Unbreakable: true
+    HideFlags: true
+  Attributes:
+    MainHand:
+      AttackDamage: 8
+      AttackSpeed: 1.8

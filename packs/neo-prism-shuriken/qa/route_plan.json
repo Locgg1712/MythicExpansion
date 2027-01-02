@@ -1,0 +1,259 @@
+{
+  "version": 3,
+  "mode": "read_only_plan",
+  "snapshot": null,
+  "task": "full",
+  "asset": "weapon",
+  "target": "bettermodel",
+  "use": "unknown",
+  "animated": false,
+  "providers_used": [],
+  "blocked_providers": [
+    "rebuild"
+  ],
+  "notes": [],
+  "tools": {
+    "live_calls_tested": false,
+    "inventory": "unknown",
+    "status": "inspect_host",
+    "server": null,
+    "tied_servers": [],
+    "operations": {},
+    "unresolved": [
+      "bbmodel_create",
+      "bbmodel_info",
+      "bbmodel_outline",
+      "bbmodel_list_textures",
+      "bbmodel_list_animations",
+      "bbmodel_get_node",
+      "bbmodel_edit",
+      "bbmodel_render",
+      "bbmodel_add_texture",
+      "bbmodel_validate",
+      "bbmodel_contact_sheet"
+    ],
+    "duplicates": [],
+    "fallback_aliases": {
+      "other_headless": [],
+      "blockbench_gui_or_unknown": [],
+      "studio": []
+    },
+    "images": {
+      "status": "inspect_host",
+      "preferred": "Nano Banana 3",
+      "candidates": [],
+      "alternatives_not_selected": [],
+      "explicit": false,
+      "selected": null
+    }
+  },
+  "stages": [
+    {
+      "step": "direction",
+      "owner": "minecraft-rpg-3d-modeling",
+      "guide": "builtin",
+      "review": null,
+      "output": "Silhouette, scale, palette and negative space.",
+      "tools": [],
+      "read_only": true
+    },
+    {
+      "step": "reference",
+      "owner": "minecraft-rpg-3d-modeling",
+      "guide": "builtin",
+      "review": null,
+      "output": "Record source rights, dimensions, alignment and uncertain areas.",
+      "tools": [],
+      "read_only": true
+    },
+    {
+      "step": "start",
+      "owner": "minecraft-rpg-3d-modeling",
+      "guide": "builtin",
+      "review": null,
+      "output": "Keep original intact. Open a new working copy only when needed.",
+      "tools": [
+        "bbmodel_create"
+      ],
+      "read_only": false
+    },
+    {
+      "step": "inventory",
+      "owner": "minecraft-rpg-3d-modeling",
+      "guide": "builtin",
+      "review": null,
+      "output": "Path, format, revision, UUIDs, atlas and clip names.",
+      "tools": [
+        "bbmodel_info",
+        "bbmodel_outline",
+        "bbmodel_list_textures",
+        "bbmodel_list_animations"
+      ],
+      "read_only": true
+    },
+    {
+      "step": "geometry",
+      "owner": "minecraft-rpg-3d-modeling",
+      "guide": "builtin",
+      "review": null,
+      "output": "Editable geometry, pivots and clay render at matched angles.",
+      "tools": [
+        "bbmodel_get_node",
+        "bbmodel_edit",
+        "bbmodel_render"
+      ],
+      "read_only": false
+    },
+    {
+      "step": "seams",
+      "owner": "minecraft-rpg-3d-modeling",
+      "guide": "builtin",
+      "review": null,
+      "output": "Compare overlays and inspect gaps from front, side and back.",
+      "tools": [],
+      "read_only": true
+    },
+    {
+      "step": "uv",
+      "owner": "minecraft-rpg-3d-modeling",
+      "guide": "builtin",
+      "review": null,
+      "output": "UV map, texel density, island boundaries and protected pixels.",
+      "tools": [
+        "bbmodel_get_node"
+      ],
+      "read_only": true
+    },
+    {
+      "step": "image",
+      "owner": "minecraft-rpg-3d-modeling",
+      "guide": "builtin",
+      "review": null,
+      "output": "Use approved image provider. Save swatches, prompts and source attribution separately.",
+      "tools": [],
+      "read_only": false
+    },
+    {
+      "step": "texture",
+      "owner": "minecraft-rpg-3d-modeling",
+      "guide": "builtin",
+      "review": null,
+      "output": "Fit the atlas to the actual face UVs. Check alpha, orientation and seams.",
+      "tools": [
+        "bbmodel_add_texture",
+        "bbmodel_edit"
+      ],
+      "read_only": false
+    },
+    {
+      "step": "grip",
+      "owner": "minecraft-rpg-3d-modeling",
+      "guide": "builtin",
+      "review": null,
+      "output": "Hand placement, blade profile and display slots.",
+      "tools": [
+        "bbmodel_render"
+      ],
+      "read_only": true
+    },
+    {
+      "step": "qa",
+      "owner": "minecraft-rpg-3d-modeling",
+      "guide": "builtin",
+      "review": null,
+      "output": "Errors, UV and visual checks on the final revision.",
+      "tools": [
+        "bbmodel_validate",
+        "bbmodel_contact_sheet"
+      ],
+      "read_only": true
+    },
+    {
+      "step": "handoff",
+      "owner": "mc-classpack-recreation",
+      "guide": "builtin",
+      "review": null,
+      "output": "Freeze the accepted revision. Carry source, PNGs, pivot/clip/event map and QA.",
+      "tools": [],
+      "read_only": true
+    },
+    {
+      "step": "export",
+      "owner": "mc-classpack-recreation",
+      "guide": "builtin",
+      "review": null,
+      "output": "Prepare bettermodel artifacts from the same snapshot. Check runtime compatibility.",
+      "tools": [],
+      "read_only": false
+    },
+    {
+      "step": "gameplay",
+      "owner": "mc-classpack-recreation",
+      "guide": "builtin",
+      "review": null,
+      "output": "Events, targets, cooldowns and mechanics.",
+      "tools": [],
+      "read_only": false
+    },
+    {
+      "step": "pack_qa",
+      "owner": "mc-classpack-recreation",
+      "guide": "builtin",
+      "review": null,
+      "output": "Check IDs, paths, dependencies, version, trigger timing and separate runtime status.",
+      "tools": [],
+      "read_only": true
+    }
+  ],
+  "discovery": {
+    "roots": [
+      "/home/antigravity/Locgg1712/MythicExpansion/.agents/skills",
+      "/home/antigravity/.agents/skills"
+    ],
+    "providers": {
+      "jason": {
+        "repo": "jasonjgardner/blockbench-mcp-project",
+        "found": 0,
+        "known": 15
+      },
+      "midday": {
+        "repo": "midday34/blockbench-skills",
+        "found": 0,
+        "known": 9
+      },
+      "mythic": {
+        "repo": "midday34/mythic-skills",
+        "found": 0,
+        "known": 9
+      },
+      "artist": {
+        "repo": "ChoRym227/blockbench-texture-artist",
+        "found": 0,
+        "known": 1
+      },
+      "export": {
+        "repo": "DarkSack/minecraft-models-skill",
+        "found": 0,
+        "known": 1
+      },
+      "art": {
+        "repo": "taopeiran/mc-blockbench-art-skill",
+        "found": 0,
+        "known": 2
+      },
+      "import": {
+        "repo": "NPJigaK/minecraft-modeling-skill",
+        "found": 0,
+        "known": 1
+      },
+      "rebuild": {
+        "repo": "1251639747jm-ctrl/blockbench-codex-skills",
+        "found": 0,
+        "known": 4
+      }
+    },
+    "found": 0,
+    "sources": {},
+    "conflicts": []
+  }
+}

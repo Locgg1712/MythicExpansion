@@ -1,0 +1,113 @@
+# MythicExpansion RPG Class Weapon Definitions — Neo Prism Shuriken
+# Zero-Premium Stack: Paper/Folia 26.x + MythicMobs Free 5.14.0 + BetterModel 3.10+ + MythicExpansion 3.4.0
+
+weapons:
+  NeoPrismShuriken:
+    displayName: "&b&lNeo Prism Shuriken &8[&d&lCyber&8]"
+    fallbackMaterial: NETHERITE_SWORD
+    mythicItems:
+      - NeoPrismShuriken
+    itemsAdderItems:
+      - neo_prism_shuriken:neo_prism_shuriken
+    forms:
+      - DEFAULT
+    defaultForm: DEFAULT
+    formVariable: nps_form
+    formItemModels:
+      DEFAULT: neo_prism_shuriken:neo_prism_shuriken
+    formItemsAdderIds:
+      DEFAULT: neo_prism_shuriken:neo_prism_shuriken
+    doubleShiftWindowMillis: 350
+    holdShiftTicks: 18
+    noCooldown: false
+    actionBar: true
+    passive:
+      id: nps_glitch_counter
+      skill: NPS_GlitchCounter_Passive
+      durationTicks: 180
+    triggers:
+      LEFT_CLICK:
+        skill: NPS_CyberRicochet
+        cooldown: 0.55
+        displayName: "Cyber Ricochet"
+        cancelInteract: true
+      RIGHT_CLICK:
+        skill: NPS_CyberTether
+        cooldown: 6.0
+        displayName: "Cyber Tether"
+        cancelInteract: true
+      SHIFT_RIGHT_CLICK:
+        skill: NPS_CyberVortexCross
+        cooldown: 9.0
+        displayName: "Cyber Vortex Cross"
+        cancelInteract: true
+      SHIFT_LEFT_CLICK:
+        skill: NPS_SystemCollapse
+        cooldown: 22.0
+        displayName: "System Collapse"
+        cancelInteract: true
+      DOUBLE_SHIFT:
+        skill: NPS_PlasmaUpdraft
+        cooldown: 8.0
+        displayName: "Plasma Updraft"
+        cancelInteract: false
+      HOLD_SHIFT:
+        skill: NPS_BinaryBarrage
+        cooldown: 12.0
+        displayName: "Binary Barrage"
+        cancelInteract: false
+
+  NeoPrismShuriken_NoCool:
+    displayName: "&b&lNeo Prism Shuriken &8(&eNo Cooldown Test&8)"
+    fallbackMaterial: NETHERITE_SWORD
+    mythicItems:
+      - NeoPrismShuriken_NoCool
+    itemsAdderItems:
+      - neo_prism_shuriken:neo_prism_shuriken_nocool
+    forms:
+      - DEFAULT
+    defaultForm: DEFAULT
+    formVariable: nps_form
+    formItemModels:
+      DEFAULT: neo_prism_shuriken:neo_prism_shuriken
+    formItemsAdderIds:
+      DEFAULT: neo_prism_shuriken:neo_prism_shuriken
+    doubleShiftWindowMillis: 350
+    holdShiftTicks: 18
+    noCooldown: true
+    actionBar: true
+    passive:
+      id: nps_glitch_counter
+      skill: NPS_GlitchCounter_Passive
+      durationTicks: 180
+    triggers:
+      LEFT_CLICK:
+        skill: NPS_CyberRicochet
+        cooldown: 0.0
+        displayName: "Cyber Ricochet"
+        cancelInteract: true
+      RIGHT_CLICK:
+        skill: NPS_CyberTether
+        cooldown: 0.0
+        displayName: "Cyber Tether"
+        cancelInteract: true
+      SHIFT_RIGHT_CLICK:
+        skill: NPS_CyberVortexCross
+        cooldown: 0.0
+        displayName: "Cyber Vortex Cross"
+        cancelInteract: true
+      SHIFT_LEFT_CLICK:
+        skill: NPS_SystemCollapse
+        cooldown: 0.0
+        displayName: "System Collapse"
+        cancelInteract: true
+      DOUBLE_SHIFT:
+        skill: NPS_PlasmaUpdraft
+        cooldown: 0.0
+        displayName: "Plasma Updraft"
+        cancelInteract: false
+      HOLD_SHIFT:
+        skill: NPS_BinaryBarrage
+        cooldown: 0.0
+        displayName: "Binary Barrage"
+        cancelInteract: false

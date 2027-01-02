@@ -1,0 +1,31 @@
+{
+  "schema": 3,
+  "id": "neo_prism_shuriken:neo_prism_shuriken",
+  "name": "Neo Prism Shuriken",
+  "version": "1.0.0",
+  "source_model": "models/neo_prism_shuriken.bbmodel",
+  "source_sha256": "72f20d9525be2d1505516aed052ab1782912372dc2c52563c2857d1fba8462f8",
+  "native_export": "models/neo_prism_shuriken_native.json",
+  "material": "NETHERITE_SWORD",
+  "preset": "shuriken",
+  "minecraft_target": "1.21.4+ / 26.x",
+  "pack_format_range": [
+    46,
+    98
+  ],
+  "light_emission_elements": 26,
+  "vfx_models": {
+    "nps_vfx_collapse_domain.bbmodel": "4276380691d8e469ac5d8de816b3ea7071b22e05738f5ab49afbe051bf6c439f",
+    "nps_vfx_glitch_spikes.bbmodel": "9b32b7c945094a51e5ff4b496464ddb78310d012eee4068c3b461fadbe241dd0",
+    "nps_vfx_ground_crack.bbmodel": "5fe2c0fe16fbfe2499ed5333a5f022723c9b40fd21f925d3ff00e8b1e3667efd",
+    "nps_vfx_lotus_tether.bbmodel": "45a8748c525a543dd759837d3284bed67f9a65cd73a88f7060bfbaab33ab8e3f",
+    "nps_vfx_orbiter.bbmodel": "4118a5df5fb2c0ab50b8ae4022d3e33a0834c0c35bb88c2ce9353a71097f0a00",
+    "nps_vfx_plasma_wings.bbmodel": "508c62633bf5696f0f47b41f47b57e7a289da1bb93a232d37db8466f308b84ef",
+    "nps_vfx_shuriken_proj.bbmodel": "15952b6fe6b03e3de76d04f24c6965eac5202a75a04efe4a8c076b344f145c5e",
+    "nps_vfx_updraft_vortex.bbmodel": "afb29f44f8583310141afa20bca4e0507a6e806b0ea1396622a67358399582f7",
+    "nps_vfx_vortex_cross.bbmodel": "a26525fc412947dd191b9f12c9a77f03d02d40c948d265c66016d9334fd1147a",
+    "nps_vfx_x_slash.bbmodel": "1ccca11ff29f89e94499cf3e2ba67b682ebb1d419f665817e7f84e9539fc797e"
+  },
+  "resourcepack_zip": "resourcepack-final.zip",
+  "itemsadder_zip": "ItemsAdder.zip"
+}

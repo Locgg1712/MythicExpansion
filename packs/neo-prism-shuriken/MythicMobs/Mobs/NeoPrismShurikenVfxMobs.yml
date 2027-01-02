@@ -1,0 +1,41 @@
+NPS_VFX_Anchor_Tether:
+  Type: ARMOR_STAND
+  Display: ""
+  Options:
+    Invisible: true
+    Invulnerable: true
+    HasGravity: false
+    Marker: true
+    Silent: true
+    Despawn: true
+  Skills:
+    - mxVfx{model=nps_vfx_lotus_tether;anim=tether_loop;duration=55;scale=1.0;follow=false} @self ~onSpawn
+    - remove{delay=60} @self ~onSpawn
+
+NPS_VFX_Anchor_VortexCross:
+  Type: ARMOR_STAND
+  Display: ""
+  Options:
+    Invisible: true
+    Invulnerable: true
+    HasGravity: false
+    Marker: true
+    Silent: true
+    Despawn: true
+  Skills:
+    - mxVfx{model=nps_vfx_vortex_cross;anim=cross_expand;duration=30;scale=1.0;follow=false} @self ~onSpawn
+    - remove{delay=35} @self ~onSpawn
+
+NPS_VFX_Anchor_Collapse:
+  Type: ARMOR_STAND
+  Display: ""
+  Options:
+    Invisible: true
+    Invulnerable: true
+    HasGravity: false
+    Marker: true
+    Silent: true
+    Despawn: true
+  Skills:
+    - mxVfx{model=nps_vfx_collapse_domain;anim=collapse_full;duration=76;scale=1.0;follow=false} @self ~onSpawn
+    - remove{delay=82} @self ~onSpawn

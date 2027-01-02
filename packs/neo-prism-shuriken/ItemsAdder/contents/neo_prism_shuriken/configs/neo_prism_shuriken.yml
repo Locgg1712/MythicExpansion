@@ -1,0 +1,17 @@
+info:
+  namespace: neo_prism_shuriken
+items:
+  neo_prism_shuriken:
+    display_name: "&b&lNeo Prism Shuriken &8[&d&lCyber&8]"
+    permission: neo_prism_shuriken.use
+    resource:
+      material: NETHERITE_SWORD
+      generate: false
+      model_path: item/neo_prism_shuriken
+  neo_prism_shuriken_nocool:
+    display_name: "&b&lNeo Prism Shuriken &8(&eNo Cooldown&8)"
+    permission: neo_prism_shuriken.admin
+    resource:
+      material: NETHERITE_SWORD
+      generate: false
+      model_path: item/neo_prism_shuriken

@@ -166,3 +166,9 @@ Gradle tạo `build/libs/MythicExpansion-3.4.0-mc.26.x.jar`. Khi đẩy tag phi�
 - [Administrator Guide](docs/ADMIN_GUIDE.md)
 - [Developer Guide](docs/DEVELOPER_GUIDE.md)
 - Ví dụ YAML: `examples/mobs/`, `examples/skills/`, `examples/items/`, `examples/drops/`, `examples/conditions/`, `examples/menus/`, `examples/dialogs/`, `examples/cinematics/`
+
+---
+
+## Giấy phép
+
+Dự án được phát hành theo [giấy phép MIT](LICENSE).

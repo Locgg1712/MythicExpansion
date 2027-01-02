@@ -116,33 +116,33 @@ Revenant_DarkRush:
     - mxVfx{model=revenant_vfx_dark_rush;anim=rush_wave;duration=17;scale=1.05;forward=0.8;up=0.0;glow=true;glowColor=#C840F5;fallbackParticle=PORTAL} @self
     - sound{s=revenant:skill.rush.slash;v=1.0;p=0.96} @self
     - delay 2
-    # Hit pulse 1 @ tick 4 (tracks advancing caster + claw wave!)
-    - particles{p=squid_ink;a=16;hS=1.3;vS=0.9;speed=0.04} @forward{f=1.8}
-    - particles{p=witch;a=12;hS=1.5;vS=0.8;speed=0.08} @forward{f=1.8}
-    - mxSkill{skill=Revenant_DarkRush_Pulse1;origin=CASTER;forward=1.8;horizontal=true} @self
+    # Hit pulse 1 @ tick 4 (tracks advancing caster + claw wave across z=2.0..7.5!)
+    - particles{p=squid_ink;a=16;hS=1.3;vS=0.9;speed=0.04} @forward{f=0.6}
+    - particles{p=witch;a=12;hS=1.5;vS=0.8;speed=0.08} @forward{f=0.6}
+    - mxSkill{skill=Revenant_DarkRush_Pulse1;origin=CASTER;forward=0.6;horizontal=true} @self
     - sound{s=revenant:skill.rush.impact;v=0.85;p=0.95} @self
     - delay 3
     # Hit pulse 2 @ tick 7
-    - particles{p=squid_ink;a=16;hS=1.4;vS=0.9;speed=0.04} @forward{f=2.4}
-    - particles{p=witch;a=14;hS=1.6;vS=0.8;speed=0.08} @forward{f=2.4}
-    - mxSkill{skill=Revenant_DarkRush_Pulse2;origin=CASTER;forward=2.4;horizontal=true} @self
+    - particles{p=squid_ink;a=16;hS=1.4;vS=0.9;speed=0.04} @forward{f=1.8}
+    - particles{p=witch;a=14;hS=1.6;vS=0.8;speed=0.08} @forward{f=1.8}
+    - mxSkill{skill=Revenant_DarkRush_Pulse2;origin=CASTER;forward=1.8;horizontal=true} @self
     - sound{s=revenant:skill.rush.impact;v=0.85;p=1.02} @self
     - delay 3
     # Hit pulse 3 @ tick 10
-    - particles{p=squid_ink;a=18;hS=1.6;vS=1.0;speed=0.05} @forward{f=3.0}
-    - particles{p=witch;a=16;hS=1.8;vS=0.8;speed=0.09} @forward{f=3.0}
-    - particles{p=dust;color=#D91EFF;size=1.3;a=18;hS=2.4;vS=0.4;speed=0.04} @forward{f=3.0}
-    - mxSkill{skill=Revenant_DarkRush_Pulse3;origin=CASTER;forward=3.0;horizontal=true} @self
+    - particles{p=squid_ink;a=18;hS=1.6;vS=1.0;speed=0.05} @forward{f=2.8}
+    - particles{p=witch;a=16;hS=1.8;vS=0.8;speed=0.09} @forward{f=2.8}
+    - particles{p=dust;color=#D91EFF;size=1.3;a=18;hS=2.4;vS=0.4;speed=0.04} @forward{f=2.8}
+    - mxSkill{skill=Revenant_DarkRush_Pulse3;origin=CASTER;forward=2.8;horizontal=true} @self
     - sound{s=revenant:skill.rush.impact;v=0.85;p=1.10} @self
-    - particles{p=smoke;a=26;hS=1.8;vS=1.0;speed=0.06} @forward{f=3.0}
+    - particles{p=smoke;a=26;hS=1.8;vS=1.0;speed=0.06} @forward{f=2.8}
 
 Revenant_DarkRush_Pulse1:
   Skills:
-    - mxDamage{amount="14+<caster.level|1>*0.9";element=VOID;preventImmunity=true;critChance=0.22;critMultiplier=1.70} @mxEntitiesInRadius{r=2.8;cond="isLiving&&!isCaster"}
+    - mxDamage{amount="14+<caster.level|1>*0.9";element=VOID;preventImmunity=true;critChance=0.22;critMultiplier=1.70} @mxEntitiesInRadius{r=3.2;cond="isLiving&&!isCaster"}
 
 Revenant_DarkRush_Pulse2:
   Skills:
-    - mxDamage{amount="16+<caster.level|1>*0.9";element=VOID;preventImmunity=true;critChance=0.22;critMultiplier=1.70} @mxEntitiesInRadius{r=3.0;cond="isLiving&&!isCaster"}
+    - mxDamage{amount="16+<caster.level|1>*0.9";element=VOID;preventImmunity=true;critChance=0.22;critMultiplier=1.70} @mxEntitiesInRadius{r=3.2;cond="isLiving&&!isCaster"}
 
 Revenant_DarkRush_Pulse3:
   Skills:

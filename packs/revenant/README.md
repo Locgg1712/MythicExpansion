@@ -45,9 +45,9 @@ No dependency on ModelEngine, MythicMobs Premium, MMOItems, or MythicLib.
 | --- | --- | --- | --- | --- | --- |
 | `LMB` (Hit 1–2) | `Revenant_ShadowSlash` (`Hit1` / `Hit2`) | `0.40s` | `0–1t` / `2t` | `3t` (`0.15s`) | `9t` (`0.45s`) |
 | `LMB` (Hit 3) | `Revenant_ShadowSlash_Hit3` (150% dmg) | `0.40s` | `0–2t` / `3t` | `4t` (`0.20s`) | `12t` (`0.60s`) |
-| `RMB` | `Revenant_DarkRush` | `4.5s` | `0–2t` / `3t` | `4t, 7t, 10t` (`f=2.5, 5.5, 8.5`) | `17t` (`0.85s`) |
-| `Shift+LMB` | `Revenant_ShadowBlade` | `7.0s` | `0–2t` / `3t` | `3t, 6t, 9t, 12t, 15t` | `20t` (`1.00s`) |
-| `Shift+RMB` | `Revenant_AbyssCataclysm` | `18.0s` | hover `0–8t` / throw `8–11t` | spear `11t` · dome `15t` · burst `20t` | `48t` (`2.40s`) |
+| `RMB` | `Revenant_DarkRush` | `4.5s` | `0–2t` / `3t` | `4t, 7t, 10t` (`f=0.6, 1.8, 2.8`, rolling wave `z=2.0..9.5`) | `17t` (`0.85s`) |
+| `Shift+LMB` | `Revenant_ShadowBlade` | `7.0s` | `0–2t` / `3t` | `3t, 6t, 9t, 12t, 15t` (`f=4.2`, `r=3.6`) | `20t` (`1.00s`) |
+| `Shift+RMB` | `Revenant_AbyssCataclysm` | `18.0s` | hover `0–8t` / throw `8–11t` | spear `11t` · dome `15t` · burst `20t` (`f=4.5`) | `48t` (`2.40s`) |
 
 Reduced-effects profile: `Revenant_AbyssCataclysm_Reduced` (preserves exact damage ticks and hitbox radii while trimming secondary bursts).
 
@@ -98,17 +98,22 @@ Then reload:
   - `blockbench-texture-artist/scripts/check_z_fighting.py --hz 0` (legacy 4.10 export): `revenant_spear` **`coplanar=0, opposing_contact=0, near_parallel=1`**; `abyssal_entity` **`coplanar=0, near_parallel=2, opposing_contact=2`**
   - `bbmodel_studio.py validate-pack dist/r03 --profile class --mc 1.21.4`: **`errors: [], warnings: []`**
   - `mythic-validation/scripts/audit.py dist/r03/MythicMobs --review`: **`0 errors, 0 warnings`**
+  - YAML/asset cross-reference audit (25 skills, 0 `mx.param`, 0 spaces in `cond=`, all models/sounds verified, `dist/r03` synced): **PASS**
   - Gradle `./gradlew test --no-daemon`: **BUILD SUCCESSFUL**
 - **Blind Visual QA (2 independent read-only critics, lower score governs):**
   - Round 1 (v2/v3): Critic #1 **Readability 4/10, Art 4/10** · Critic #2 **Readability 1/10, Art 1/10** → Lower: **1/10 · 1/10**
   - Round 2 (v5): Critic #1 **Readability 5/10, Art 5/10** · Critic #2 **Readability 4/10, Art 4/10** → Lower: **4/10 · 4/10**
   - Round 3 (v6 / `dist/r03`): Critic #1 **Readability 7/10, Art 7/10** · Critic #2 **Readability 6/10, Art 7/10** → Lower: **Readability `6/10` (≥ 6 ✅), Art `7/10` (≥ 7 ✅)**
-  - *Known minor polish opportunities (non-blocking):* `vfx_giant_spear @ 2.40s` end-frame scale/auto-zoom separation between shock ring (`y=1.4`) and shrunk spear (`y=-2.0`), `vfx_shadow_blade @ 0.45/0.60s` edge-on single-plane beam, adding extra volume/distinction to `slash_heavy` vs `slash_lr`, and adding brighter inner smoke fill on `dark_rush` for night contrast.
-- **Headless Paper 26.3 Runtime Test (`mc-test-server`, `dist/r03`):**
-  - `mm reload`: 0 warnings, 0 errors (0 `mx.param` warnings)
-  - `bm reload`: compiled `BetterModel/build.zip` (`874K`) on `V26_R3`
-  - `mx validate`: `Scanned 6 YAML file(s), 0 skill(s), 2 weapon(s): 0 error(s), 0 warning(s).`
-  - `mx weapon list`: `RevenantSpear` & `RevenantSpear_NoCool` registered
-  - `mm mobs spawn RevenantLord 1 world,0,-60,0`: spawned cleanly with 0 exceptions
+- **Headless Paper 26.3 Runtime & Combat Telemetry (`mc-test-server`, iterations `iter1` → `iter5`):**
+  - `iter1` (baseline): caught 4 real bugs — MythicMobs 5.14.0 encodes spaces inside `cond="..."` as `<&sp>` (causing `0` targets on all `@mxEntitiesInRadius`/`@mxBound`), `Hit3` combo reset re-triggering `Hit1` in the same cast, missing `preventImmunity=true` on rapid multi-hits, and sibling `mxOrigin` not carrying forward across lines.
+  - `iter5_final` (after fixes — **0 WARN / 0 ERROR**):
+    - `mx validate`: `Scanned 7 YAML file(s), 0 skill(s), 2 weapon(s): 0 error(s), 0 warning(s).`
+    - `bm reload`: compiled `BetterModel/build.zip` (`874K`) on `V26_R3`
+    - **Shadow Slash:** combo loops cleanly `0 → 1 → 2 → 0 → 1` (`maxActiveTrackers=2`); hits `z=1.5..5.0`, misses `rear_z-2.0` and `z=6.8/9.0`.
+    - **Dark Rush:** caster dashes `0 → 4.31b`; rolling claw-wave pulses (`t=6/9/12`, `nd=0`) sweep continuously across `z=2.0..6.5 → 3.5..8.0 → 5.0..9.5`, missing `rear_z-1.5` and `z=11.5/13.5`.
+    - **Shadow Blade:** `abyssal_entity @ dz=1.8`, `revenant_vfx_shadow_blade @ dz=4.2`; exact `5` hits (`t=5, 8, 11, 14, 17`, `nd=0`) across all 7 forward cluster dummies (`z=1.5..7.5`), `0.0` dmg on `rear_z-2.5` and `far_z9.5`.
+    - **Abyss Cataclysm** (& `_Reduced`): `abyssal_entity` + `revenant_vfx_giant_spear` + `cataclysm_dome` aligned at `(dy=0.0, dz=4.5)`; `SLOWNESS` (`70t`) on `z=1.5..10.5`; concentric rings `90.6–130.7` (core) → `46.1` (mid) → `18.7` (vortex) → `0.0` (`rear_z-8.0`, `z=16.0/18.5`); **`8/8` kills** on 20 HP husks; cloud burst + lingering ground dust at `t=28`.
+    - **RevenantLord:** spawns cleanly with active `abyssal_entity` tracker.
 - **Unverified (environment limit):**
-  - No live graphical Minecraft client session exists inside this headless Linux VM; real in-game FOV, hand alignment, lightmap 0–15, shader/bloom/mipmap bleeding, emissive rendering, dynamic Z-fighting, hit-flash/knockback sync, and live player audio mix still require a quick smoke test on a desktop Minecraft 26.3 / 1.21.4+ client.
+  - No live graphical Minecraft client session exists inside this headless Linux VM; real in-game FOV, hand alignment, lightmap 0–15, shader/bloom/mipmap bleeding, emissive rendering, dynamic Z-fighting, hit-flash/knockback feel, and live player audio mix still require a quick smoke test on a desktop Minecraft 26.3 / 1.21.4+ client.
+

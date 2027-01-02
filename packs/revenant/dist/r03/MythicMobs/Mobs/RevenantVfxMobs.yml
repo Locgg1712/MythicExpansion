@@ -1,0 +1,22 @@
+# Bonus Boss Showcase — Lord of the Abyss (BetterModel + MythicMobs Free + MythicExpansion)
+# Copy into plugins/MythicMobs/Mobs/RevenantVfxMobs.yml
+
+RevenantLord:
+  Type: WITHER_SKELETON
+  Display: '&5&lLord of the Abyss &8[&dBoss&8]'
+  Health: 520
+  Damage: 15
+  Options:
+    MovementSpeed: 0.28
+    KnockbackResistance: 0.85
+    PreventOtherDrops: true
+    FollowRange: 32
+  Skills:
+    - mxVfx{model=abyssal_entity;anim=idle;duration=600;scale=1.1;follow=true;glow=true;glowColor=#7B42BC} @self ~onSpawn
+    - mxSkill{skill=Revenant_ShadowSlash_Hit3} @target ~onTimer:80
+    - mxSkill{skill=Revenant_DarkRush} @target ~onTimer:130
+    - mxSkill{skill=Revenant_ShadowBlade} @target ~onTimer:180
+    - mxSkill{skill=Revenant_AbyssCataclysm} @self ~onDamaged =50%
+    - mxBossPhase{phase=ABYSS_ASCENDED;threshold=0.5} @self ~onDamaged <50%
+  Drops:
+    - mxDrop{item=RevenantSpear;amount="1";chance=0.35}

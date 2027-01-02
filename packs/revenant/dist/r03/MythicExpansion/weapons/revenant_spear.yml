@@ -1,0 +1,88 @@
+# MythicExpansion RPG Class Weapon Definitions — Revenant Class Pack 04
+# Copy into plugins/MythicExpansion/weapons/revenant_spear.yml
+# Zero dependency on MythicMobs Premium, ModelEngine, MMOItems, or MythicLib.
+
+weapons:
+  RevenantSpear:
+    displayName: "&5&lRevenant Spear &7[&dAbyssal Pact&7]"
+    fallbackMaterial: NETHERITE_SWORD
+    mythicItems:
+      - RevenantSpear
+      - LOSTASSETS_Revenant_Spear
+    itemsAdderItems:
+      - revenant:revenant_spear
+    forms:
+      - ABYSS
+    defaultForm: ABYSS
+    formVariable: revenant_form
+    formItemModels:
+      ABYSS: revenant:revenant_spear
+    formItemsAdderIds:
+      ABYSS: revenant:revenant_spear
+    doubleShiftWindowMillis: 350
+    holdShiftTicks: 20
+    noCooldown: false
+    actionBar: true
+    triggers:
+      LEFT_CLICK:
+        skill: Revenant_ShadowSlash
+        cooldown: 0.40
+        displayName: "Shadow Slash"
+        cancelInteract: true
+      RIGHT_CLICK:
+        skill: Revenant_DarkRush
+        cooldown: 4.5
+        displayName: "Dark Rush"
+        cancelInteract: true
+      SHIFT_LEFT_CLICK:
+        skill: Revenant_ShadowBlade
+        cooldown: 7.0
+        displayName: "Shadow Blade"
+        cancelInteract: true
+      SHIFT_RIGHT_CLICK:
+        skill: Revenant_AbyssCataclysm
+        cooldown: 18.0
+        displayName: "Abyss Cataclysm"
+        cancelInteract: true
+
+  RevenantSpear_NoCool:
+    displayName: "&5&lRevenant Spear &8(&eNo Cooldown Test&8)"
+    fallbackMaterial: NETHERITE_SWORD
+    mythicItems:
+      - RevenantSpear_NoCool
+      - LOSTASSETS_Revenant_Spear_nocool
+    itemsAdderItems:
+      - revenant:revenant_spear_nocool
+    forms:
+      - ABYSS
+    defaultForm: ABYSS
+    formVariable: revenant_form
+    formItemModels:
+      ABYSS: revenant:revenant_spear
+    formItemsAdderIds:
+      ABYSS: revenant:revenant_spear
+    doubleShiftWindowMillis: 350
+    holdShiftTicks: 20
+    noCooldown: true
+    actionBar: true
+    triggers:
+      LEFT_CLICK:
+        skill: Revenant_ShadowSlash
+        cooldown: 0.0
+        displayName: "Shadow Slash"
+        cancelInteract: true
+      RIGHT_CLICK:
+        skill: Revenant_DarkRush
+        cooldown: 0.0
+        displayName: "Dark Rush"
+        cancelInteract: true
+      SHIFT_LEFT_CLICK:
+        skill: Revenant_ShadowBlade
+        cooldown: 0.0
+        displayName: "Shadow Blade"
+        cancelInteract: true
+      SHIFT_RIGHT_CLICK:
+        skill: Revenant_AbyssCataclysm
+        cooldown: 0.0
+        displayName: "Abyss Cataclysm"
+        cancelInteract: true

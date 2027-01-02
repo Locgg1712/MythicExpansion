@@ -1,0 +1,41 @@
+# MythicMobs Free Items — Revenant Class Pack 04
+# Copy into plugins/MythicMobs/Items/RevenantItems.yml
+# Works with Vanilla Paper 1.21.4+/26.3 resource pack (item_model) OR ItemsAdder 4.x.
+
+RevenantSpear:
+  Id: NETHERITE_SWORD
+  Display: '&5&lRevenant Spear &7[&dAbyssal Pact&7]'
+  Lore:
+    - '&7A crystal-forged spear bound to an ancient Lord of the Abyss.'
+    - '&8'
+    - '&d✦ Shadow Slash &8(LMB · 3-Hit)&7: Crescent sweeps; 3rd hit summons Entity (150%)'
+    - '&5✦ Dark Rush &8(RMB)&7: Abyssal entity rushes forward with claw waves'
+    - '&d✦ Shadow Blade &8(Shift+LMB)&7: Entity slashes 5x inside a 3D vortex cage'
+    - '&5✦ Abyss Cataclysm &8(Shift+RMB)&7: Sky Lord hurls giant spear into a Void Dome'
+  Options:
+    ItemModel: revenant:revenant_spear
+    Unbreakable: true
+    HideFlags: true
+  Attributes:
+    MainHand:
+      Damage: 11
+      AttackSpeed: -2.2
+  MythicExpansion:
+    Attributes:
+      MainHand:
+        MovementSpeed: "0.03 MULTIPLY"
+
+RevenantSpear_NoCool:
+  Id: NETHERITE_SWORD
+  Display: '&5&lRevenant Spear &8(&eNo Cooldown Test&8)'
+  Lore:
+    - '&eNo-cooldown showcase version for testing all 4 Revenant skills.'
+    - '&dLMB&7 Shadow Slash · &5RMB&7 Dark Rush · &dShift+LMB&7 Shadow Blade · &5Shift+RMB&7 Abyss Cataclysm'
+  Options:
+    ItemModel: revenant:revenant_spear
+    Unbreakable: true
+    HideFlags: true
+  Attributes:
+    MainHand:
+      Damage: 12
+      AttackSpeed: -2.0

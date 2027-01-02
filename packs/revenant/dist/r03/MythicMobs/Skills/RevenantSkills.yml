@@ -1,0 +1,195 @@
+# ==============================================================================
+# Revenant Class Pack 04 — MythicMobs Free + MythicExpansion + BetterModel
+# Original recreation inspired by MCModels Class Pack 04 (Revenant).
+# Zero dependency on MythicMobs Premium, ModelEngine, MMOItems, or MythicLib.
+#
+# SINGLE 20 TPS COMBAT CLOCK:
+#   Shadow Slash 1/2 : telegraph 0-1t -> release 2t -> hit 3t -> recovery 9t
+#   Shadow Slash 3   : telegraph 0-2t -> release 3t -> hit 4t (150%) -> recovery 12t
+#   Dark Rush        : telegraph 0-2t -> release 3t -> hits 4t, 7t, 10t -> recovery 17t
+#   Shadow Blade     : telegraph 0-2t -> release 3t -> hits 3t, 6t, 9t, 12t, 15t -> recovery 20t
+#   Abyss Cataclysm  : hover 0-8t -> throw 8-11t -> spear hit 11t -> dome 15t -> vortexes 20t -> recovery 48t
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 1. LMB — Shadow Slash (3-Hit Combo; 3rd hit summons Abyssal Entity @ 150%)
+# ------------------------------------------------------------------------------
+Revenant_ShadowSlash:
+  Skills:
+    - mxSkill{skill=Revenant_ShadowSlash_Hit3} @self
+    - mxSkill{skill=Revenant_ShadowSlash_Hit2} @self
+    - mxSkill{skill=Revenant_ShadowSlash_Hit1} @self
+
+Revenant_ShadowSlash_Hit1:
+  Conditions:
+    - mxHasAura{name=revenant_combo;minStacks=1} false
+  Skills:
+    - mxAura{name=revenant_combo;duration=50;interval=10;maxStacks=3} @self
+    - sound{s=revenant:skill.slash.windup;v=0.7;p=1.02} @self
+    - delay 2
+    - mxVfx{model=revenant_vfx_shadow_slash;anim=slash_lr;duration=10;scale=1.10;forward=0.8;up=0.1;glow=true;glowColor=#FF33CC;fallbackParticle=WITCH} @self
+    - sound{s=revenant:skill.slash.slash;v=0.95;p=1.0} @self
+    - sound{s=entity.player.attack.sweep;v=0.7;p=1.35} @self
+    - delay 1
+    - mxDamage{amount="10 + <caster.level|1> * 0.6";element=VOID;critChance=0.18;critMultiplier=1.65;onHitSkill=Revenant_HitConfirm_Light} @mxEntitiesInRadius{r=4.2;cond="isLiving AND !isCaster"}
+    - particles{p=witch;a=12;hS=1.4;vS=0.35;speed=0.06} @forward{f=2.4}
+
+Revenant_ShadowSlash_Hit2:
+  Conditions:
+    - mxHasAura{name=revenant_combo;minStacks=1} true
+    - mxHasAura{name=revenant_combo;minStacks=2} false
+  Skills:
+    - mxAura{name=revenant_combo;duration=50;interval=10;maxStacks=3} @self
+    - sound{s=revenant:skill.slash.windup;v=0.72;p=1.10} @self
+    - delay 2
+    - mxVfx{model=revenant_vfx_shadow_slash;anim=slash_rl;duration=10;scale=1.18;forward=0.9;up=0.2;glow=true;glowColor=#D91EFF;fallbackParticle=WITCH} @self
+    - sound{s=revenant:skill.slash.slash;v=0.95;p=1.08} @self
+    - sound{s=entity.player.attack.sweep;v=0.75;p=1.48} @self
+    - delay 1
+    - mxDamage{amount="11 + <caster.level|1> * 0.65";element=VOID;critChance=0.22;critMultiplier=1.70;onHitSkill=Revenant_HitConfirm_Light} @mxEntitiesInRadius{r=4.4;cond="isLiving AND !isCaster"}
+    - particles{p=witch;a=14;hS=1.5;vS=0.4;speed=0.07} @forward{f=2.6}
+
+Revenant_ShadowSlash_Hit3:
+  Conditions:
+    - mxHasAura{name=revenant_combo;minStacks=2} true
+  Skills:
+    - mxRemoveAura{name=revenant_combo} @self
+    - sound{s=revenant:skill.slash.windup;v=0.85;p=0.92} @self
+    - mxVfx{model=abyssal_entity;anim=slash_finisher;duration=13;scale=1.0;forward=0.6;up=0.0;glow=true;glowColor=#B882FF;fallbackParticle=SQUID_INK} @self
+    - delay 3
+    - mxVfx{model=revenant_vfx_shadow_slash;anim=slash_heavy;duration=12;scale=1.35;forward=1.2;up=0.2;glow=true;glowColor=#FF33CC;fallbackParticle=DRAGON_BREATH} @self
+    - sound{s=revenant:skill.slash.slash;v=1.0;p=0.9} @self
+    - delay 1
+    - mxDamage{amount="(10 + <caster.level|1> * 0.6) * 1.5";element=VOID;ignoreArmor=true;critChance=0.30;critMultiplier=1.80;onHitSkill=Revenant_HitConfirm_Heavy} @mxEntitiesInRadius{r=5.2;cond="isLiving AND !isCaster"}
+    - particles{p=dragon_breath;a=18;hS=2.0;vS=0.5;speed=0.08} @forward{f=2.8}
+
+Revenant_HitConfirm_Light:
+  Skills:
+    - sound{s=revenant:skill.slash.impact;v=0.85;p=1.05} @target
+    - particles{p=end_rod;a=6;hS=0.35;vS=0.35;speed=0.08} @target
+
+Revenant_HitConfirm_Heavy:
+  Skills:
+    - sound{s=revenant:skill.slash.impact;v=1.0;p=0.88} @target
+    - sound{s=revenant:skill.slash.shatter;v=0.85;p=1.0} @target
+    - particles{p=end_rod;a=14;hS=0.55;vS=0.55;speed=0.14} @target
+
+# ------------------------------------------------------------------------------
+# 2. RMB — Dark Rush (Abyssal Entity + 6 Parallel Vertical Claw-Wave Ribbons)
+# ------------------------------------------------------------------------------
+Revenant_DarkRush:
+  Skills:
+    - sound{s=revenant:skill.rush.windup;v=0.9;p=0.95} @self
+    - sound{s=entity.warden.emerge;v=0.55;p=1.35} @self
+    - mxDash{forward=0.65;up=0.08;maxSpeed=2.0;resetFall=true;mode=SET;facing=HORIZONTAL} @self
+    - mxVfx{model=abyssal_entity;anim=dark_rush;duration=18;scale=1.0;forward=0.5;up=0.0;glow=true;glowColor=#7B42BC;fallbackParticle=SQUID_INK} @self
+    - particles{p=squid_ink;a=18;hS=0.9;vS=0.9;speed=0.05} @forward{f=1.2}
+    - delay 2
+    - mxVfx{model=revenant_vfx_dark_rush;anim=rush_wave;duration=17;scale=1.05;forward=0.8;up=0.0;glow=true;glowColor=#C840F5;fallbackParticle=PORTAL} @self
+    - sound{s=revenant:skill.rush.slash;v=1.0;p=0.96} @self
+    - delay 2
+    # Hit pulse 1 @ tick 4 (f=2.5)
+    - particles{p=squid_ink;a=12;hS=1.2;vS=0.9;speed=0.04} @forward{f=2.5}
+    - particles{p=witch;a=10;hS=1.3;vS=0.8;speed=0.08} @forward{f=2.5}
+    - mxDamage{amount="14 + <caster.level|1> * 0.9";element=VOID;critChance=0.22;critMultiplier=1.70} @mxEntitiesInRadius{r=2.6;cond="isLiving AND !isCaster"}
+    - sound{s=revenant:skill.rush.impact;v=0.85;p=0.95} @self
+    - delay 3
+    # Hit pulse 2 @ tick 7 (f=5.5)
+    - particles{p=squid_ink;a=12;hS=1.2;vS=0.9;speed=0.04} @forward{f=5.5}
+    - particles{p=witch;a=10;hS=1.3;vS=0.8;speed=0.08} @forward{f=5.5}
+    - mxDamage{amount="16 + <caster.level|1> * 0.9";element=VOID;critChance=0.22;critMultiplier=1.70} @mxEntitiesInRadius{r=2.6;cond="isLiving AND !isCaster"}
+    - sound{s=revenant:skill.rush.impact;v=0.85;p=1.02} @self
+    - delay 3
+    # Hit pulse 3 @ tick 10 (f=8.5)
+    - particles{p=squid_ink;a=12;hS=1.2;vS=0.9;speed=0.04} @forward{f=8.5}
+    - particles{p=witch;a=10;hS=1.3;vS=0.8;speed=0.08} @forward{f=8.5}
+    - mxDamage{amount="18 + <caster.level|1> * 0.9";element=VOID;critChance=0.22;critMultiplier=1.70} @mxEntitiesInRadius{r=2.6;cond="isLiving AND !isCaster"}
+    - sound{s=revenant:skill.rush.impact;v=0.85;p=1.10} @self
+    - particles{p=smoke;a=22;hS=1.5;vS=0.9;speed=0.06} @forward{f=8.5}
+
+# ------------------------------------------------------------------------------
+# 3. SHIFT + LMB — Shadow Blade (Entity + 3D Spherical Vortex Cage · 5 Rapid Hits)
+# ------------------------------------------------------------------------------
+Revenant_ShadowBlade:
+  Skills:
+    - sound{s=revenant:skill.blade.windup;v=0.9;p=1.0} @self
+    - mxVfx{model=abyssal_entity;anim=shadow_blade;duration=21;scale=1.05;forward=1.8;up=0.0;glow=true;glowColor=#B882FF;fallbackParticle=SQUID_INK} @self
+    - mxVfx{model=revenant_vfx_shadow_blade;anim=vortex_5hit;duration=20;scale=1.0;forward=2.2;up=0.0;glow=true;glowColor=#C840F5;fallbackParticle=PORTAL} @self
+    - delay 3
+    # 5 exact rapid hits synced to X-cross beam flashes on ticks 3, 6, 9, 12, 15!
+    - sound{s=revenant:skill.blade.slash;v=0.9;p=0.94} @self
+    - sound{s=entity.player.attack.sweep;v=0.65;p=1.50} @self
+    - mxDamage{amount="8 + <caster.level|1> * 0.5";element=VOID;critChance=0.25;critMultiplier=1.75} @mxBound{shape=sphere;r=4.2;cond="isLiving AND !isCaster"}
+    - particles{p=witch;a=10;hS=2.2;vS=1.5;speed=0.12} @forward{f=2.2}
+    - delay 3
+    - sound{s=revenant:skill.blade.slash;v=0.9;p=1.00} @self
+    - sound{s=entity.player.attack.sweep;v=0.65;p=1.55} @self
+    - mxDamage{amount="9 + <caster.level|1> * 0.5";element=VOID;critChance=0.25;critMultiplier=1.75} @mxBound{shape=sphere;r=4.2;cond="isLiving AND !isCaster"}
+    - particles{p=witch;a=10;hS=2.2;vS=1.5;speed=0.12} @forward{f=2.2}
+    - delay 3
+    - sound{s=revenant:skill.blade.slash;v=0.9;p=1.06} @self
+    - sound{s=entity.player.attack.sweep;v=0.65;p=1.60} @self
+    - mxDamage{amount="10 + <caster.level|1> * 0.5";element=VOID;critChance=0.25;critMultiplier=1.75} @mxBound{shape=sphere;r=4.2;cond="isLiving AND !isCaster"}
+    - particles{p=witch;a=10;hS=2.2;vS=1.5;speed=0.12} @forward{f=2.2}
+    - delay 3
+    - sound{s=revenant:skill.blade.slash;v=0.9;p=1.12} @self
+    - sound{s=entity.player.attack.sweep;v=0.65;p=1.65} @self
+    - mxDamage{amount="11 + <caster.level|1> * 0.5";element=VOID;critChance=0.25;critMultiplier=1.75} @mxBound{shape=sphere;r=4.2;cond="isLiving AND !isCaster"}
+    - particles{p=witch;a=10;hS=2.2;vS=1.5;speed=0.12} @forward{f=2.2}
+    - delay 3
+    - sound{s=revenant:skill.blade.slash;v=0.95;p=0.86} @self
+    - sound{s=entity.player.attack.sweep;v=0.75;p=1.35} @self
+    - mxDamage{amount="14 + <caster.level|1> * 0.5";element=VOID;critChance=0.30;critMultiplier=1.80} @mxBound{shape=sphere;r=4.2;cond="isLiving AND !isCaster"}
+    - sound{s=revenant:skill.blade.shatter;v=0.95;p=1.0} @self
+    - particles{p=end_rod;a=20;hS=2.4;vS=1.4;speed=0.16} @forward{f=2.2}
+
+# ------------------------------------------------------------------------------
+# 4. SHIFT + RMB — ULTIMATE: Abyss Cataclysm
+#    Lord of the Abyss rises -> hurls 2.5x giant spear 45° -> Void Dome -> 6 Vortexes
+# ------------------------------------------------------------------------------
+Revenant_AbyssCataclysm:
+  Skills:
+    # Phase 1 (0–8t): Telegraph & sky summon
+    - sound{s=revenant:skill.cataclysm.windup;v=1.0;p=0.85} @self
+    - sound{s=entity.warden.emerge;v=0.9;p=0.95} @self
+    - mxVfx{model=abyssal_entity;anim=cataclysm_throw;duration=48;scale=1.15;forward=3.0;up=0.0;glow=true;glowColor=#B882FF;fallbackParticle=SQUID_INK} @self
+    - mxVfx{model=revenant_vfx_giant_spear;anim=spear_throw;duration=48;scale=1.0;forward=3.0;up=0.0;glow=true;glowColor=#F2C6FF;fallbackParticle=END_ROD} @self
+    - particles{p=smoke;a=28;hS=1.8;vS=2.5;speed=0.05} @forward{f=3.0}
+    - potion{type=SLOWNESS;duration=45;level=1} @mxEntitiesInRadius{r=9.5;cond="isLiving AND !isCaster"}
+    - delay 8
+    # Phase 1b (8t): Spear release
+    - sound{s=revenant:skill.cataclysm.slash;v=1.0;p=0.82} @self
+    - sound{s=item.trident.throw;v=1.0;p=0.65} @self
+    - delay 3
+    # Phase 2 (11t): Giant spear impacts ground @ 45° -> heavy core strike!
+    - mxVfx{model=revenant_vfx_cataclysm_dome;anim=dome_erupt;duration=36;scale=1.6;forward=3.0;up=0.0;glow=true;glowColor=#FF33CC;fallbackParticle=PORTAL} @self
+    - sound{s=revenant:skill.cataclysm.impact;v=1.1;p=0.80} @self
+    - sound{s=entity.warden.sonic_boom;v=1.1;p=0.72} @self
+    - mxDamage{amount="42 + <caster.level|1> * 2.5";element=VOID;ignoreArmor=true;critChance=0.40;critMultiplier=1.90} @mxEntitiesInRadius{r=6.5;cond="isLiving AND !isCaster"}
+    - particles{p=end_rod;a=36;hS=3.0;vS=1.8;speed=0.22} @forward{f=3.0}
+    - delay 4
+    # Phase 2b (15t): Hemispherical Void Dome erupts wide!
+    - sound{s=revenant:skill.cataclysm.shatter;v=1.0;p=0.88} @self
+    - mxDamage{amount="26 + <caster.level|1> * 1.4";element=VOID;ignoreArmor=true} @mxEntitiesInRadius{r=9.5;cond="isLiving AND !isCaster"}
+    - particles{p=dragon_breath;a=44;hS=4.8;vS=2.4;speed=0.14} @forward{f=3.0}
+    - delay 5
+    # Phase 3 (20t): Dome shatters into 6 swirling mini-vortexes across arena!
+    - mxDamage{amount="18 + <caster.level|1> * 1.0";element=VOID} @mxEntitiesInRadius{r=11.5;cond="isLiving AND !isCaster"}
+    - particles{p=portal;a=50;hS=5.8;vS=1.2;speed=0.25} @forward{f=3.0}
+
+# ------------------------------------------------------------------------------
+# Reduced-Effects Profile (for crowded servers / lower-spec clients)
+# Preserves exact damage ticks, telegraph, and hitbox honesty; trims secondary bursts.
+# ------------------------------------------------------------------------------
+Revenant_AbyssCataclysm_Reduced:
+  Skills:
+    - sound{s=revenant:skill.cataclysm.windup;v=0.9;p=0.85} @self
+    - mxVfx{model=revenant_vfx_giant_spear;anim=spear_throw;duration=48;scale=1.0;forward=3.0;up=0.0;glow=true;glowColor=#F2C6FF;fallbackParticle=END_ROD} @self
+    - delay 11
+    - mxVfx{model=revenant_vfx_cataclysm_dome;anim=dome_erupt;duration=36;scale=1.6;forward=3.0;up=0.0;glow=true;glowColor=#FF33CC;fallbackParticle=PORTAL} @self
+    - sound{s=revenant:skill.cataclysm.impact;v=1.0;p=0.80} @self
+    - mxDamage{amount="42 + <caster.level|1> * 2.5";element=VOID;ignoreArmor=true;critChance=0.40;critMultiplier=1.90} @mxEntitiesInRadius{r=6.5;cond="isLiving AND !isCaster"}
+    - delay 4
+    - mxDamage{amount="26 + <caster.level|1> * 1.4";element=VOID;ignoreArmor=true} @mxEntitiesInRadius{r=9.5;cond="isLiving AND !isCaster"}
+    - delay 5
+    - mxDamage{amount="18 + <caster.level|1> * 1.0";element=VOID} @mxEntitiesInRadius{r=11.5;cond="isLiving AND !isCaster"}

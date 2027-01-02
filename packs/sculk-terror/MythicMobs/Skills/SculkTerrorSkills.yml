@@ -1,0 +1,579 @@
+# ==============================================================================
+# The Sculk Terror — Boss Only Pack (MythicMobs Free + MythicExpansion)
+# Locked 20 TPS Single Combat Clock (telegraph -> release -> hit_tick -> recovery)
+# Zero MythicMobs Premium or ModelEngine dependencies!
+#
+# VFX Model IDs & Exact Clips (7):
+#   sculk_claw_marks        -> claw_rake
+#   sculk_spin_slash        -> slash_360, ribbon_beam, dash_arc
+#   sculk_emerging_spikes   -> telegraph_pillar, spike_erupt
+#   sculk_spike_crater      -> laser_channel, crystal_forest
+#   sculk_table_flip_rocks  -> table_flip, serious_flip
+#   sculk_dig_fx            -> dig_cue, dig_erupt
+#   sculk_dimensional_rift  -> rift_burst, rift_shatter
+#
+# Audio Separation Rule:
+#   - Whiff/Whoosh SFX play at release tick regardless of hit.
+#   - Hit Confirm SFX play ONLY inside SculkTerror_Hit_* helper skills when a
+#     living non-caster target is actually struck.
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# VFX Cleanup Helper — closes all named mxVfx slots on death / despawn
+# ------------------------------------------------------------------------------
+SculkTerror_CleanupVfx:
+  Skills:
+    - mxVfx{slot=sculk_claws;action=close} @self
+    - mxVfx{slot=sculk_slash;action=close} @self
+    - mxVfx{slot=sculk_beam;action=close} @self
+    - mxVfx{slot=sculk_telegraph;action=close} @self
+    - mxVfx{slot=sculk_spikes;action=close} @self
+    - mxVfx{slot=sculk_crater;action=close} @self
+    - mxVfx{slot=sculk_rocks;action=close} @self
+    - mxVfx{slot=sculk_dig;action=close} @self
+    - mxVfx{slot=sculk_rift;action=close} @self
+
+# ------------------------------------------------------------------------------
+# Hit-Confirm Helpers (SFX + Damage ONLY on living targets struck)
+# ------------------------------------------------------------------------------
+SculkTerror_Hit_Claw:
+  Skills:
+    - mxDamage{amount="<mx.param.dmg|16>";element=VOID;critChance=0.10;critMultiplier=1.45;tag=sculk_claw} @target
+    - sound{s=sculk_terror:hit.claw_hit;v=1.1;p=1.0} @target
+    - particles{p=sculk_charge_pop;a=6;hS=0.35;vS=0.5;speed=0.06} @target
+
+SculkTerror_Hit_HeavySlam:
+  Skills:
+    - mxDamage{amount="<mx.param.dmg|22>";element=EARTH;ignoreArmor=false;tag=sculk_slam} @target
+    - sound{s=sculk_terror:hit.heavy_slam;v=1.3;p=0.95} @target
+    - mxDash{forward=-0.65;up=0.45;mode=ADD;facing=HORIZONTAL;maxSpeed=2.2} @target
+
+SculkTerror_Hit_Bite:
+  Skills:
+    - mxDamage{amount="<mx.param.dmg|20>";element=VOID;ignoreArmor=true;critChance=0.15;critMultiplier=1.5;tag=sculk_bite} @target
+    - sound{s=sculk_terror:hit.bite_crunch;v=1.2;p=1.0} @target
+
+SculkTerror_Hit_Chain:
+  Skills:
+    - mxDamage{amount="<mx.param.dmg|18>";element=VOID;tag=sculk_chain} @target
+    - sound{s=sculk_terror:hit.chain_impact;v=1.15;p=1.0} @target
+
+SculkTerror_Hit_Spike:
+  Skills:
+    - mxDamage{amount="<mx.param.dmg|20>";element=EARTH;tag=sculk_spike} @target
+    - sound{s=sculk_terror:hit.spike_erupt;v=1.15;p=1.0} @target
+    - mxDash{forward=0.0;up=0.62;mode=ADD;facing=HORIZONTAL;maxSpeed=2.0} @target
+
+SculkTerror_Hit_Crystal:
+  Skills:
+    - mxDamage{amount="<mx.param.dmg|30>";element=VOID;ignoreArmor=true;tag=sculk_crystal} @target
+    - sound{s=sculk_terror:hit.crystal_erupt;v=1.35;p=1.0} @target
+    - mxDash{forward=0.0;up=0.78;mode=ADD;facing=HORIZONTAL;maxSpeed=2.4} @target
+
+SculkTerror_Hit_TableFlip:
+  Skills:
+    - mxDamage{amount="<mx.param.dmg|24>";element=EARTH;tag=sculk_table_flip} @target
+    - sound{s=sculk_terror:hit.table_flip_impact;v=1.35;p=0.95} @target
+    - mxDash{forward=-0.85;up=0.72;mode=ADD;facing=HORIZONTAL;maxSpeed=2.6} @target
+
+SculkTerror_Hit_EchoBeam:
+  Skills:
+    - mxDamage{amount="<mx.param.dmg|24>";element=VOID;ignoreArmor=true;tag=sculk_echo_beam} @target
+    - sound{s=sculk_terror:hit.echo_beam_hit;v=1.3;p=1.0} @target
+    - mxDash{forward=-0.75;up=0.35;mode=ADD;facing=HORIZONTAL;maxSpeed=2.2} @target
+
+# ------------------------------------------------------------------------------
+# Decorative FX Helper — skipped when sculk_reduced_fx == 1
+# ------------------------------------------------------------------------------
+SculkTerror_Deco_CyanBurst:
+  Conditions:
+    - mxExpr{expr="<caster.var.sculk_reduced_fx|0> == 0"} true
+  Skills:
+    - particles{p=sculk_soul;a=18;hS=2.2;vS=1.2;speed=0.08} @self
+    - particles{p=sonic_boom;a=1;hS=0.2;vS=0.2;speed=0.0} @forward{f=2.0}
+
+SculkTerror_Deco_OverloadBurst:
+  Conditions:
+    - mxExpr{expr="<caster.var.sculk_reduced_fx|0> == 0"} true
+  Skills:
+    - particles{p=flame;a=24;hS=2.4;vS=1.6;speed=0.12} @self
+    - particles{p=lava;a=12;hS=1.8;vS=1.0;speed=0.10} @self
+
+SculkTerror_Deco_IntroCamera:
+  Conditions:
+    - mxExpr{expr="<caster.var.sculk_reduced_fx|0> == 0"} true
+  Skills:
+    - mxCamera{id=sculk_terror_intro} @mxEntitiesInRadius{r=26;cond="isPlayer AND !dead"}
+
+# ------------------------------------------------------------------------------
+# Spawn (50t, hit 26t) -> sculk_claw_marks:claw_rake
+# ------------------------------------------------------------------------------
+SculkTerror_Spawn:
+  Skills:
+    - setvariable{var=caster.sculk_busy;value="1";type=INTEGER} @self
+    - state{mid=sculk_terror;s=spawn} @self
+    - sound{s=sculk_terror:boss_state.spawn_roar;v=1.5;p=0.95} @self
+    - mxSkill{skill=SculkTerror_Deco_IntroCamera} @self
+    - delay 26
+    - mxVfx{slot=sculk_claws;model=sculk_claw_marks;anim=claw_rake;duration=20;scale=1.65;forward=2.6;up=0.1;glow=true;glowColor=#38F3FF;fallbackParticle=SCULK_SOUL} @self
+    - mxSkill{skill=SculkTerror_Hit_Claw;params="dmg=14"} @mxEntitiesInRadius{r=5.5;cond="isLiving AND !isCaster"}
+    - mxSkill{skill=SculkTerror_Deco_CyanBurst} @self
+    - delay 24
+    - state{mid=sculk_terror;s=idle} @self
+    - setvariable{var=caster.sculk_busy;value="0";type=INTEGER} @self
+
+# ------------------------------------------------------------------------------
+# Locomotion Sync (uses idle, idle_phase2, walk, run)
+# ------------------------------------------------------------------------------
+SculkTerror_SyncLocomotion:
+  Conditions:
+    - mxExpr{expr="<caster.var.sculk_busy|0> == 0"} true
+  Skills:
+    - mxSkill{skill=SculkTerror_SyncLocomotion_P1} @self
+    - mxSkill{skill=SculkTerror_SyncLocomotion_P2} @self
+
+SculkTerror_SyncLocomotion_P1:
+  Conditions:
+    - mxExpr{expr="<caster.var.sculk_phase|1> == 1"} true
+  Skills:
+    - state{mid=sculk_terror;s=walk} @self ?targetwithin{d=18}
+    - state{mid=sculk_terror;s=run} @self ?targetwithin{d=38} ?!targetwithin{d=18}
+    - state{mid=sculk_terror;s=idle} @self ?!targetwithin{d=38}
+
+SculkTerror_SyncLocomotion_P2:
+  Conditions:
+    - mxExpr{expr="<caster.var.sculk_phase|1> >= 2"} true
+  Skills:
+    - state{mid=<caster.var.sculk_mid>;s=walk} @self ?targetwithin{d=16}
+    - state{mid=<caster.var.sculk_mid>;s=run} @self ?targetwithin{d=38} ?!targetwithin{d=16}
+    - state{mid=<caster.var.sculk_mid>;s=idle_phase2} @self ?!targetwithin{d=38}
+
+# ------------------------------------------------------------------------------
+# Posture / Stagger System (stagger: 24t knee drop)
+# ------------------------------------------------------------------------------
+SculkTerror_OnDamagedPoise:
+  Conditions:
+    - mxExpr{expr="<caster.var.sculk_stagger_cd|0> <= 0"} true
+    - mxExpr{expr="<caster.var.sculk_busy|0> == 0"} true
+  Skills:
+    - mxMath{var=sculk_stagger_meter;scope=caster;expr="<caster.var.sculk_stagger_meter|0> + 10";type=int} @self
+    - mxSkill{skill=SculkTerror_Stagger} @self
+
+SculkTerror_StaggerTick:
+  Skills:
+    - mxMath{var=sculk_stagger_cd;scope=caster;expr="max(0, <caster.var.sculk_stagger_cd|0> - 1)";type=int} @self
+    - mxMath{var=sculk_stagger_meter;scope=caster;expr="max(0, <caster.var.sculk_stagger_meter|0> - 6)";type=int} @self
+
+SculkTerror_Stagger:
+  Conditions:
+    - mxExpr{expr="<caster.var.sculk_stagger_meter|0> >= 140"} true
+  Skills:
+    - setvariable{var=caster.sculk_busy;value="1";type=INTEGER} @self
+    - setvariable{var=caster.sculk_stagger_meter;value="0";type=INTEGER} @self
+    - setvariable{var=caster.sculk_stagger_cd;value="18";type=INTEGER} @self
+    - state{mid=<caster.var.sculk_mid>;s=stagger} @self
+    - sound{s=sculk_terror:boss_state.stagger_break;v=1.35;p=1.0} @self
+    - potion{type=SLOWNESS;duration=24;level=6} @self
+    - delay 24
+    - setvariable{var=caster.sculk_busy;value="0";type=INTEGER} @self
+
+# ------------------------------------------------------------------------------
+# Combat Dispatcher (20 TPS timer — selects from all 17 attacks by phase)
+# ------------------------------------------------------------------------------
+SculkTerror_CombatTick:
+  Conditions:
+    - mxExpr{expr="<caster.var.sculk_busy|0> == 0"} true
+    - hasTarget true
+  Skills:
+    - mxMath{var=sculk_atk_idx;scope=caster;expr="(<caster.var.sculk_atk_idx|0> + 1) % 9";type=int} @self
+    - mxSkill{skill=SculkTerror_Dispatch_P1} @target
+    - mxSkill{skill=SculkTerror_Dispatch_P2} @target
+
+SculkTerror_Dispatch_P1:
+  Conditions:
+    - mxExpr{expr="<caster.var.sculk_phase|1> == 1"} true
+  Skills:
+    - mxSkill{skill=SculkTerror_WideScratch} @target ?mxExpr{expr="<caster.var.sculk_atk_idx|0> == 0"}
+    - mxSkill{skill=SculkTerror_Kick} @target ?mxExpr{expr="<caster.var.sculk_atk_idx|0> == 1"}
+    - mxSkill{skill=SculkTerror_ScratchDash} @target ?mxExpr{expr="<caster.var.sculk_atk_idx|0> == 2"}
+    - mxSkill{skill=SculkTerror_TableFlip} @target ?mxExpr{expr="<caster.var.sculk_atk_idx|0> == 3"}
+    - mxSkill{skill=SculkTerror_SpinSlash} @target ?mxExpr{expr="<caster.var.sculk_atk_idx|0> == 4"}
+    - mxSkill{skill=SculkTerror_DigSequence} @target ?mxExpr{expr="<caster.var.sculk_atk_idx|0> == 5"}
+    - mxSkill{skill=SculkTerror_SlamSweep} @target ?mxExpr{expr="<caster.var.sculk_atk_idx|0> == 6"}
+    - mxSkill{skill=SculkTerror_Grab} @target ?mxExpr{expr="<caster.var.sculk_atk_idx|0> == 7"}
+    - mxSkill{skill=SculkTerror_EchoHowl} @target ?mxExpr{expr="<caster.var.sculk_atk_idx|0> == 8"}
+
+SculkTerror_Dispatch_P2:
+  Conditions:
+    - mxExpr{expr="<caster.var.sculk_phase|1> >= 2"} true
+  Skills:
+    - mxSkill{skill=SculkTerror_DoubleSlash} @target ?mxExpr{expr="<caster.var.sculk_atk_idx|0> == 0"}
+    - mxSkill{skill=SculkTerror_SlamBite} @target ?mxExpr{expr="<caster.var.sculk_atk_idx|0> == 1"}
+    - mxSkill{skill=SculkTerror_DoubleSlamSmash} @target ?mxExpr{expr="<caster.var.sculk_atk_idx|0> == 2"}
+    - mxSkill{skill=SculkTerror_SlamDash} @target ?mxExpr{expr="<caster.var.sculk_atk_idx|0> == 3"}
+    - mxSkill{skill=SculkTerror_DigCombo} @target ?mxExpr{expr="<caster.var.sculk_atk_idx|0> == 4"}
+    - mxSkill{skill=SculkTerror_SlamBiteCombo} @target ?mxExpr{expr="<caster.var.sculk_atk_idx|0> == 5"}
+    - mxSkill{skill=SculkTerror_SeriousTableFlip} @target ?mxExpr{expr="<caster.var.sculk_atk_idx|0> == 6"}
+    - mxSkill{skill=SculkTerror_RoarOfTheDeep} @target ?mxExpr{expr="<caster.var.sculk_atk_idx|0> == 7"}
+    - mxSkill{skill=SculkTerror_EchoHowl} @target ?mxExpr{expr="<caster.var.sculk_atk_idx|0> == 8"}
+
+# ==============================================================================
+# PHASE 1 ATTACKS (100% – 55% HP)
+# ==============================================================================
+
+# 1. wide_scratch (24t, hit 12t) -> sculk_claw_marks:claw_rake
+SculkTerror_WideScratch:
+  Skills:
+    - setvariable{var=caster.sculk_busy;value="1";type=INTEGER} @self
+    - state{mid=<caster.var.sculk_mid>;s=wide_scratch} @self
+    - delay 9
+    - sound{s=sculk_terror:whiff.claw_whiff;v=1.1;p=1.0} @self
+    - delay 3
+    - mxVfx{slot=sculk_claws;model=sculk_claw_marks;anim=claw_rake;duration=16;scale=1.55;forward=2.5;up=0.2;glow=true;glowColor=#38F3FF;fallbackParticle=SCULK_SOUL} @self
+    - mxSkill{skill=SculkTerror_Hit_Claw;params="dmg=16"} @mxEntitiesInRadius{r=5.2;cond="isLiving AND !isCaster"}
+    - delay 12
+    - setvariable{var=caster.sculk_busy;value="0";type=INTEGER} @self
+
+# 2. kick (20t, hit 10t) -> sculk_dig_fx:dig_erupt
+SculkTerror_Kick:
+  Skills:
+    - setvariable{var=caster.sculk_busy;value="1";type=INTEGER} @self
+    - state{mid=<caster.var.sculk_mid>;s=kick} @self
+    - delay 7
+    - sound{s=sculk_terror:whiff.dash_whoosh;v=0.95;p=1.15} @self
+    - delay 3
+    - mxVfx{slot=sculk_dig;model=sculk_dig_fx;anim=dig_erupt;duration=16;scale=1.2;forward=2.2;up=0.05;glow=true;glowColor=#38F3FF;fallbackParticle=BLOCK_CRUMBLE} @self
+    - mxSkill{skill=SculkTerror_Hit_HeavySlam;params="dmg=15"} @mxEntitiesInRadius{r=4.6;cond="isLiving AND !isCaster"}
+    - delay 10
+    - setvariable{var=caster.sculk_busy;value="0";type=INTEGER} @self
+
+# 3. dig (28t, dive 14-18t) -> sculk_dig_fx:dig_cue
+#    + 4. dig_emerge (24t, erupt 10t) -> sculk_dig_fx:dig_erupt, sculk_emerging_spikes:spike_erupt
+SculkTerror_DigSequence:
+  Skills:
+    - mxSkill{skill=SculkTerror_Dig} @self
+    - delay 28
+    - mxSkill{skill=SculkTerror_DigEmerge} @target
+
+SculkTerror_Dig:
+  Skills:
+    - setvariable{var=caster.sculk_busy;value="1";type=INTEGER} @self
+    - state{mid=<caster.var.sculk_mid>;s=dig} @self
+    - sound{s=sculk_terror:telegraph.dig_rumble;v=1.25;p=0.95} @self
+    - mxVfx{slot=sculk_dig;model=sculk_dig_fx;anim=dig_cue;duration=26;scale=1.5;up=0.05;glow=true;glowColor=#22D3EE;fallbackParticle=SCULK_SOUL} @self
+    - delay 14
+    - potion{type=INVISIBILITY;duration=16;level=1} @self
+    - delay 14
+
+SculkTerror_DigEmerge:
+  Skills:
+    - mxTeleport @targetLocation
+    - state{mid=<caster.var.sculk_mid>;s=dig_emerge} @self
+    - sound{s=sculk_terror:telegraph.dig_rumble;v=1.1;p=1.25} @self
+    - delay 10
+    - mxVfx{slot=sculk_dig;model=sculk_dig_fx;anim=dig_erupt;duration=18;scale=1.75;up=0.05;glow=true;glowColor=#38F3FF;fallbackParticle=SCULK_SOUL} @self
+    - mxVfx{slot=sculk_spikes;model=sculk_emerging_spikes;anim=spike_erupt;duration=20;scale=1.5;up=0.05;glow=true;glowColor=#38F3FF;fallbackParticle=BLOCK_CRUMBLE} @self
+    - mxSkill{skill=SculkTerror_Hit_Spike;params="dmg=21"} @mxEntitiesInRadius{r=5.5;cond="isLiving AND !isCaster"}
+    - mxSkill{skill=SculkTerror_Deco_CyanBurst} @self
+    - delay 14
+    - setvariable{var=caster.sculk_busy;value="0";type=INTEGER} @self
+
+# 5. grab (32t, seize 14t, slam/bite 24t) -> sculk_claw_marks:claw_rake
+SculkTerror_Grab:
+  Skills:
+    - setvariable{var=caster.sculk_busy;value="1";type=INTEGER} @self
+    - state{mid=<caster.var.sculk_mid>;s=grab} @self
+    - delay 10
+    - sound{s=sculk_terror:whiff.claw_whiff;v=1.1;p=0.88} @self
+    - delay 4
+    - mxVfx{slot=sculk_claws;model=sculk_claw_marks;anim=claw_rake;duration=16;scale=1.35;forward=2.2;up=0.8;glow=true;glowColor=#38F3FF;fallbackParticle=SCULK_SOUL} @self
+    - potion{type=SLOWNESS;duration=14;level=4} @mxEntitiesInRadius{r=4.2;cond="isLiving AND !isCaster"}
+    - mxSkill{skill=SculkTerror_Hit_Claw;params="dmg=12"} @mxEntitiesInRadius{r=4.2;cond="isLiving AND !isCaster"}
+    - delay 10
+    - mxSkill{skill=SculkTerror_Hit_Bite;params="dmg=22"} @mxEntitiesInRadius{r=4.5;cond="isLiving AND !isCaster"}
+    - delay 8
+    - setvariable{var=caster.sculk_busy;value="0";type=INTEGER} @self
+
+# 6. scratch_dash (26t, hit 14t) -> sculk_claw_marks:claw_rake, sculk_spin_slash:dash_arc
+SculkTerror_ScratchDash:
+  Skills:
+    - setvariable{var=caster.sculk_busy;value="1";type=INTEGER} @self
+    - state{mid=<caster.var.sculk_mid>;s=scratch_dash} @self
+    - delay 6
+    - sound{s=sculk_terror:whiff.dash_whoosh;v=1.2;p=1.0} @self
+    - mxDash{forward=1.85;up=0.14;maxSpeed=3.2;resetFall=true;mode=SET;facing=HORIZONTAL} @self
+    - mxVfx{slot=sculk_slash;model=sculk_spin_slash;anim=dash_arc;duration=16;scale=1.6;forward=1.4;up=0.9;follow=true;glow=true;glowColor=#38F3FF;fallbackParticle=SCULK_SOUL} @self
+    - delay 8
+    - mxVfx{slot=sculk_claws;model=sculk_claw_marks;anim=claw_rake;duration=16;scale=1.65;forward=2.2;up=0.2;glow=true;glowColor=#38F3FF;fallbackParticle=SCULK_SOUL} @self
+    - mxSkill{skill=SculkTerror_Hit_Claw;params="dmg=19"} @mxEntitiesInRadius{r=5.2;cond="isLiving AND !isCaster"}
+    - delay 12
+    - setvariable{var=caster.sculk_busy;value="0";type=INTEGER} @self
+
+# 7. slam_sweep (30t, slam 15t, sweep 21t) -> sculk_claw_marks:claw_rake, sculk_spin_slash:slash_360
+SculkTerror_SlamSweep:
+  Skills:
+    - setvariable{var=caster.sculk_busy;value="1";type=INTEGER} @self
+    - state{mid=<caster.var.sculk_mid>;s=slam_sweep} @self
+    - delay 12
+    - sound{s=sculk_terror:whiff.claw_whiff;v=1.1;p=0.85} @self
+    - delay 3
+    - mxVfx{slot=sculk_claws;model=sculk_claw_marks;anim=claw_rake;duration=14;scale=1.6;forward=2.4;up=0.1;glow=true;glowColor=#38F3FF;fallbackParticle=SCULK_SOUL} @self
+    - mxSkill{skill=SculkTerror_Hit_HeavySlam;params="dmg=18"} @mxEntitiesInRadius{r=5.0;cond="isLiving AND !isCaster"}
+    - delay 4
+    - sound{s=sculk_terror:whiff.spin_slash;v=1.15;p=1.0} @self
+    - delay 2
+    - mxVfx{slot=sculk_slash;model=sculk_spin_slash;anim=slash_360;duration=14;scale=1.75;up=1.0;glow=true;glowColor=#38F3FF;fallbackParticle=SWEEP_ATTACK} @self
+    - mxSkill{skill=SculkTerror_Hit_Claw;params="dmg=17"} @mxEntitiesInRadius{r=5.8;cond="isLiving AND !isCaster"}
+    - delay 9
+    - setvariable{var=caster.sculk_busy;value="0";type=INTEGER} @self
+
+# 8. table_flip (36t, telegraph 0-16t orange pillar, heave hit 20t)
+#    -> sculk_emerging_spikes:telegraph_pillar -> sculk_table_flip_rocks:table_flip, sculk_emerging_spikes:spike_erupt
+SculkTerror_TableFlip:
+  Skills:
+    - setvariable{var=caster.sculk_busy;value="1";type=INTEGER} @self
+    - state{mid=<caster.var.sculk_mid>;s=table_flip} @self
+    - sound{s=sculk_terror:telegraph.pillar_charge;v=1.35;p=1.0} @self
+    - mxVfx{slot=sculk_telegraph;model=sculk_emerging_spikes;anim=telegraph_pillar;duration=18;scale=1.65;forward=2.0;up=0.05;glow=true;glowColor=#FFAA22;fallbackParticle=FLAME} @self
+    - delay 16
+    - mxVfx{slot=sculk_telegraph;action=close} @self
+    - delay 4
+    - mxVfx{slot=sculk_rocks;model=sculk_table_flip_rocks;anim=table_flip;duration=26;scale=1.85;forward=2.4;up=0.05;glow=true;glowColor=#38F3FF;fallbackParticle=BLOCK_CRUMBLE} @self
+    - mxVfx{slot=sculk_spikes;model=sculk_emerging_spikes;anim=spike_erupt;duration=24;scale=1.85;forward=2.4;up=0.05;glow=true;glowColor=#FFAA22;fallbackParticle=BLOCK_CRUMBLE} @self
+    - mxSkill{skill=SculkTerror_Hit_TableFlip;params="dmg=24"} @mxEntitiesInRadius{r=7.0;cond="isLiving AND !isCaster"}
+    - mxSkill{skill=SculkTerror_Deco_CyanBurst} @self
+    - delay 16
+    - setvariable{var=caster.sculk_busy;value="0";type=INTEGER} @self
+
+# 9. echo_howl (36t, charge 0-16t, beam hit 18t) -> sculk_spin_slash:ribbon_beam
+SculkTerror_EchoHowl:
+  Skills:
+    - setvariable{var=caster.sculk_busy;value="1";type=INTEGER} @self
+    - state{mid=<caster.var.sculk_mid>;s=echo_howl} @self
+    - sound{s=sculk_terror:telegraph.roar_inhale;v=1.3;p=1.0} @self
+    - delay 18
+    - mxVfx{slot=sculk_beam;model=sculk_spin_slash;anim=ribbon_beam;duration=18;scale=1.85;forward=2.2;up=1.6;usePitch=true;glow=true;glowColor=#38F3FF;fallbackParticle=SONIC_BOOM} @self
+    - mxRaytraceTo{range=24;width=1.4;step=0.45;penetrate=true;maxTargets=8;startYOffset=1.8;damage="0";element=VOID;particle=SONIC_BOOM;conditions="isLiving AND !isCaster";onHitSkill=SculkTerror_Hit_EchoBeam} @target
+    - mxSkill{skill=SculkTerror_Deco_CyanBurst} @self
+    - delay 18
+    - setvariable{var=caster.sculk_busy;value="0";type=INTEGER} @self
+
+# 10. spin_slash (24t, windup 0-8t, 360 hit 10t) -> sculk_spin_slash:slash_360
+SculkTerror_SpinSlash:
+  Skills:
+    - setvariable{var=caster.sculk_busy;value="1";type=INTEGER} @self
+    - state{mid=<caster.var.sculk_mid>;s=spin_slash} @self
+    - delay 8
+    - sound{s=sculk_terror:whiff.spin_slash;v=1.25;p=1.0} @self
+    - delay 2
+    - mxVfx{slot=sculk_slash;model=sculk_spin_slash;anim=slash_360;duration=16;scale=2.0;up=1.05;glow=true;glowColor=#38F3FF;fallbackParticle=SWEEP_ATTACK} @self
+    - mxSkill{skill=SculkTerror_Hit_Claw;params="dmg=18"} @mxEntitiesInRadius{r=6.2;cond="isLiving AND !isCaster"}
+    - delay 14
+    - setvariable{var=caster.sculk_busy;value="0";type=INTEGER} @self
+
+# ==============================================================================
+# PHASE 2 & OVERLOAD ATTACKS (55% – 0% HP)
+# ==============================================================================
+
+# 11. dig_combo (40t, hits 16t & 28t) -> sculk_dig_fx:dig_cue/dig_erupt, sculk_claw_marks:claw_rake
+SculkTerror_DigCombo:
+  Skills:
+    - setvariable{var=caster.sculk_busy;value="1";type=INTEGER} @self
+    - state{mid=<caster.var.sculk_mid>;s=dig_combo} @self
+    - sound{s=sculk_terror:telegraph.dig_rumble;v=1.25;p=1.05} @self
+    - mxVfx{slot=sculk_dig;model=sculk_dig_fx;anim=dig_cue;duration=15;scale=1.5;up=0.05;glow=true;glowColor=#38F3FF;fallbackParticle=SCULK_SOUL} @self
+    - delay 16
+    - mxVfx{slot=sculk_dig;model=sculk_dig_fx;anim=dig_erupt;duration=14;scale=1.6;up=0.05;glow=true;glowColor=#38F3FF;fallbackParticle=BLOCK_CRUMBLE} @self
+    - mxSkill{skill=SculkTerror_Hit_Spike;params="dmg=18"} @mxEntitiesInRadius{r=5.4;cond="isLiving AND !isCaster"}
+    - delay 9
+    - sound{s=sculk_terror:whiff.claw_whiff;v=1.15;p=1.05} @self
+    - delay 3
+    - mxVfx{slot=sculk_claws;model=sculk_claw_marks;anim=claw_rake;duration=16;scale=1.75;forward=2.4;up=0.2;glow=true;glowColor=#38F3FF;fallbackParticle=SCULK_SOUL} @self
+    - mxSkill{skill=SculkTerror_Hit_Claw;params="dmg=21"} @mxEntitiesInRadius{r=5.8;cond="isLiving AND !isCaster"}
+    - delay 12
+    - setvariable{var=caster.sculk_busy;value="0";type=INTEGER} @self
+
+# 12. double_slash (28t, hits 10t & 18t) -> sculk_claw_marks:claw_rake
+SculkTerror_DoubleSlash:
+  Skills:
+    - setvariable{var=caster.sculk_busy;value="1";type=INTEGER} @self
+    - state{mid=<caster.var.sculk_mid>;s=double_slash} @self
+    - delay 7
+    - sound{s=sculk_terror:whiff.claw_whiff;v=1.1;p=1.05} @self
+    - delay 3
+    - mxVfx{slot=sculk_claws;model=sculk_claw_marks;anim=claw_rake;duration=10;scale=1.6;forward=2.4;up=0.3;glow=true;glowColor=#38F3FF;fallbackParticle=SCULK_SOUL} @self
+    - mxSkill{skill=SculkTerror_Hit_Claw;params="dmg=17"} @mxEntitiesInRadius{r=5.5;cond="isLiving AND !isCaster"}
+    - delay 5
+    - sound{s=sculk_terror:whiff.claw_whiff;v=1.15;p=1.18} @self
+    - delay 3
+    - mxVfx{slot=sculk_claws;model=sculk_claw_marks;anim=claw_rake;duration=14;scale=1.75;forward=2.6;up=0.3;yawOffset=25;glow=true;glowColor=#38F3FF;fallbackParticle=SCULK_SOUL} @self
+    - mxSkill{skill=SculkTerror_Hit_Claw;params="dmg=20"} @mxEntitiesInRadius{r=5.8;cond="isLiving AND !isCaster"}
+    - delay 10
+    - setvariable{var=caster.sculk_busy;value="0";type=INTEGER} @self
+
+# 13. double_slam_smash (36t, hits 14t & 24t) -> sculk_emerging_spikes:spike_erupt
+SculkTerror_DoubleSlamSmash:
+  Skills:
+    - setvariable{var=caster.sculk_busy;value="1";type=INTEGER} @self
+    - state{mid=<caster.var.sculk_mid>;s=double_slam_smash} @self
+    - delay 14
+    - mxVfx{slot=sculk_spikes;model=sculk_emerging_spikes;anim=spike_erupt;duration=12;scale=1.55;forward=2.2;up=0.05;glow=true;glowColor=#38F3FF;fallbackParticle=BLOCK_CRUMBLE} @self
+    - mxSkill{skill=SculkTerror_Hit_Spike;params="dmg=19"} @mxEntitiesInRadius{r=5.8;cond="isLiving AND !isCaster"}
+    - delay 10
+    - mxVfx{slot=sculk_spikes;model=sculk_emerging_spikes;anim=spike_erupt;duration=20;scale=1.95;forward=2.6;up=0.05;glow=true;glowColor=#38F3FF;fallbackParticle=BLOCK_CRUMBLE} @self
+    - mxSkill{skill=SculkTerror_Hit_HeavySlam;params="dmg=25"} @mxEntitiesInRadius{r=6.8;cond="isLiving AND !isCaster"}
+    - delay 12
+    - setvariable{var=caster.sculk_busy;value="0";type=INTEGER} @self
+
+# 14. slam_bite (28t, lunge chomp hit 15t) -> sculk_claw_marks:claw_rake
+SculkTerror_SlamBite:
+  Skills:
+    - setvariable{var=caster.sculk_busy;value="1";type=INTEGER} @self
+    - state{mid=<caster.var.sculk_mid>;s=slam_bite} @self
+    - delay 9
+    - sound{s=sculk_terror:whiff.dash_whoosh;v=1.15;p=1.1} @self
+    - mxDash{forward=1.65;up=0.12;maxSpeed=3.0;resetFall=true;mode=SET;facing=HORIZONTAL} @self
+    - delay 6
+    - mxVfx{slot=sculk_claws;model=sculk_claw_marks;anim=claw_rake;duration=14;scale=1.6;forward=2.0;up=0.9;glow=true;glowColor=#38F3FF;fallbackParticle=SCULK_SOUL} @self
+    - mxSkill{skill=SculkTerror_Hit_Bite;params="dmg=24"} @mxEntitiesInRadius{r=4.8;cond="isLiving AND !isCaster"}
+    - delay 13
+    - setvariable{var=caster.sculk_busy;value="0";type=INTEGER} @self
+
+# 15. slam_bite_combo (44t, whips 12t & 22t, bite 32t) -> sculk_claw_marks:claw_rake
+SculkTerror_SlamBiteCombo:
+  Skills:
+    - setvariable{var=caster.sculk_busy;value="1";type=INTEGER} @self
+    - state{mid=<caster.var.sculk_mid>;s=slam_bite_combo} @self
+    - delay 9
+    - sound{s=sculk_terror:whiff.chain_whip;v=1.2;p=1.0} @self
+    - delay 3
+    - mxVfx{slot=sculk_claws;model=sculk_claw_marks;anim=claw_rake;duration=10;scale=1.6;forward=2.8;up=0.6;glow=true;glowColor=#38F3FF;fallbackParticle=SCULK_SOUL} @self
+    - mxSkill{skill=SculkTerror_Hit_Chain;params="dmg=17"} @mxEntitiesInRadius{r=6.8;cond="isLiving AND !isCaster"}
+    - delay 7
+    - sound{s=sculk_terror:whiff.chain_whip;v=1.2;p=1.12} @self
+    - delay 3
+    - mxVfx{slot=sculk_claws;model=sculk_claw_marks;anim=claw_rake;duration=10;scale=1.7;forward=3.0;up=0.6;yawOffset=-20;glow=true;glowColor=#38F3FF;fallbackParticle=SCULK_SOUL} @self
+    - mxSkill{skill=SculkTerror_Hit_Chain;params="dmg=19"} @mxEntitiesInRadius{r=7.0;cond="isLiving AND !isCaster"}
+    - delay 6
+    - sound{s=sculk_terror:whiff.dash_whoosh;v=1.2;p=1.15} @self
+    - mxDash{forward=1.75;up=0.14;maxSpeed=3.2;resetFall=true;mode=SET;facing=HORIZONTAL} @self
+    - delay 4
+    - mxVfx{slot=sculk_claws;model=sculk_claw_marks;anim=claw_rake;duration=14;scale=1.8;forward=2.2;up=0.9;glow=true;glowColor=#FFAA22;fallbackParticle=FLAME} @self
+    - mxSkill{skill=SculkTerror_Hit_Bite;params="dmg=26"} @mxEntitiesInRadius{r=5.2;cond="isLiving AND !isCaster"}
+    - delay 12
+    - setvariable{var=caster.sculk_busy;value="0";type=INTEGER} @self
+
+# 16. slam_dash (44t, leap 14t, aerial dive slam 30t)
+#     -> sculk_emerging_spikes:telegraph_pillar/spike_erupt, sculk_table_flip_rocks:table_flip
+SculkTerror_SlamDash:
+  Skills:
+    - setvariable{var=caster.sculk_busy;value="1";type=INTEGER} @self
+    - state{mid=<caster.var.sculk_mid>;s=slam_dash} @self
+    - sound{s=sculk_terror:telegraph.pillar_charge;v=1.2;p=1.1} @self
+    - mxVfx{slot=sculk_telegraph;model=sculk_emerging_spikes;anim=telegraph_pillar;duration=28;scale=1.75;forward=4.5;up=0.05;glow=true;glowColor=#FFAA22;fallbackParticle=FLAME} @self
+    - delay 14
+    - sound{s=sculk_terror:whiff.leap_whoosh;v=1.3;p=1.0} @self
+    - mxDash{forward=1.55;up=1.05;maxSpeed=3.4;resetFall=true;mode=SET;facing=HORIZONTAL} @self
+    - delay 10
+    - mxDash{forward=1.45;up=-1.45;maxSpeed=3.8;resetFall=true;mode=SET;facing=HORIZONTAL} @self
+    - delay 6
+    - mxVfx{slot=sculk_telegraph;action=close} @self
+    - mxVfx{slot=sculk_spikes;model=sculk_emerging_spikes;anim=spike_erupt;duration=22;scale=2.0;up=0.05;glow=true;glowColor=#38F3FF;fallbackParticle=BLOCK_CRUMBLE} @self
+    - mxVfx{slot=sculk_rocks;model=sculk_table_flip_rocks;anim=table_flip;duration=22;scale=1.8;up=0.05;glow=true;glowColor=#38F3FF;fallbackParticle=BLOCK_CRUMBLE} @self
+    - mxSkill{skill=SculkTerror_Hit_HeavySlam;params="dmg=27"} @mxEntitiesInRadius{r=7.2;cond="isLiving AND !isCaster"}
+    - mxSkill{skill=SculkTerror_Deco_CyanBurst} @self
+    - delay 14
+    - setvariable{var=caster.sculk_busy;value="0";type=INTEGER} @self
+
+# 17. serious_table_flip (52t, chains flat + lasers 18t, crystal forest erupt 32t)
+#     -> sculk_spike_crater:laser_channel -> sculk_spike_crater:crystal_forest, sculk_table_flip_rocks:serious_flip
+SculkTerror_SeriousTableFlip:
+  Skills:
+    - setvariable{var=caster.sculk_busy;value="1";type=INTEGER} @self
+    - state{mid=<caster.var.sculk_mid>;s=serious_table_flip} @self
+    - sound{s=sculk_terror:telegraph.laser_charge;v=1.45;p=1.0} @self
+    - delay 18
+    - mxVfx{slot=sculk_crater;model=sculk_spike_crater;anim=laser_channel;duration=16;scale=2.2;up=0.05;glow=true;glowColor=#7DF9FF;fallbackParticle=END_ROD} @self
+    - delay 14
+    - mxVfx{slot=sculk_crater;model=sculk_spike_crater;anim=crystal_forest;duration=32;scale=2.4;up=0.05;glow=true;glowColor=#A8FFFF;fallbackParticle=END_ROD} @self
+    - mxVfx{slot=sculk_rocks;model=sculk_table_flip_rocks;anim=serious_flip;duration=28;scale=2.1;up=0.05;glow=true;glowColor=#38F3FF;fallbackParticle=BLOCK_CRUMBLE} @self
+    - mxSkill{skill=SculkTerror_Hit_Crystal;params="dmg=34"} @mxEntitiesInRadius{r=9.5;cond="isLiving AND !isCaster"}
+    - mxSkill{skill=SculkTerror_Deco_CyanBurst} @self
+    - delay 20
+    - setvariable{var=caster.sculk_busy;value="0";type=INTEGER} @self
+
+# 18. roar_of_the_deep (48t, shockwave 22t) -> sculk_dimensional_rift:rift_burst, sculk_spin_slash:ribbon_beam
+SculkTerror_RoarOfTheDeep:
+  Skills:
+    - setvariable{var=caster.sculk_busy;value="1";type=INTEGER} @self
+    - state{mid=<caster.var.sculk_mid>;s=roar_of_the_deep} @self
+    - sound{s=sculk_terror:telegraph.roar_inhale;v=1.4;p=0.88} @self
+    - delay 22
+    - sound{s=sculk_terror:boss_state.roar_of_the_deep;v=1.6;p=1.0} @self
+    - mxVfx{slot=sculk_rift;model=sculk_dimensional_rift;anim=rift_burst;duration=28;scale=2.2;up=1.6;glow=true;glowColor=#38F3FF;fallbackParticle=SCULK_SOUL} @self
+    - mxVfx{slot=sculk_beam;model=sculk_spin_slash;anim=ribbon_beam;duration=20;scale=2.1;forward=2.0;up=1.8;usePitch=true;glow=true;glowColor=#38F3FF;fallbackParticle=SONIC_BOOM} @self
+    - mxSkill{skill=SculkTerror_Hit_EchoBeam;params="dmg=26"} @mxEntitiesInRadius{r=10.5;cond="isLiving AND !isCaster"}
+    - mxSkill{skill=SculkTerror_Deco_CyanBurst} @self
+    - delay 26
+    - setvariable{var=caster.sculk_busy;value="0";type=INTEGER} @self
+
+# ==============================================================================
+# PHASE TRANSITIONS & DEATH
+# ==============================================================================
+
+# phase2_transition (50t, chain burst 20t, halo shockwave 26t)
+# -> sculk_dimensional_rift:rift_burst + swap to sculk_terror_p2
+SculkTerror_Phase2Transition:
+  Skills:
+    - setvariable{var=caster.sculk_busy;value="1";type=INTEGER} @self
+    - setvariable{var=caster.sculk_phase;value="2";type=INTEGER} @self
+    - state{mid=sculk_terror;s=phase2_transition} @self
+    - sound{s=sculk_terror:boss_state.phase2_transform;v=1.6;p=1.0} @self
+    - potion{type=RESISTANCE;duration=50;level=4} @self
+    - delay 20
+    - model{mid=sculk_terror;r=true} @self
+    - model{mid=sculk_terror_p2;s=1.0} @self
+    - setvariable{var=caster.sculk_mid;value="sculk_terror_p2";type=STRING} @self
+    - state{mid=sculk_terror_p2;s=phase2_transition} @self
+    - mxVfx{slot=sculk_rift;model=sculk_dimensional_rift;anim=rift_burst;duration=32;scale=2.4;up=1.8;glow=true;glowColor=#38F3FF;fallbackParticle=SCULK_SOUL} @self
+    - delay 6
+    - mxSkill{skill=SculkTerror_Hit_Chain;params="dmg=22"} @mxEntitiesInRadius{r=9.0;cond="isLiving AND !isCaster"}
+    - mxSkill{skill=SculkTerror_Deco_CyanBurst} @self
+    - delay 24
+    - state{mid=sculk_terror_p2;s=idle_phase2} @self
+    - setvariable{var=caster.sculk_busy;value="0";type=INTEGER} @self
+
+# overload_enrage (40t, crimson surge 24t) + swap to sculk_terror_overload
+SculkTerror_OverloadEnrage:
+  Skills:
+    - setvariable{var=caster.sculk_busy;value="1";type=INTEGER} @self
+    - setvariable{var=caster.sculk_phase;value="3";type=INTEGER} @self
+    - state{mid=sculk_terror_p2;s=overload_enrage} @self
+    - sound{s=sculk_terror:boss_state.overload_surge;v=1.6;p=1.0} @self
+    - potion{type=RESISTANCE;duration=40;level=3} @self
+    - delay 24
+    - model{mid=sculk_terror_p2;r=true} @self
+    - model{mid=sculk_terror_overload;s=1.0} @self
+    - setvariable{var=caster.sculk_mid;value="sculk_terror_overload";type=STRING} @self
+    - state{mid=sculk_terror_overload;s=overload_enrage} @self
+    - mxSkill{skill=SculkTerror_Hit_HeavySlam;params="dmg=24"} @mxEntitiesInRadius{r=8.5;cond="isLiving AND !isCaster"}
+    - mxSkill{skill=SculkTerror_Deco_OverloadBurst} @self
+    - delay 16
+    - state{mid=sculk_terror_overload;s=idle_phase2} @self
+    - setvariable{var=caster.sculk_busy;value="0";type=INTEGER} @self
+
+# death (64t, skyward lock 24t, rift implode 44t, prone collapse 64t)
+# -> sculk_dimensional_rift:rift_shatter + cleanup all named mxVfx slots
+SculkTerror_Death:
+  Skills:
+    - setvariable{var=caster.sculk_busy;value="1";type=INTEGER} @self
+    - state{mid=<caster.var.sculk_mid>;s=death} @self
+    - sound{s=sculk_terror:boss_state.death_overload;v=1.7;p=1.0} @self
+    - mxBossThreat{action=clear} @self
+    - delay 24
+    - mxSkill{skill=SculkTerror_Deco_OverloadBurst} @self
+    - delay 20
+    - sound{s=sculk_terror:boss_state.rift_shatter;v=1.7;p=1.0} @self
+    - mxVfx{slot=sculk_rift;model=sculk_dimensional_rift;anim=rift_shatter;duration=32;scale=2.8;up=2.0;glow=true;glowColor=#7DF9FF;fallbackParticle=END_ROD} @self
+    - delay 20
+    - mxSkill{skill=SculkTerror_CleanupVfx} @self

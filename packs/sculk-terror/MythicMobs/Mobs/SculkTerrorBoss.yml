@@ -1,0 +1,81 @@
+# ==============================================================================
+# The Sculk Terror — Boss Only Pack (MythicMobs Free + MythicExpansion + BetterModel)
+# Zero dependency on MythicMobs Premium or ModelEngine!
+#
+# Phase Models (BetterModel):
+#   Phase 1 (100%-55% HP): sculk_terror
+#   Phase 2 (55%-15% HP) : sculk_terror_p2
+#   Overload (<=15% HP)  : sculk_terror_overload
+#
+# Reduced-Effects Toggle:
+#   Default caster var sculk_reduced_fx = 0 (Full VFX + Camera intro)
+#   Set to 1 to skip decorative extra VFX bursts & mxCamera while keeping
+#   telegraphs, hitboxes, damage, and core audio 100% intact:
+#     /mm m setvar TheSculkTerror sculk_reduced_fx 1  (or edit onSpawn below)
+# ==============================================================================
+
+TheSculkTerror:
+  Type: WITHER_SKELETON
+  Display: '&3&lThe Sculk Terror'
+  Health: 1200
+  Damage: 16
+  Armor: 10
+  Faction: SculkTerror
+  BossBar:
+    Enabled: true
+    Title: '&3&lThe Sculk Terror &8[&bDeep Dark&8]'
+    Range: 48
+    Color: BLUE
+    Style: SEGMENTED_10
+  Options:
+    MovementSpeed: 0.28
+    KnockbackResistance: 0.85
+    FollowRange: 40
+    PreventOtherDrops: true
+    PreventRandomEquipment: true
+    AlwaysShowName: true
+    Invisible: true
+    Silent: true
+    Despawn: false
+  MythicExpansion:
+    DynamicOptions:
+      FollowRange: '36 + <world.players|1> * 2'
+      KnockbackResistance: 'min(0.95, 0.80 + <world.players|1> * 0.02)'
+      MovementSpeed: 'min(0.34, 0.27 + <world.players|1> * 0.005)'
+  AIGoalSelectors:
+    - 0 clear
+    - 1 mxDoNothing{conditions="stunned";priority=0}
+    - 2 mxMeleeIf{conditions="distance<=4.5";speed=1.2;reach=3.6;interval=24;priority=1}
+    - 3 mxMoveIf{conditions="distance>4.5";speed=1.15;priority=2}
+  AITargetSelectors:
+    - 0 clear
+    - 1 mxNearestIf{conditions="isPlayer AND !dead";range=40;priority=1}
+  Skills:
+    # Initialize boss state & Reduced-Effects toggle (0=full, 1=reduced)
+    - setvariable{var=caster.sculk_mid;value="sculk_terror";type=STRING} @self ~onSpawn
+    - setvariable{var=caster.sculk_phase;value="1";type=INTEGER} @self ~onSpawn
+    - setvariable{var=caster.sculk_busy;value="0";type=INTEGER} @self ~onSpawn
+    - setvariable{var=caster.sculk_reduced_fx;value="0";type=INTEGER} @self ~onSpawn
+    - setvariable{var=caster.sculk_stagger_meter;value="0";type=INTEGER} @self ~onSpawn
+    - setvariable{var=caster.sculk_stagger_cd;value="0";type=INTEGER} @self ~onSpawn
+    - setvariable{var=caster.sculk_atk_idx;value="0";type=INTEGER} @self ~onSpawn
+    # Attach BetterModel Phase 1 rig & configure MythicExpansion phase state machine
+    - model{mid=sculk_terror;s=1.0} @self ~onSpawn
+    - mxBossPhase{action=configure;phases=phase1:100,phase2:55:SculkTerror_Phase2Transition,overload:15:SculkTerror_OverloadEnrage} @self ~onSpawn
+    - mxSkill{skill=SculkTerror_Spawn} @self ~onSpawn
+    # Periodic phase checks & poise decay
+    - mxBossPhase{action=evaluate} @self ~onTimer:10
+    - mxSkill{skill=SculkTerror_StaggerTick} @self ~onTimer:20
+    # Threat tracking, phase evaluation & stagger buildup on damage
+    - mxBossThreat{action=add;amount=12;focusTop=true} @trigger ~onDamaged
+    - mxBossPhase{action=evaluate} @self ~onDamaged
+    - mxSkill{skill=SculkTerror_OnDamagedPoise} @self ~onDamaged
+    # Combat dispatcher & locomotion clip sync (20 TPS clock)
+    - mxSkill{skill=SculkTerror_CombatTick} @self ~onTimer:20
+    - mxSkill{skill=SculkTerror_SyncLocomotion} @self ~onTimer:40
+    # Death choreography & strict named VFX slot cleanup
+    - mxSkill{skill=SculkTerror_Death} @self ~onDeath
+    - mxSkill{skill=SculkTerror_CleanupVfx} @self ~onDespawn
+  Drops:
+    - mxDrop{item=SculkTerrorTrophy;amount="1";chance=1.0}
+    - exp 500

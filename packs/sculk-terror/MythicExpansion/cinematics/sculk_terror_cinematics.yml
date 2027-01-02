@@ -1,0 +1,97 @@
+# ==============================================================================
+# The Sculk Terror — Optional mxCamera Intro Spline
+# Schema strictly matches dev.mythicexpansion.modules.cinematic.CinematicEngine
+# (one CameraPath per YAML file; top-level id, world, restore-location,
+#  restore-gamemode, and points list with x, y, z, yaw, pitch, duration, easing,
+#  look-at, sound, title, subtitle, skill).
+#
+# NOTE: CinematicEngine normalizes keyframe `sound` underscores to dots before
+# calling player.playSound(...), so keyframe sounds here use vanilla Deep Dark
+# events while SculkTerror_Spawn plays the custom 4-layer Ogg Vorbis audio.
+#
+# Coordinates below are relative-ready placeholders for an arena centered at
+# (0, 64, 0) — adjust world & look-at to match your server's arena coordinates.
+# ==============================================================================
+id: sculk_terror_intro
+world: world
+restore-location: true
+restore-gamemode: true
+points:
+  # Shot 1: Wide balcony establishing shot (smooth Catmull-Rom glide, 24t)
+  - x: 0.5
+    y: 74.0
+    z: -20.5
+    yaw: 0.0
+    pitch: 16.0
+    duration: 24
+    easing: CATMULL_ROM
+    look-at: "0.5,66.5,0.5"
+    sound: entity.warden.emerge
+    title: "&3&lTHE SCULK TERROR"
+    subtitle: "&bKeeper of the Fractured Rift"
+  # Shot 2: Sweeping arc closing in on claws & chest core (20t)
+  - x: 11.5
+    y: 69.5
+    z: -10.5
+    yaw: 48.0
+    pitch: 8.0
+    duration: 20
+    easing: CATMULL_ROM
+    look-at: "0.5,66.8,0.5"
+  # Shot 3: Low-angle heroic hold window (18t hold before returning control)
+  - x: 4.5
+    y: 65.8
+    z: -6.5
+    yaw: 34.0
+    pitch: -8.0
+    duration: 18
+    easing: EASE_IN_OUT
+    look-at: "0.5,68.2,0.5"
+    sound: entity.warden.roar
+  # End keyframe (final position after hold)
+  - x: 0.5
+    y: 66.2
+    z: -7.5
+    yaw: 0.0
+    pitch: -6.0
+    duration: 12
+    easing: EASE_OUT
+    look-at: "0.5,68.0,0.5"
+
+# ------------------------------------------------------------------------------
+# Optional Phase 2 Reveal Spline (copy into its own file: sculk_terror_phase2.yml
+# because CinematicEngine parses one CameraPath per YAML file):
+#
+# id: sculk_terror_phase2
+# world: world
+# restore-location: true
+# restore-gamemode: true
+# points:
+#   - x: -9.5
+#     y: 68.0
+#     z: -9.5
+#     yaw: -45.0
+#     pitch: 6.0
+#     duration: 20
+#     easing: CATMULL_ROM
+#     look-at: "0.5,68.5,0.5"
+#     sound: entity.warden.sonic_boom
+#     title: "&b&lCHAINS UNLEASHED"
+#     subtitle: "&7Phase II — Four Voxel Tendrils Awaken"
+#   - x: 9.5
+#     y: 72.5
+#     z: -8.5
+#     yaw: 48.0
+#     pitch: 14.0
+#     duration: 22
+#     easing: EASE_IN_OUT
+#     look-at: "0.5,68.0,0.5"
+#   - x: 0.5
+#     y: 67.5
+#     z: -11.5
+#     yaw: 0.0
+#     pitch: 4.0
+#     duration: 14
+#     easing: EASE_OUT
+#     look-at: "0.5,68.0,0.5"
+# ------------------------------------------------------------------------------

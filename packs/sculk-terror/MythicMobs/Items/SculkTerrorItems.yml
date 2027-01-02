@@ -1,0 +1,29 @@
+# ==============================================================================
+# The Sculk Terror — Boss Only Pack Items (MythicMobs Free)
+# Scope: Boss Only (no player armor/weapon class sets included)
+# ==============================================================================
+
+SculkTerrorSummoner:
+  Id: ECHO_SHARD
+  Display: '&3&lEchoing Rift Sigil'
+  Lore:
+    - '&7A fractured relic vibrating with Deep Dark resonance.'
+    - '&8'
+    - '&bRight-click or use via event/spawner to summon:'
+    - '&3✦ &lThe Sculk Terror &8[Boss Only Pack]'
+  Options:
+    Unbreakable: true
+    HideFlags: true
+    Glow: true
+
+SculkTerrorTrophy:
+  Id: SCULK_CATALYST
+  Display: '&3&lHeart of The Sculk Terror'
+  Lore:
+    - '&7Shattered core recovered from the dimensional rift.'
+    - '&8'
+    - '&bBoss Trophy &8• &7100% drop from &3The Sculk Terror'
+  Options:
+    Unbreakable: true
+    HideFlags: true
+    Glow: true

@@ -1,11 +1,11 @@
 # ==============================================================================
-# RAIKOU — Electro-Cosmic Odachi RPG Class Pack
+# RAIKOU — Electro-Cosmic Odachi RPG Class Pack (V2 Modular Layered VFX)
 # MythicMobs Free + MythicExpansion + BetterModel (Zero Premium dependencies!)
-# Single 20 TPS Combat Clock synced with packs/raikou/BetterModel/models/*.bbmodel
+# Composes 10 focused BetterModel VFX layers on a single 20 TPS combat clock.
 # ==============================================================================
 
 # ------------------------------------------------------------------------------
-# 1. LMB (BASE) — Raikou Slash (3-hit cycling combo: Right -> Left+X -> Wave)
+# 1. LMB (BASE) — Raikou Slash (3-hit cycling combo: Right+X -> Left+X -> Wave)
 # ------------------------------------------------------------------------------
 Raikou_Slash_Base:
   Skills:
@@ -16,25 +16,29 @@ Raikou_Slash_Base:
 Raikou_Slash_Hit1:
   Skills:
     - mxAura{auraName=raikou_combo_1;duration=50;maxStacks=1} @self
-    - mxVfx{model=vfx_raikou_slash;anim=slash_crescent_right;duration=12;scale=1.15;forward=1.2;up=0.3;glow=true;glowColor=#D946EF;fallbackParticle=ELECTRIC_SPARK} @self
+    - mxVfx{model=vfx_raikou_crescent_slash;anim=slash_right;duration=11;scale=1.15;forward=1.2;up=0.3;glow=true;glowColor=#D946EF;fallbackParticle=ELECTRIC_SPARK} @self
     - sound{s=raikou:skill.slash.whoosh;v=0.95;p=1.0} @self
-    - delay 3
+    - delay 2
+    - mxVfx{model=vfx_raikou_lightning_burst;anim=spark_cross_x;duration=10;scale=1.05;forward=2.2;up=0.4;glow=true;glowColor=#FCE7FF;fallbackParticle=END_ROD} @self
+    - delay 1
     - mxSkill{skill=Raikou_Slash_Confirm;params="dmg=10,element=LIGHTNING"} @mxEntitiesInRadius{r=4.4;cond="isLiving AND !isCaster"}
 
 Raikou_Slash_Hit2:
   Skills:
     - mxRemoveAura{auraName=raikou_combo_1} @self
     - mxAura{auraName=raikou_combo_2;duration=50;maxStacks=1} @self
-    - mxVfx{model=vfx_raikou_slash;anim=slash_crescent_left;duration=12;scale=1.20;forward=1.3;up=0.3;glow=true;glowColor=#FF4DFF;fallbackParticle=ELECTRIC_SPARK} @self
+    - mxVfx{model=vfx_raikou_crescent_slash;anim=slash_left;duration=11;scale=1.20;forward=1.3;up=0.3;glow=true;glowColor=#FF4DFF;fallbackParticle=ELECTRIC_SPARK} @self
     - sound{s=raikou:skill.slash.whoosh;v=1.0;p=1.08} @self
-    - delay 3
-    - mxVfx{model=vfx_raikou_slash;anim=slash_cross_x;duration=15;scale=1.10;forward=2.2;up=0.4;glow=true;glowColor=#FCE7FF;fallbackParticle=END_ROD} @self
+    - delay 2
+    - mxVfx{model=vfx_raikou_lightning_burst;anim=spark_cross_x;duration=10;scale=1.15;forward=2.2;up=0.4;glow=true;glowColor=#FCE7FF;fallbackParticle=END_ROD} @self
+    - delay 1
     - mxSkill{skill=Raikou_Slash_Confirm;params="dmg=13,element=LIGHTNING"} @mxEntitiesInRadius{r=4.6;cond="isLiving AND !isCaster"}
 
 Raikou_Slash_Hit3:
   Skills:
     - mxRemoveAura{auraName=raikou_combo_2} @self
-    - mxVfx{model=vfx_raikou_slash;anim=slash_wave_proj;duration=16;scale=1.25;forward=1.4;up=0.8;usePitch=true;glow=true;glowColor=#D946EF;fallbackParticle=DRAGON_BREATH} @self
+    - mxVfx{model=vfx_raikou_crescent_slash;anim=slash_right;duration=11;scale=1.05;forward=1.0;up=0.3;glow=true;glowColor=#FF4DFF} @self
+    - mxVfx{model=vfx_raikou_lightning_burst;anim=wave_projectile;duration=15;scale=1.25;forward=1.4;up=0.8;usePitch=true;glow=true;glowColor=#D946EF;fallbackParticle=DRAGON_BREATH} @self
     - sound{s=raikou:skill.slash.whoosh;v=1.0;p=0.92} @self
     - mxProjectile{speed=2.5;range=20;radius=1.15;pierce=3;bounces=0;hitConditions="isLiving AND !isCaster";onHitSkill=Raikou_Slash_WaveHit;particle=witch} @targetLocation
 
@@ -84,18 +88,23 @@ Raikou_DashHit:
     - particles{p=end_rod;a=10;hS=0.4;vS=0.4;speed=0.12} @target
 
 # ------------------------------------------------------------------------------
-# 3. HOLD SHIFT (1s) — Raikou Voltaic Onslaught (Orbital charge -> armor-piercing cleave)
+# 3. HOLD SHIFT (1s) — Raikou Voltaic Onslaught
+#    Layered: razor orb + twin sky bolt strikes -> vert crescent + X -> wide horiz sweep
 # ------------------------------------------------------------------------------
 Raikou_VoltaicOnslaught:
   Skills:
-    - mxVfx{model=vfx_raikou_voltaic_charge;anim=voltaic_charge;slot=raikou_voltaic;duration=30;scale=1.15;follow=true;up=0.6;glow=true;glowColor=#FDE68A;fallbackParticle=ELECTRIC_SPARK} @self
+    - mxVfx{model=vfx_raikou_voltaic_orb;anim=voltaic_charge;slot=raikou_voltaic;duration=30;scale=1.15;follow=true;up=0.6;glow=true;glowColor=#FDE68A;fallbackParticle=ELECTRIC_SPARK} @self
+    - mxVfx{model=vfx_raikou_lightning_burst;anim=sky_bolt_strike;duration=17;scale=1.15;follow=true;up=0.2;glow=true;glowColor=#FF4DFF} @self
     - sound{s=raikou:skill.voltaic.charge;v=0.95;p=1.0} @self
-    - delay 24
-    - mxVfx{model=vfx_raikou_slash;anim=voltaic_cleave_vert;duration=16;scale=1.65;forward=1.6;up=0.5;glow=true;glowColor=#FF4DFF;fallbackParticle=END_ROD} @self
+    - delay 14
+    - mxVfx{model=vfx_raikou_lightning_burst;anim=sky_bolt_strike;duration=17;scale=1.25;follow=true;up=0.2;glow=true;glowColor=#FCE7FF} @self
+    - delay 10
+    - mxVfx{model=vfx_raikou_crescent_slash;anim=slash_vert;duration=14;scale=1.55;forward=1.6;up=0.5;glow=true;glowColor=#FF4DFF;fallbackParticle=END_ROD} @self
+    - mxVfx{model=vfx_raikou_lightning_burst;anim=spark_cross_x;duration=10;scale=1.35;forward=2.2;up=0.5;glow=true;glowColor=#FCE7FF} @self
     - sound{s=raikou:skill.voltaic.cleave;v=1.1;p=1.0} @self
     - mxDamage{amount="26 + <caster.level|1> * 1.5";element=LIGHTNING;ignoreArmor=true;critChance=0.30;critMultiplier=1.85} @mxEntitiesInRadius{r=6.0;cond="isLiving AND !isCaster"}
     - delay 6
-    - mxVfx{model=vfx_raikou_slash;anim=voltaic_cleave_horiz;duration=16;scale=1.70;forward=1.6;up=0.4;glow=true;glowColor=#D946EF;fallbackParticle=ELECTRIC_SPARK} @self
+    - mxVfx{model=vfx_raikou_crescent_slash;anim=slash_horiz_wide;duration=15;scale=1.70;forward=1.6;up=0.4;glow=true;glowColor=#D946EF;fallbackParticle=ELECTRIC_SPARK} @self
     - mxDamage{amount="18 + <caster.level|1> * 1.0";element=LIGHTNING;ignoreArmor=true} @mxEntitiesInRadius{r=6.2;cond="isLiving AND !isCaster"}
 
 Raikou_VoltaicOnslaught_Reduced:
@@ -109,14 +118,17 @@ Raikou_VoltaicOnslaught_Reduced:
     - mxDamage{amount="18 + <caster.level|1> * 1.0";element=LIGHTNING;ignoreArmor=true} @mxEntitiesInRadius{r=6.2;cond="isLiving AND !isCaster"}
 
 # ------------------------------------------------------------------------------
-# 4. DOUBLE SHIFT — Abyssal Spike Stab (Cosmic pool pull + 16t Wave Cascade spikes)
+# 4. DOUBLE SHIFT — Abyssal Spike Stab
+#    Layered: huge non-circular ground void rift -> inward-impaling spikes ON EVERY ENTITY
 # ------------------------------------------------------------------------------
 Raikou_AbyssalSpikeStab:
   Skills:
-    - mxVfx{model=vfx_raikou_abyssal_pool;anim=pool_erupt;duration=60;scale=1.25;glow=true;glowColor=#8B2FC9;fallbackParticle=PORTAL} @self
+    - mxVfx{model=vfx_raikou_void_rift_ground;anim=void_rift_open;duration=60;scale=1.35;glow=true;glowColor=#8B2FC9;fallbackParticle=PORTAL} @self
     - sound{s=raikou:skill.abyssal.open;v=1.05;p=1.0} @self
     - pull{velocity=1.4} @mxEntitiesInRadius{r=6.5;cond="isLiving AND !isCaster"}
     - delay 16
+    - mxVfx{model=vfx_raikou_abyssal_impale;anim=impale_stab;duration=24;scale=1.15;glow=true;glowColor=#D946EF;fallbackParticle=PORTAL} @mxEntitiesInRadius{r=6.5;cond="isLiving AND !isCaster"}
+    - mxVfx{model=vfx_raikou_abyssal_impale;anim=impale_stab;duration=24;scale=1.20;glow=true;glowColor=#8B2FC9} @self
     - sound{s=raikou:skill.abyssal.erupt;v=1.1;p=1.0} @self
     - mxDamage{amount="24 + <caster.level|1> * 1.4";element=VOID;critChance=0.28;critMultiplier=1.8} @mxEntitiesInRadius{r=6.0;cond="isLiving AND !isCaster"}
     - velocity{m=ADD;x=0;y=0.72;z=0} @mxEntitiesInRadius{r=6.0;cond="isLiving AND !isCaster"}
@@ -136,7 +148,7 @@ Raikou_AbyssalSpikeStab_Reduced:
     - mxDamage{amount="10 + <caster.level|1> * 0.6";element=VOID} @mxEntitiesInRadius{r=5.2;cond="isLiving AND !isCaster"}
 
 # ------------------------------------------------------------------------------
-# 5. SHIFT + RMB — Celestial Stance Alteration (Toggle BASE <-> GALAXY + Mitsudomoe)
+# 5. SHIFT + RMB — Celestial Stance Alteration (Toggle BASE <-> GALAXY + Hollow Mitsudomoe)
 # ------------------------------------------------------------------------------
 Raikou_CelestialStance:
   Skills:
@@ -184,13 +196,16 @@ Raikou_GalaxySlash_Reduced:
     - mxRaytrace{maxDistance=18;rayWidth=1.15;penetrate=true;maxTargets=12;stopOnBlock=false;useEyeDirection=true;element=VOID;conditions="isLiving AND !isCaster";onHitSkill=Raikou_GalaxySlashHit;particle=end_rod} @self
 
 # ------------------------------------------------------------------------------
-# 7. SHIFT + LMB (BASE) — Tenkai Shinzen Raijin Down (Fissure + Divine Pillar)
+# 7. SHIFT + LMB (BASE) — Tenkai Shinzen Raijin Down
+#    Layered: diagonal starry sky rift + divine arm slamming Odachi -> ground cracks burst
 # ------------------------------------------------------------------------------
 Raikou_TenkaiRaijinDown:
   Skills:
-    - mxVfx{model=vfx_raikou_raijin_down;anim=raijin_down;duration=70;scale=1.25;forward=2.0;glow=true;glowColor=#D946EF;fallbackParticle=PORTAL} @self
+    - mxVfx{model=vfx_raikou_sky_rift;anim=rift_diag_down;duration=70;scale=1.35;forward=3.5;glow=true;glowColor=#D946EF;fallbackParticle=PORTAL} @self
+    - mxVfx{model=vfx_raikou_divine_arm;anim=arm_raijin_down_slam;duration=70;scale=1.35;forward=3.5;glow=true;glowColor=#FCE7FF} @self
     - sound{s=raikou:skill.raijin_down.rift;v=1.05;p=1.0} @self
-    - delay 24
+    - delay 30
+    - mxVfx{model=vfx_raikou_lightning_burst;anim=ground_cracks_burst;duration=32;scale=1.45;forward=3.5;glow=true;glowColor=#FF4DFF;fallbackParticle=ELECTRIC_SPARK} @self
     - sound{s=raikou:skill.raijin_down.impact;v=1.2;p=1.0} @self
     - mxRaytrace{maxDistance=16;rayWidth=1.6;penetrate=true;maxTargets=14;stopOnBlock=false;element=LIGHTNING;conditions="isLiving AND !isCaster";onHitSkill=Raikou_RaijinDownHit;particle=electric_spark} @self
     - mxDamage{amount="34 + <caster.level|1> * 2.0";element=LIGHTNING;ignoreArmor=true;critChance=0.35;critMultiplier=1.9} @mxEntitiesInRadius{r=7.0;cond="isLiving AND !isCaster"}
@@ -203,19 +218,24 @@ Raikou_RaijinDownHit:
 Raikou_TenkaiRaijinDown_Reduced:
   Skills:
     - sound{s=raikou:skill.raijin_down.rift;v=0.95;p=1.0} @self
-    - delay 24
+    - delay 30
     - sound{s=raikou:skill.raijin_down.impact;v=1.1;p=1.0} @self
     - mxDamage{amount="34 + <caster.level|1> * 2.0";element=LIGHTNING;ignoreArmor=true;critChance=0.35;critMultiplier=1.9} @mxEntitiesInRadius{r=7.0;cond="isLiving AND !isCaster"}
 
 # ------------------------------------------------------------------------------
-# 8. SHIFT + LMB (GALAXY ULTIMATE) — Tenkai Shinzen Raijin (Sky Eye Rift + Divine Arm)
+# 8. SHIFT + LMB (GALAXY ULTIMATE) — Tenkai Shinzen Raijin
+#    Layered: giant sky rift + colossal divine arm wielding Galaxy Odachi
+#             -> giant horizontal crescent sweep (60.00s) + ground cracks burst
 # ------------------------------------------------------------------------------
 Raikou_TenkaiRaijin_Galaxy:
   Skills:
-    - mxVfx{model=vfx_raikou_raijin_ult_arm;anim=tenkai_raijin_ult;duration=90;scale=1.6;forward=4.0;glow=true;glowColor=#FCE7FF;fallbackParticle=END_ROD} @self
+    - mxVfx{model=vfx_raikou_sky_rift;anim=rift_sky_giant;duration=90;scale=1.75;forward=4.5;glow=true;glowColor=#FCE7FF;fallbackParticle=END_ROD} @self
+    - mxVfx{model=vfx_raikou_divine_arm;anim=arm_ult_galaxy_cleave;duration=90;scale=1.75;forward=4.5;glow=true;glowColor=#FDE68A} @self
     - sound{s=raikou:skill.raijin_ult.open;v=1.15;p=1.0} @self
     - potion{type=SLOWNESS;duration=56;level=2} @mxEntitiesInRadius{r=12;cond="isLiving AND !isCaster"}
-    - delay 50
+    - delay 48
+    - mxVfx{model=vfx_raikou_crescent_slash;anim=ult_sweep_giant;duration=19;scale=2.20;forward=4.5;up=0.8;glow=true;glowColor=#FF4DFF;fallbackParticle=END_ROD} @self
+    - mxVfx{model=vfx_raikou_lightning_burst;anim=ground_cracks_burst;duration=32;scale=1.75;forward=4.5;glow=true;glowColor=#D946EF} @self
     - sound{s=raikou:skill.raijin_ult.cleave;v=1.25;p=1.0} @self
     - mxDamage{amount="62 + <caster.level|1> * 3.5";element=VOID;ignoreArmor=true;critChance=0.50;critMultiplier=2.1} @mxEntitiesInRadius{r=12;cond="isLiving AND !isCaster"}
     - velocity{m=ADD;x=0;y=0.88;z=0} @mxEntitiesInRadius{r=12;cond="isLiving AND !isCaster"}
@@ -230,7 +250,7 @@ Raikou_TenkaiRaijin_Galaxy_Reduced:
   Skills:
     - sound{s=raikou:skill.raijin_ult.open;v=1.0;p=1.0} @self
     - potion{type=SLOWNESS;duration=56;level=2} @mxEntitiesInRadius{r=12;cond="isLiving AND !isCaster"}
-    - delay 50
+    - delay 48
     - sound{s=raikou:skill.raijin_ult.cleave;v=1.1;p=1.0} @self
     - particles{p=end_rod;a=32;hS=5.0;vS=2.0;speed=0.25} @self
     - mxDamage{amount="62 + <caster.level|1> * 3.5";element=VOID;ignoreArmor=true;critChance=0.50;critMultiplier=2.1} @mxEntitiesInRadius{r=12;cond="isLiving AND !isCaster"}
